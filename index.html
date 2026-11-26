@@ -6,7 +6,300 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CONNEX @ LBS1 Salzburg</title>
     <meta name="description" content="CONNEX – Das digitale Netzwerk der LBS1 Salzburg">
-    <link rel="stylesheet" href="assets/css/home.css">
+    <style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --blue: #244b75;
+  --blue-hover: #183858;
+  --text: #252525;
+  --muted: #737373;
+  --border: #e5e5e5;
+  --bg: #f7f7f7;
+  --white: #ffffff;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Header */
+header {
+  background: white;
+  border-bottom: 1px solid var(--border);
+}
+
+.header {
+  max-width: 1100px;
+  margin: auto;
+  padding: 15px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--blue);
+}
+
+.logo small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-top: 2px;
+}
+
+nav {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+}
+
+nav a {
+  color: #555;
+  font-size: 13px;
+}
+
+nav a:hover {
+  color: var(--blue);
+}
+
+.login {
+  color: white;
+  background: var(--blue);
+  padding: 9px 15px;
+  border-radius: 4px;
+}
+
+/* Main */
+main {
+  max-width: 1200px;
+  margin: 25px auto;
+  padding: 0 20px;
+}
+
+.welcome {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 27px 30px;
+  margin-bottom: 20px;
+}
+
+.welcome small {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.welcome h1 {
+  font-size: 27px;
+  margin: 8px 0;
+  font-weight: 600;
+}
+
+.welcome p {
+  color: var(--muted);
+  line-height: 1.6;
+  max-width: 650px;
+}
+
+.welcome .button {
+  display: inline-block;
+  margin-top: 17px;
+  background: var(--blue);
+  color: white;
+  padding: 10px 15px;
+  border-radius: 4px;
+}
+
+.section {
+  margin-bottom: 22px;
+}
+
+.section-title {
+  font-size: 17px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+/* Cards */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.card {
+  display: block;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 17px;
+  transition: border-color 0.15s;
+}
+
+.card:hover {
+  border-color: #9aafc4;
+}
+
+.card h3 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.card p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.card .link {
+  color: var(--blue);
+  font-size: 12px;
+  margin-top: 12px;
+  display: block;
+}
+
+/* News */
+.news {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 18px;
+}
+
+.news-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.news-item:first-child {
+  padding-top: 0;
+}
+
+.news-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.news-item strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.news-item p {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Footer */
+footer {
+  background: white;
+  border-top: 1px solid var(--border);
+  margin-top: 35px;
+}
+
+.footer {
+  max-width: 1100px;
+  margin: auto;
+  padding: 18px 20px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.footer a:hover {
+  color: var(--blue);
+}
+
+.text-section {
+  max-width: 900px;
+  margin: 40px auto;
+  padding: 32px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  color: #1f2937;
+  line-height: 1.7;
+}
+
+.text-section h2 {
+  margin: 0 0 16px;
+  color: #111827;
+}
+
+.text-section p {
+  margin: 0 0 12px;
+}
+
+.text-section p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 750px) {
+  .header {
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+
+  nav {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 3px;
+  }
+
+  nav a {
+    white-space: nowrap;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .welcome {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 450px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome h1 {
+    font-size: 23px;
+  }
+
+  .footer {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .text-section {
+    margin: 24px 16px;
+    padding: 22px;
+  }
+}
+</style>
 </head>
 
 <body>
