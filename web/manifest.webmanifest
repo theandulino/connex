@@ -18,7 +18,7 @@
     { "platform": "webapp", "url": "https://connex.infinisync.at/manifest.webmanifest" }
   ],
   "scope_extensions": [
-    { "type": "origin", "origin": "https://*.infinisync.at" }
+    { "type": "origin", "origin": "https://infinisync.at" }
   ],
   "launch_handler": {
     "client_mode": ["navigate-existing", "auto"]
