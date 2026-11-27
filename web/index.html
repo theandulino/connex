@@ -18,13 +18,13 @@
             </a>
 
             <nav>
-                <a href="index.php">Startseite</a>
-                <a href="home/index.php">Die Vision</a>
-                <a href="app/">Lernbereich</a>
-                <a href="app/chat/">Chat</a>
+                <a href="/">Startseite</a>
+                <a href="/app/">Lernbereich</a>
+                <a href="/app/chat/">Chat</a>
             </nav>
 
             <a href="account/" class="login">Anmelden</a>
+            
         </div>
     </header>
 
@@ -84,8 +84,6 @@
             </div>
         </section>
 
-        </div>
-
     </main>
 
     <footer>
@@ -95,7 +93,18 @@
             <a href="https://infinisync.at/" target="_blank">made by Andreas Astner</a>
         </div>
     </footer>
+<script>
+    fetch('/api/me.php', { credentials: 'same-origin' })
+        .then(response => response.ok ? response.json() : null)
+        .then(user => {
+            const loginLink = document.querySelector('.login');
 
+            if (user?.loggedIn && loginLink) {
+                loginLink.textContent = `Willkommen, ${user.username}`;
+            }
+        })
+        .catch(console.error);
+</script>
 </body>
 
 </html>
