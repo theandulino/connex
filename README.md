@@ -78,6 +78,8 @@ On a fresh Debian 12+ / Ubuntu 22.04+ server:
 git clone https://github.com/theandulino/connex.github.io.git
 cd connex.github.io
 sudo bash install.sh --domain connex.example.at --email you@example.at
+# Next to other websites on the same server (own port, existing sites untouched):
+sudo bash install.sh --domain 1.2.3.4 --port 8080
 ```
 
 The installer sets up nginx (or `--webserver apache`), PHP-FPM, SQLite (or `--db mysql`), a free HTTPS certificate, daily backups to `/var/backups/connex` and secure file permissions. Run `sudo bash install.sh --help` for all options.
