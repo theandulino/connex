@@ -2830,3 +2830,31 @@ label.icon-btn {
   display: flex;
   gap: 8px;
 }
+
+/* Elements hidden by script stay hidden, even when a class sets display (e.g. .btn). */
+[hidden] {
+  display: none !important;
+}
+
+/* Install card on phones: icon + text use the full width, the button goes below. */
+@media (max-width: 768px) {
+  .install-card.show {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 14px;
+  }
+
+  .install-card .tile-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .install-card .grow {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .install-card .btn {
+    flex: 1 1 100%;
+  }
+}
