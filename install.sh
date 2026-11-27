@@ -72,7 +72,7 @@ while [ $# -gt 0 ]; do
         --port)      PORT="${2:?}"; shift ;;
         --keep-sites) KEEP_SITES="yes" ;;
         -y|--yes)    ASSUME_YES="yes" ;;
-        -h|--help)   sed -n '2,34p' "$0"; exit 0 ;;
+        -h|--help)   sed -n '2,29p' "$0"; exit 0 ;;
         *) die "Unbekannte Option: $1 (siehe --help)" ;;
     esac
     shift
