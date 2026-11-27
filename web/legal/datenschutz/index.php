@@ -20,7 +20,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li><strong>Inhalte:</strong> Beiträge, Kommentare, Likes, Chat-Nachrichten, Freundschaften, Stundenplan-Einträge, Lernhilfe-Angebote und hochgeladene Lernmaterialien.</li>
         <li><strong>Nutzung:</strong> Zeitpunkt der letzten Aktivität (für die „online“-Anzeige).</li>
         <li><strong>Feedback:</strong> Inhalt deiner Nachricht und optional deine Kontaktangabe.</li>
-        <li><strong>Server-Logs:</strong> Der Webserver kann technisch bedingt IP-Adresse, Zeitpunkt und aufgerufene Seite protokollieren. <span class="placeholder">[Speicherdauer der Logs beim Hoster eintragen]</span></li>
+        <li><strong>Server-Logs:</strong> Der Webserver kann technisch bedingt IP-Adresse, Zeitpunkt und aufgerufene Seite protokollieren. <span class="placeholder"></span></li>
     </ul>
 
     <h2>3. Zwecke und Rechtsgrundlagen</h2>
@@ -42,7 +42,8 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li>Chat-Nachrichten sehen nur du und die Person, mit der du schreibst.</li>
         <li>Admins können Konten verwalten und gemeldete Inhalte entfernen, lesen aber keine privaten Chats in der Oberfläche.</li>
         <li>Lernhilfe-Videocalls laufen über den externen Dienst Jitsi Meet (<a href="https://meet.jit.si" target="_blank" rel="noopener">meet.jit.si</a>, 8x8 Inc.). Erst wenn du einen Raum betrittst, gelten dort deren Datenschutzbestimmungen.</li>
-        <li>Hosting: <span class="placeholder">[Name und Sitz des Hosting-Anbieters]</span> (Auftragsverarbeiter).</li>
+        <li>Schulbücher öffnen sich auf <a href="https://digi4school.at" target="_blank" rel="noopener">digi4school.at</a> (externer Dienst der österreichischen Schulbuchverlage). CONNEX speichert nur Buchtitel und Links, nie deine digi4school-Zugangsdaten. Auf digi4school gelten deren Datenschutzbestimmungen.</li>
+        <li>Hosting: <span class="placeholder">InfiniSync Webhosting</span> (Auftragsverarbeiter).</li>
     </ul>
     <p>Eine Weitergabe an sonstige Dritte oder eine Übermittlung zu Werbezwecken findet nicht statt.</p>
 

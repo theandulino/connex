@@ -62,7 +62,16 @@ function json_out(array $data, int $status = 200): never
 function input(string $key, string $default = ''): string
 {
     $value = $_POST[$key] ?? $_GET[$key] ?? $default;
-    return is_string($value) ? trim($value) : $default;
+    if (!is_string($value)) {
+        return $default;
+    }
+    // Never store broken text: replace invalid UTF-8 byte sequences.
+    if (function_exists('mb_check_encoding') && !mb_check_encoding($value, 'UTF-8')) {
+        $value = mb_scrub($value, 'UTF-8');
+    } elseif (!function_exists('mb_check_encoding') && !preg_match('//u', $value)) {
+        $value = (string) iconv('UTF-8', 'UTF-8//IGNORE', $value);
+    }
+    return trim($value);
 }
 
 /** "%term%" for LIKE … ESCAPE '!' (works the same in SQLite and MySQL). */

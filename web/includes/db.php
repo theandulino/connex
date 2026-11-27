@@ -259,6 +259,41 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '3')");
     }
+    if ($version < 4) {
+        // v4: digi4school schoolbooks (links only — no credentials, no book content)
+        $db->run("CREATE TABLE IF NOT EXISTS books (
+            id $pk,
+            owner_id $int NOT NULL,
+            class_name VARCHAR(32) NOT NULL DEFAULT '',
+            title VARCHAR(160) NOT NULL,
+            subject VARCHAR(64) NOT NULL DEFAULT '',
+            publisher VARCHAR(80) NOT NULL DEFAULT '',
+            d4s_url VARCHAR(500) NOT NULL DEFAULT '',
+            created_at $ts NOT NULL,
+            FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS class_links (
+            class_name VARCHAR(32) PRIMARY KEY,
+            d4s_url VARCHAR(500) NOT NULL,
+            updated_by $int NULL,
+            updated_at $ts NOT NULL
+        )$tail");
+        foreach ([
+            'ALTER TABLE materials ADD COLUMN book_id INTEGER NULL',
+            "ALTER TABLE materials ADD COLUMN book_page VARCHAR(16) NOT NULL DEFAULT ''",
+            'ALTER TABLE lessons ADD COLUMN book_id INTEGER NULL',
+            'CREATE INDEX idx_books_class ON books (class_name)',
+            'CREATE INDEX idx_books_owner ON books (owner_id)',
+        ] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+                // already applied
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '4')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

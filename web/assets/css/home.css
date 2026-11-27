@@ -2328,3 +2328,398 @@ label.icon-btn {
     border-radius: 0;
   }
 }
+
+/* =========================================================
+   Schulbücher (digi4school)
+   ========================================================= */
+.d4s-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.d4s-brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.d4s-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #1d1d1f;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  letter-spacing: -.5px;
+}
+
+.d4s-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bookshelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 14px;
+}
+
+.book {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.book h3 {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.book-info {
+  flex: 1;
+}
+
+.book-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.book-actions .btn {
+  flex: 1;
+}
+
+.book-open {
+  display: block;
+  transition: transform .15s;
+}
+
+.book-open:hover {
+  transform: translateY(-2px);
+}
+
+.book-cover {
+  --cover: #8f0c2e;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 3 / 4;
+  border-radius: 4px 10px 10px 4px;
+  padding: 12px 12px 12px 18px;
+  color: #fff;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, .25) 0 6px, rgba(255, 255, 255, .12) 6px 8px, transparent 8px),
+    linear-gradient(160deg, color-mix(in srgb, var(--cover) 80%, #fff) 0%, var(--cover) 55%, color-mix(in srgb, var(--cover) 70%, #000) 100%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .15);
+  overflow: hidden;
+}
+
+.book-cover-subject {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  opacity: .85;
+}
+
+.book-cover-title {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.book-cover.sm {
+  width: 42px;
+  padding: 5px 5px 5px 9px;
+  flex: none;
+  box-shadow: none;
+}
+
+.book-cover.sm .book-cover-subject,
+.book-cover.sm .book-cover-title {
+  display: none;
+}
+
+.book-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.book-ref span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-ref .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.book-ref .ext {
+  width: 13px;
+  height: 13px;
+  opacity: .7;
+}
+
+.book-ref:hover {
+  background: var(--brand);
+  color: #fff;
+}
+
+.chip .icon {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 768px) {
+  .bookshelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .book {
+    padding: 10px;
+  }
+
+  .book-cover-title {
+    font-size: 13px;
+  }
+
+  .d4s-actions .btn {
+    flex: 1;
+  }
+}
+
+/* =========================================================
+   Beginner help: onboarding checklist, guides, how-to steps
+   ========================================================= */
+.onboarding h2 {
+  font-size: 17px;
+}
+
+.onboarding-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.progress {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  border-radius: 4px;
+  transition: width .4s;
+}
+
+.checklist {
+  list-style: none;
+  margin-bottom: 10px;
+}
+
+.checklist a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
+  min-height: 48px;
+}
+
+.checklist li:last-child a {
+  border-bottom: 0;
+}
+
+.checklist .grow {
+  flex: 1;
+  font-weight: 600;
+}
+
+.checklist .chev {
+  color: var(--muted);
+}
+
+.check-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.checklist .done .check-dot {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+
+.check-dot .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.checklist .done .grow {
+  color: var(--muted);
+  text-decoration: line-through;
+  font-weight: 400;
+}
+
+/* Help page */
+.guide summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+  font-size: 16px;
+  min-height: 44px;
+}
+
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide summary .tile-icon {
+  margin: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.guide summary > span:nth-child(2) {
+  flex: 1;
+}
+
+.guide summary .chev {
+  color: var(--muted);
+  transition: transform .2s;
+}
+
+.guide[open] summary .chev {
+  transform: rotate(90deg);
+}
+
+.steps {
+  counter-reset: step;
+  list-style: none;
+  margin: 14px 0 0;
+  display: grid;
+  gap: 12px;
+}
+
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 40px;
+  line-height: 1.55;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+}
+
+.guide-tip {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.help-index {
+  flex-wrap: wrap;
+}
+
+/* How-to steps (Schulbücher) */
+.how-steps {
+  list-style: none;
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.how-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.how-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.input-with-button {
+  display: flex;
+  gap: 8px;
+}
+
+.input-with-button input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hint.ok {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.hint.bad {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .input-with-button {
+    flex-direction: column;
+  }
+}

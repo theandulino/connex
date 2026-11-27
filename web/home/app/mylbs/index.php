@@ -35,6 +35,8 @@ layout_start('MyLBS', [
         <?php if ($unread): ?><span class="unread"><?= $unread ?></span><?php endif; ?><?= icon('chevron', 'chev') ?></a>
     <a class="list-item" href="<?= e(url('/home/app/mylbs/mylessons/')) ?>"><span class="tile-icon" style="margin:0;width:36px;height:36px"><?= icon('calendar') ?></span>
         <div class="grow"><div class="title">Meine Stunden</div><div class="sub"><?= $lessonCount ?> Einträge im Stundenplan</div></div><?= icon('chevron', 'chev') ?></a>
+    <a class="list-item" href="<?= e(url('/home/app/books/')) ?>"><span class="tile-icon" style="margin:0;width:36px;height:36px"><?= icon('library') ?></span>
+        <div class="grow"><div class="title">Schulbücher</div><div class="sub">digi4school-Bücherregal</div></div><?= icon('chevron', 'chev') ?></a>
     <a class="list-item" href="<?= e(url('/home/app/assets/', ['mine' => 1])) ?>"><span class="tile-icon" style="margin:0;width:36px;height:36px"><?= icon('book') ?></span>
         <div class="grow"><div class="title">Meine Materialien</div><div class="sub"><?= $myMaterials ?> hochgeladen</div></div><?= icon('chevron', 'chev') ?></a>
 </div>
@@ -44,6 +46,7 @@ layout_start('MyLBS', [
     <?php if (is_admin($me)): ?>
         <a class="list-item" href="<?= e(url('/home/app/admin/')) ?>"><?= icon('shield') ?><div class="grow"><div class="title">Administration</div></div><?= icon('chevron', 'chev') ?></a>
     <?php endif; ?>
+    <a class="list-item" href="<?= e(url('/help/')) ?>"><?= icon('info') ?><div class="grow"><div class="title">Hilfe &amp; Anleitungen</div></div><?= icon('chevron', 'chev') ?></a>
     <a class="list-item" href="<?= e(url('/account/feedback/')) ?>"><?= icon('feedback') ?><div class="grow"><div class="title">Feedback</div></div><?= icon('chevron', 'chev') ?></a>
     <a class="list-item" href="<?= e(url('/legal/')) ?>"><?= icon('scale') ?><div class="grow"><div class="title">Rechtliches</div></div><?= icon('chevron', 'chev') ?></a>
 </div>

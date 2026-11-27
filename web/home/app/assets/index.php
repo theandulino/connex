@@ -30,6 +30,16 @@ if (is_post()) {
     if (str_len($form['description']) > 1000 || str_len($form['subject']) > 64 || str_len($form['class_name']) > 32) {
         $errors[] = 'Beschreibung, Fach oder Klasse sind zu lang.';
     }
+    $bookId = input_int('book_id') ?: null;
+    $bookPage = input('book_page');
+    if ($bookId !== null && !book_usable(q_one('SELECT * FROM books WHERE id = ?', [$bookId]), $me)) {
+        $errors[] = 'Dieses Schulbuch ist nicht in deinem Regal.';
+    } elseif (str_len($bookPage) > 16) {
+        $errors[] = 'Die Seitenangabe ist zu lang.';
+    }
+    if ($bookId === null) {
+        $bookPage = '';
+    }
     if ((int) q_val('SELECT COUNT(*) FROM materials WHERE user_id = ? AND created_at > ?', [$meId, time() - 3600]) >= 20) {
         $errors[] = 'Du hast in der letzten Stunde schon viele Dateien hochgeladen. Bitte warte etwas.';
     }
@@ -69,13 +79,13 @@ if (is_post()) {
                 delete_image_file(IMAGE_DIR, $img['stored']);
             }
         } else {
-            $materialId = db_tx(function () use ($meId, $form, $doc, $savedImages) {
+            $materialId = db_tx(function () use ($meId, $form, $doc, $savedImages, $bookId, $bookPage) {
                 q_exec(
-                    'INSERT INTO materials (user_id, title, description, subject, class_name, stored_name, original_name, mime, size, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO materials (user_id, title, description, subject, class_name, stored_name, original_name, mime, size, created_at, book_id, book_page)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [$meId, $form['title'], $form['description'], $form['subject'], $form['class_name'],
                      $doc['stored'] ?? '', $doc['original'] ?? '', $doc['mime'] ?? '',
-                     ($doc['size'] ?? 0) + array_sum(array_column($savedImages, 'size')), time()]
+                     ($doc['size'] ?? 0) + array_sum(array_column($savedImages, 'size')), time(), $bookId, $bookPage]
                 );
                 $id = db_last_id();
                 foreach ($savedImages as $sort => $img) {
@@ -123,6 +133,9 @@ if ($id > 0) {
                     <?php if ($m['subject'] !== ''): ?><span class="badge"><?= e($m['subject']) ?></span><?php endif; ?>
                     <?php if ($m['class_name'] !== ''): ?><a class="badge" href="<?= e(url('/assets/lesson-material/class/', ['c' => $m['class_name']])) ?>">Klasse <?= e($m['class_name']) ?></a><?php endif; ?>
                 </p>
+            <?php endif; ?>
+            <?php if (!empty($m['book_id'])): $book = q_one('SELECT * FROM books WHERE id = ?', [(int) $m['book_id']]); ?>
+                <?php if ($book): ?><p style="margin-bottom:12px"><?= book_ref($book, (string) $m['book_page']) ?></p><?php endif; ?>
             <?php endif; ?>
             <?php if (!empty($m['description'])): ?><p class="post-body" style="margin-bottom:14px"><?= rich_text($m['description']) ?></p><?php endif; ?>
             <?php if ($images): ?>
@@ -179,6 +192,12 @@ if ($mine) {
     $where[] = 'm.user_id = ?';
     $params[] = $meId;
 }
+$filterBook = input_int('book') ? q_one('SELECT * FROM books WHERE id = ?', [input_int('book')]) : null;
+if ($filterBook) {
+    $where[] = 'm.book_id = ?';
+    $params[] = (int) $filterBook['id'];
+}
+$myBooks = books_for($me);
 $materials = q_all(
     'SELECT ' . MATERIAL_LIST_COLUMNS . ' FROM materials m JOIN users u ON u.id = m.user_id WHERE ' . implode(' AND ', $where) . ' ORDER BY m.id DESC LIMIT 100',
     $params
@@ -204,8 +223,17 @@ layout_start('Lernmaterial', [
     <button class="btn" aria-label="Suchen"><?= icon('search') ?></button>
 </form>
 
+<?php if ($filterBook): ?>
+    <div class="panel" style="display:flex;gap:12px;align-items:center">
+        <?= book_cover($filterBook, 'sm') ?>
+        <div style="flex:1;min-width:0"><span class="muted small">Material zum Buch</span><br><strong><?= e($filterBook['title']) ?></strong></div>
+        <a class="btn btn-sm" href="<?= e(book_open_url($filterBook)) ?>" target="_blank" rel="noopener noreferrer"><?= icon('external') ?> Öffnen</a>
+    </div>
+<?php endif; ?>
+
 <div class="chips">
-    <a class="chip <?= !$mine && $subject === '' && $class === '' ? 'active' : '' ?>" href="<?= e(url('/home/app/assets/')) ?>">Alle</a>
+    <a class="chip <?= !$mine && $subject === '' && $class === '' && !$filterBook ? 'active' : '' ?>" href="<?= e(url('/home/app/assets/')) ?>">Alle</a>
+    <a class="chip" href="<?= e(url('/home/app/books/')) ?>"><?= icon('library') ?> Schulbücher</a>
     <a class="chip <?= $mine ? 'active' : '' ?>" href="<?= e(url('/home/app/assets/', ['mine' => 1])) ?>">Meine</a>
     <?php if ($me['class_name'] !== ''): ?>
         <a class="chip <?= $class === $me['class_name'] ? 'active' : '' ?>" href="<?= e(url('/home/app/assets/', ['class' => $me['class_name']])) ?>">Klasse <?= e($me['class_name']) ?></a>
@@ -243,6 +271,14 @@ layout_start('Lernmaterial', [
                 <div class="field"><label for="subject">Fach</label><input type="text" id="subject" name="subject" value="<?= e($form['subject']) ?>" maxlength="64" list="subjects"></div>
                 <div class="field"><label for="class_name">Klasse</label><input type="text" id="class_name" name="class_name" value="<?= e($form['class_name']) ?>" maxlength="32" placeholder="leer = für alle"></div>
             </div>
+            <?php if ($myBooks): ?>
+                <div class="form-row">
+                    <div class="field"><label for="book_id">Schulbuch <span class="muted">(digi4school)</span></label><?= book_select($myBooks, input_int('book_id') ?: ($filterBook['id'] ?? null)) ?></div>
+                    <div class="field"><label for="book_page">Seite</label><input type="text" id="book_page" name="book_page" value="<?= e(input('book_page')) ?>" maxlength="16" placeholder="z. B. 42 oder 42–45" inputmode="numeric"></div>
+                </div>
+            <?php else: ?>
+                <p class="muted small">Tipp: Trag deine <a class="text-link" href="<?= e(url('/home/app/books/')) ?>">Schulbücher</a> ein, um Material mit einer Buchseite zu verknüpfen.</p>
+            <?php endif; ?>
             <div class="field"><label for="description">Beschreibung <span class="muted">(optional)</span></label><textarea id="description" name="description" maxlength="1000" rows="3"><?= e($form['description']) ?></textarea></div>
             <datalist id="subjects"><?php foreach (SUBJECTS as $s): ?><option value="<?= e($s) ?>"><?php endforeach; ?></datalist>
             <p class="muted small">Lade nur eigene oder freigegebene Inhalte hoch (siehe <a class="text-link" href="<?= e(url('/legal/terms-of-service/')) ?>">Nutzungsbedingungen</a>).</p>

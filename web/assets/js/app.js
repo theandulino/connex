@@ -406,6 +406,57 @@
     box.querySelector('.lb-close').focus();
   }
 
+  /* ---------- "Erste Schritte" checklist: can be hidden ---------- */
+  const onboarding = document.querySelector('[data-onboarding]');
+  if (onboarding) {
+    try { if (localStorage.getItem('connex-onboarding-hidden') === '1') onboarding.hidden = true; } catch { /* private mode */ }
+    onboarding.querySelector('[data-dismiss-onboarding]')?.addEventListener('click', () => {
+      onboarding.hidden = true;
+      try { localStorage.setItem('connex-onboarding-hidden', '1'); } catch { /* ignore */ }
+      toast('Ausgeblendet. Hilfe findest du jederzeit unter MyLBS → Hilfe.');
+    });
+  }
+
+  /* ---------- "Link einfügen" buttons (clipboard) ---------- */
+  document.querySelectorAll('[data-paste-into]').forEach((btn) => {
+    const target = document.querySelector(btn.dataset.pasteInto);
+    if (!target || !navigator.clipboard?.readText) return; // not supported → button stays hidden
+    btn.hidden = false;
+    btn.addEventListener('click', async () => {
+      try {
+        const text = (await navigator.clipboard.readText()).trim();
+        if (!text) { toast('Die Zwischenablage ist leer. Kopiere zuerst die Adresse des Buchs.', 'error'); return; }
+        target.value = text;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.focus();
+      } catch {
+        toast('Einfügen wurde nicht erlaubt. Tippe lange ins Feld und wähle „Einfügen“.', 'error');
+      }
+    });
+  });
+
+  /* ---------- Live check for digi4school links ---------- */
+  document.querySelectorAll('input[data-d4s-check]').forEach((input) => {
+    const out = document.querySelector(input.dataset.d4sCheck);
+    if (!out) return;
+    const help = out.innerHTML;
+    const check = () => {
+      const v = input.value.trim();
+      out.classList.remove('ok', 'bad');
+      if (!v) { out.innerHTML = help; input.setCustomValidity(''); return; }
+      let host = '';
+      try { host = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).hostname.toLowerCase(); } catch { /* invalid */ }
+      const good = host === 'digi4school.at' || host.endsWith('.digi4school.at');
+      out.classList.add(good ? 'ok' : 'bad');
+      out.textContent = good
+        ? '✓ Passt! Das ist ein digi4school-Link.'
+        : '✗ Das ist kein digi4school-Link. Er muss mit https://digi4school.at oder https://….digi4school.at beginnen.';
+      input.setCustomValidity(good ? '' : 'Bitte einen Link von digi4school.at einfügen.');
+    };
+    input.addEventListener('input', check);
+    check();
+  });
+
   /* ---------- "Install app" prompt ---------- */
   let deferredPrompt = null;
   const installCards = document.querySelectorAll('.install-card');

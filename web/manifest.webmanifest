@@ -22,6 +22,7 @@
   "shortcuts": [
     { "name": "Chats", "url": "/home/app/mylbs/friends/chat/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Lernmaterial", "url": "/home/app/assets/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Schulbücher", "url": "/home/app/books/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Meine Stunden", "url": "/home/app/mylbs/mylessons/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

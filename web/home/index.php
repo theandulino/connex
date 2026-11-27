@@ -111,6 +111,17 @@ $posts = array_slice($posts, 0, $limit);
 
 $todayLessons = q_all('SELECT * FROM lessons WHERE user_id = ? AND weekday = ? ORDER BY start_time', [$meId, (int) date('N')]);
 $requests = pending_requests_count($meId);
+
+// "Erste Schritte" checklist for new members (hidden once everything is done or dismissed).
+$onboarding = [
+    ['avatar', !empty($me['avatar']), 'Profilbild hochladen', '/home/app/mylbs/settings/'],
+    ['class', $me['class_name'] !== '', 'Deine Klasse eintragen', '/home/app/mylbs/settings/#class_name'],
+    ['friend', count(friend_ids($meId)) > 0, 'Erste:n Freund:in finden', '/home/app/mylbs/friends/add/'],
+    ['books', count(books_for($me)) > 0, 'Schulbücher hinzufügen', '/home/app/books/'],
+    ['lessons', (int) q_val('SELECT COUNT(*) FROM lessons WHERE user_id = ?', [$meId]) > 0, 'Stundenplan eintragen', '/home/app/mylbs/mylessons/'],
+    ['post', (int) q_val('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$meId]) > 0, 'Ersten Beitrag schreiben', '#composer'],
+];
+$onboardingDone = count(array_filter(array_column($onboarding, 1)));
 $newMembers = q_all('SELECT username, display_name, avatar_color, avatar, class_name, last_seen, role FROM users WHERE banned = 0 AND id != ? ORDER BY id DESC LIMIT 5', [$meId]);
 $hour = (int) date('G');
 $greeting = $hour < 11 ? 'Guten Morgen' : ($hour < 18 ? 'Hallo' : 'Guten Abend');
@@ -128,6 +139,31 @@ layout_start('Feed', [
                 <p class="hide-mobile">Was gibt's Neues an der LBS1?</p>
             </div>
         </div>
+
+        <?php if ($onboardingDone < count($onboarding)): ?>
+            <section class="panel onboarding" data-onboarding>
+                <div class="onboarding-head">
+                    <div>
+                        <h2>Erste Schritte 🚀</h2>
+                        <p class="muted small"><?= $onboardingDone ?> von <?= count($onboarding) ?> erledigt – so holst du alles aus CONNEX raus.</p>
+                    </div>
+                    <button type="button" class="icon-btn" data-dismiss-onboarding aria-label="Ausblenden" title="Ausblenden"><?= icon('x') ?></button>
+                </div>
+                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="<?= count($onboarding) ?>" aria-valuenow="<?= $onboardingDone ?>"><span style="width:<?= round($onboardingDone / count($onboarding) * 100) ?>%"></span></div>
+                <ul class="checklist">
+                    <?php foreach ($onboarding as [$key, $done, $label, $href]): ?>
+                        <li class="<?= $done ? 'done' : '' ?>">
+                            <a href="<?= e(str_starts_with($href, '#') ? $href : url($href)) ?>"<?= $href === '#composer' ? ' data-focus="#composer"' : '' ?>>
+                                <span class="check-dot"><?= $done ? icon('check') : '' ?></span>
+                                <span class="grow"><?= e($label) ?></span>
+                                <?= $done ? '' : icon('chevron', 'chev') ?>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <p class="small"><a class="text-link" href="<?= e(url('/help/')) ?>">Wie geht das? → Hilfe &amp; Anleitungen</a></p>
+            </section>
+        <?php endif; ?>
 
         <div class="panel composer">
             <?= avatar($me) ?>

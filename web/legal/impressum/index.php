@@ -10,20 +10,20 @@ layout_start('Impressum', ['back' => url('/legal/')]);
     <h2>Medieninhaber und Betreiber</h2>
     <p>
         Andreas Astner<br>
-        <span class="placeholder">[Straße und Hausnummer]</span><br>
-        <span class="placeholder">[PLZ] [Ort]</span>, Österreich
+        Alpfahrt 63/3<br>
+        5500 Bischofshofen, Österreich
     </p>
 
     <h2>Kontakt</h2>
     <p>
-        E-Mail: <span class="placeholder">[kontakt@example.at]</span><br>
+        E-Mail: info@infinisync.at<br>
         Web: <a href="https://infinisync.at/" target="_blank" rel="noopener">infinisync.at</a>
     </p>
 
     <h2>Projekt</h2>
     <p>
         CONNEX ist ein Schulprojekt für die Gemeinschaft der Landesberufsschule 1 Salzburg (LBS1).
-        Die Plattform ist <span class="placeholder">[kein offizielles Angebot der Schule / ein Angebot in Kooperation mit der LBS1 – bitte zutreffendes eintragen]</span>.
+        Die Plattform ist kein offizielles Angebot der Schule.
     </p>
 
     <h2>Grundlegende Richtung</h2>

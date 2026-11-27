@@ -18,6 +18,10 @@ if (is_post()) {
     $subject = input('subject');
     $room = input('room');
     $teacher = input('teacher');
+    $bookId = input_int('book_id') ?: null;
+    if ($bookId !== null && !book_usable(q_one('SELECT * FROM books WHERE id = ?', [$bookId]), $me)) {
+        $bookId = null;
+    }
     $timeOk = fn($t) => (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t);
 
     if (!isset(WEEKDAYS[$day])) {
@@ -30,8 +34,8 @@ if (is_post()) {
         $error = 'Dein Stundenplan ist voll (max. 80 Einträge).';
     } else {
         q_exec(
-            'INSERT INTO lessons (user_id, weekday, start_time, end_time, subject, room, teacher) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [$meId, $day, $start, $end, $subject, $room, $teacher]
+            'INSERT INTO lessons (user_id, weekday, start_time, end_time, subject, room, teacher, book_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$meId, $day, $start, $end, $subject, $room, $teacher, $bookId]
         );
         flash('success', $subject . ' eingetragen.');
         redirect(url('/home/app/mylbs/mylessons/'));
@@ -39,6 +43,8 @@ if (is_post()) {
 }
 
 $lessons = q_all('SELECT * FROM lessons WHERE user_id = ? ORDER BY weekday, start_time', [$meId]);
+$myBooks = books_for($me);
+$bookById = array_column($myBooks, null, 'id');
 $byDay = [];
 foreach ($lessons as $l) {
     $byDay[(int) $l['weekday']][] = $l;
@@ -70,6 +76,7 @@ layout_start('Meine Stunden', [
                         <span class="time"><?= e($l['start_time']) ?> – <?= e($l['end_time']) ?><?= $isNow ? ' · jetzt' : '' ?></span>
                         <strong><?= e($l['subject']) ?></strong>
                         <?php if ($l['room'] !== '' || $l['teacher'] !== ''): ?><span class="where"><?= e(implode(' · ', array_filter([$l['room'], $l['teacher']]))) ?></span><?php endif; ?>
+                        <?php if (!empty($l['book_id']) && isset($bookById[(int) $l['book_id']])): ?><div style="margin-top:6px"><?= book_ref($bookById[(int) $l['book_id']]) ?></div><?php endif; ?>
                         <form method="post" data-confirm="Diese Stunde löschen?"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $l['id'] ?>">
                             <button class="icon-btn" aria-label="Löschen"><?= icon('x') ?></button></form>
                     </div>
@@ -98,6 +105,7 @@ layout_start('Meine Stunden', [
             <div class="field"><label for="room">Raum</label><input type="text" id="room" name="room" maxlength="32" placeholder="z. B. 204"></div>
             <div class="field"><label for="teacher">Lehrkraft</label><input type="text" id="teacher" name="teacher" maxlength="64"></div>
         </div>
+        <?php if ($myBooks): ?><div class="field"><label for="book_id">Schulbuch <span class="muted">(optional)</span></label><?= book_select($myBooks, null) ?></div><?php endif; ?>
         <datalist id="subjects"><?php foreach (SUBJECTS as $s): ?><option value="<?= e($s) ?>"><?php endforeach; ?></datalist>
         <button class="btn"><?= icon('plus') ?> Eintragen</button>
     </form>

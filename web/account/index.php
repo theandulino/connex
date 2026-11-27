@@ -19,6 +19,7 @@ layout_start('Mein Konto', ['narrow' => true, 'active' => 'me', 'back' => url('/
     <?php if (is_admin($user)): ?>
         <a class="list-item" href="<?= e(url('/home/app/admin/')) ?>"><?= icon('shield') ?><div class="grow"><div class="title">Administration</div></div><?= icon('chevron', 'chev') ?></a>
     <?php endif; ?>
+    <a class="list-item" href="<?= e(url('/help/')) ?>"><?= icon('info') ?><div class="grow"><div class="title">Hilfe &amp; Anleitungen</div></div><?= icon('chevron', 'chev') ?></a>
     <a class="list-item" href="<?= e(url('/account/feedback/')) ?>"><?= icon('feedback') ?><div class="grow"><div class="title">Feedback geben</div></div><?= icon('chevron', 'chev') ?></a>
     <a class="list-item" href="<?= e(url('/legal/')) ?>"><?= icon('scale') ?><div class="grow"><div class="title">Rechtliches</div><div class="sub">Impressum, Datenschutz, Nutzungsbedingungen</div></div><?= icon('chevron', 'chev') ?></a>
 </div>

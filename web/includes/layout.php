@@ -155,6 +155,7 @@ function layout_end(): void
             <a href="<?= e(url('/legal/impressum/')) ?>">Impressum</a>
             <a href="<?= e(url('/legal/datenschutz/')) ?>">Datenschutz</a>
             <a href="<?= e(url('/legal/terms-of-service/')) ?>">Nutzungsbedingungen</a>
+            <a href="<?= e(url('/help/')) ?>">Hilfe</a>
             <a href="<?= e(url('/account/feedback/')) ?>">Feedback</a>
         </span>
         <a href="https://infinisync.at/" target="_blank" rel="noopener">made by Andreas Astner</a>
