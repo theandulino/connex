@@ -331,7 +331,7 @@ server {
     }
 
     location ~ \.php\$ {
-        try_files \$uri =404;
+        # snippets/fastcgi-php.conf already does "try_files \$fastcgi_script_name =404"
         include snippets/fastcgi-php.conf;
         fastcgi_pass unix:$SOCK;
         fastcgi_read_timeout 60s;
@@ -343,7 +343,12 @@ server {
 NGINX
     ln -sf /etc/nginx/sites-available/connex /etc/nginx/sites-enabled/connex
     [ "$KEEP_SITES" = "no" ] && rm -f /etc/nginx/sites-enabled/default
-    nginx -t -q || die "nginx-Konfiguration ist fehlerhaft."
+    if ! nginx -t -q 2>/tmp/connex-nginx-test.log; then
+        # Never leave a broken config behind — it would block reloads for every other site.
+        rm -f /etc/nginx/sites-enabled/connex
+        cat /tmp/connex-nginx-test.log >&2
+        die "nginx-Konfiguration ist fehlerhaft. Die CONNEX-Seite wurde wieder deaktiviert, andere Seiten laufen unverändert."
+    fi
     systemctl enable --now nginx >/dev/null 2>&1
     systemctl reload nginx
     ok "nginx-Seite 'connex' aktiv"
