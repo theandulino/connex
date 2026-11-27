@@ -121,6 +121,7 @@ deploy_code() {
         ok "Code bleibt auf Version $(git -C "$DIR" rev-parse --short HEAD)"
     elif [ -d "$DIR/.git" ]; then
         git config --global --add safe.directory "$DIR" 2>/dev/null || true
+        git -C "$DIR" config core.fileMode false   # install.sh manages permissions itself
         if [ -n "$(git -C "$DIR" status --porcelain --untracked-files=no)" ]; then
             git -C "$DIR" status --short --untracked-files=no
             die "In $DIR wurden Dateien direkt geändert (siehe oben). Übernimm die Änderungen ins Repository, oder verwirf sie mit: git -C $DIR checkout -- ."
@@ -195,6 +196,7 @@ exec 9>/run/connex-update.lock
 flock -n 9 || exit 0                       # another update is running
 cd "$DIR" || { log "Ordner $DIR fehlt"; exit 1; }
 git config --global --add safe.directory "$DIR" 2>/dev/null || true
+git config core.fileMode false   # permissions are managed by install.sh, not git
 
 git fetch -q origin "$BRANCH" 2>/dev/null || { log "GitHub nicht erreichbar – nächster Versuch später"; exit 0; }
 OLD=$(git rev-parse HEAD)
