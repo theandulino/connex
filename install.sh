@@ -394,7 +394,7 @@ fix_permissions
 if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
     step "Firewall öffnen"
     ufw allow "$PORT"/tcp >/dev/null; [ "$PORT" = "80" ] && ufw allow 443/tcp >/dev/null
-    ok "Ports 80 und 443 freigegeben"
+    ok "Port $PORT$( [ "$PORT" = "80" ] && echo " und 443") freigegeben"
 fi
 
 # ---------- HTTPS ----------
