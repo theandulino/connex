@@ -579,13 +579,20 @@ setup_autoupdate
 # ---------- smoke test ----------
 step "Funktionstest"
 sleep 1
-URL="http://127.0.0.1:$PORT/"
-CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $DOMAIN" "$URL" || true)
-API=$(curl -s -H "Host: $DOMAIN" "${URL}api/me.php" || true)
-LEAK=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $DOMAIN" "${URL}includes/config.php" || true)
-[ "$CODE" = "200" ] || [ "$CODE" = "301" ] && ok "Startseite antwortet ($CODE)" || warn "Startseite antwortet mit $CODE"
-echo "$API" | grep -q loggedIn && ok "PHP + Datenbank funktionieren" || warn "API antwortet nicht wie erwartet: $API"
-[ "$LEAK" = "404" ] || [ "$LEAK" = "403" ] || [ "$LEAK" = "301" ] && ok "Interne Ordner sind geschützt" || warn "includes/ ist erreichbar ($LEAK) – Konfiguration prüfen!"
+# With HTTPS, plain HTTP only redirects — so test the real HTTPS site locally.
+if grep -q '^APP_URL=https' "$DIR/.env"; then
+    probe() { curl -sk -m 20 --resolve "$DOMAIN:443:127.0.0.1" "$@"; }
+    URL="https://$DOMAIN/"
+else
+    probe() { curl -s -m 20 -H "Host: $DOMAIN" "$@"; }
+    URL="http://127.0.0.1:$PORT/"
+fi
+CODE=$(probe -o /dev/null -w '%{http_code}' "$URL" || true)
+API=$(probe "${URL}api/me.php" || true)
+LEAK=$(probe -o /dev/null -w '%{http_code}' "${URL}includes/config.php" || true)
+[ "$CODE" = "200" ] && ok "Startseite antwortet ($CODE)" || warn "Startseite antwortet mit $CODE"
+echo "$API" | grep -q loggedIn && ok "PHP + Datenbank funktionieren" || warn "API antwortet nicht wie erwartet: $(echo "$API" | head -c 200)"
+[ "$LEAK" = "404" ] || [ "$LEAK" = "403" ] && ok "Interne Ordner sind geschützt" || warn "includes/ ist erreichbar ($LEAK) – Konfiguration prüfen!"
 
 SCHEME=$(grep -q '^APP_URL=https' "$DIR/.env" && echo https || echo http)
 cat <<EOF
