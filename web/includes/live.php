@@ -28,6 +28,12 @@ function live_bump(string $scope): void
     }
 }
 
+/** Extra data sent along over the WebSocket to one user (e.g. the new chat message). */
+function live_extra(int $userId, array $data): void
+{
+    $GLOBALS['__live_extra'][$userId] = array_merge($GLOBALS['__live_extra'][$userId] ?? [], $data);
+}
+
 /** Runs after every POST request (registered in bootstrap). */
 function live_after_post(): void
 {
@@ -37,10 +43,45 @@ function live_after_post(): void
         foreach ($scopes as $s) {
             live_bump($s);
         }
-        live_notify($scopes);
+        // Personal changes carry the new badge counts (and e.g. the chat message) right in the message.
+        $users = [];
+        foreach ($scope ?? [] as $id) {
+            $users[$id] = ['badges' => ['unread' => unread_count($id), 'requests' => pending_requests_count($id)]] + ($GLOBALS['__live_extra'][$id] ?? []);
+        }
+        live_notify($scope === null, $users);
     } catch (Throwable) {
         // never break a request because of live updates
     }
+    // Push notifications: first finish the response, then talk to the push services.
+    if (!empty($GLOBALS['__push'])) {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+        try {
+            push_flush();
+        } catch (Throwable) {
+        }
+    }
+}
+
+/** The combined marker this user's pages depend on. */
+function live_rev(int $userId): string
+{
+    try {
+        $revs = array_column(q_all('SELECT scope, rev FROM live_revs WHERE scope IN (?, ?)', ['all', 'u:' . $userId]), 'rev', 'scope');
+    } catch (Throwable) {
+        return '';
+    }
+    return substr(md5(($revs['all'] ?? '') . '|' . ($revs['u:' . $userId] ?? '')), 0, 16);
+}
+
+/** Is this request the background refresh of an open page? */
+function is_live_request(): bool
+{
+    return ($_SERVER['HTTP_X_LIVE'] ?? '') === '1';
 }
 
 /* ---------- WebSocket push (bin/connex-ws.php) ---------- */
@@ -100,13 +141,20 @@ function live_ws_url(int $userId): string
     return $base . '?t=' . live_token($userId);
 }
 
-/** Tells the WebSocket service that something changed (UDP on localhost, never blocks). */
-function live_notify(array $scopes): void
+/**
+ * Tells the WebSocket service what changed (signed UDP message on localhost, never blocks):
+ * everyone ($all) and/or single users with their own data.
+ */
+function live_notify(bool $all, array $users = []): void
 {
-    if (!live_ws_enabled() || !$scopes) {
+    if (!live_ws_enabled() || (!$all && !$users)) {
         return;
     }
-    $body = time() . '|' . implode(',', $scopes);
+    $body = time() . '|' . b64u((string) json_encode(['all' => $all, 'users' => (object) $users], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    if (strlen($body) > 60000) {   // UDP limit — send without the extra data then
+        $slim = array_map(fn($u) => ['badges' => $u['badges'] ?? null], $users);
+        $body = time() . '|' . b64u((string) json_encode(['all' => $all, 'users' => (object) $slim]));
+    }
     $msg = $body . '|' . substr(hash_hmac('sha256', 'notify|' . $body, live_secret()), 0, 32);
     $fp = @stream_socket_client('udp://127.0.0.1:' . (int) config('WS_NOTIFY_PORT', '8091'), $errno, $errstr, 0.2);
     if ($fp) {
@@ -115,19 +163,8 @@ function live_notify(array $scopes): void
     }
 }
 
-/** The combined marker this user's pages depend on. */
-function live_rev(int $userId): string
+/** Signature that lets a browser send "typing…" from $from to $to over the WebSocket. */
+function live_typing_sig(int $from, int $to): string
 {
-    try {
-        $revs = array_column(q_all('SELECT scope, rev FROM live_revs WHERE scope IN (?, ?)', ['all', 'u:' . $userId]), 'rev', 'scope');
-    } catch (Throwable) {
-        return '';
-    }
-    return substr(md5(($revs['all'] ?? '') . '|' . ($revs['u:' . $userId] ?? '')), 0, 16);
-}
-
-/** Is this request the background refresh of an open page? */
-function is_live_request(): bool
-{
-    return ($_SERVER['HTTP_X_LIVE'] ?? '') === '1';
+    return substr(hash_hmac('sha256', "typing|$from|$to", live_secret()), 0, 32);
 }

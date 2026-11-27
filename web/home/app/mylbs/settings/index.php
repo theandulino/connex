@@ -65,6 +65,14 @@ if (is_post()) {
         }
     }
 
+    if ($do === 'push_prefs') {
+        $on = array_intersect(array_keys(PUSH_TYPES), (array) ($_POST['push'] ?? []));
+        $off = array_values(array_diff(array_keys(PUSH_TYPES), $on));
+        q_exec('UPDATE users SET push_off = ? WHERE id = ?', [implode(',', $off), $meId]);
+        flash('success', 'Benachrichtigungen gespeichert.');
+        redirect(url('/home/app/mylbs/settings/') . '#push');
+    }
+
     if ($do === 'password') {
         $current = (string) ($_POST['current'] ?? '');
         $new = (string) ($_POST['new'] ?? '');
@@ -173,6 +181,32 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
             <div class="field"><label for="new2">Wiederholen</label><input type="password" id="new2" name="new2" minlength="8" autocomplete="new-password" required></div>
         </div>
         <button class="btn btn-secondary">Passwort ändern</button>
+    </form>
+</div>
+
+<div class="panel" id="push">
+    <h2>Benachrichtigungen</h2>
+    <div class="push-box" data-push data-live-skip data-key="<?= e(push_public_key()) ?>">
+        <p class="push-status" data-push-status>Prüfe dieses Gerät …</p>
+        <div class="push-actions">
+            <button type="button" class="btn" data-push-on hidden><?= icon('bell') ?> Auf diesem Gerät einschalten</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-push-test hidden>Test senden</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-push-off hidden>Auf diesem Gerät ausschalten</button>
+        </div>
+    </div>
+    <?php $devices = (int) q_val('SELECT COUNT(*) FROM push_subs WHERE user_id = ?', [$meId]); ?>
+    <p class="muted small" style="margin:10px 0 14px"><?= $devices ? 'Eingeschaltet auf ' . $devices . ' Gerät' . ($devices > 1 ? 'en' : '') . '.' : 'Noch auf keinem Gerät eingeschaltet.' ?> Auf dem iPhone geht das, sobald CONNEX installiert ist (Teilen → „Zum Home-Bildschirm“).</p>
+    <form method="post" class="form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="do" value="push_prefs">
+        <?php $off = explode(',', (string) ($me['push_off'] ?? '')); ?>
+        <fieldset class="push-types">
+            <legend class="small muted">Benachrichtige mich bei …</legend>
+            <?php foreach (PUSH_TYPES as $type => $label): ?>
+                <label class="check"><input type="checkbox" name="push[]" value="<?= e($type) ?>" <?= in_array($type, $off, true) ? '' : 'checked' ?>> <?= e($label) ?></label>
+            <?php endforeach; ?>
+        </fieldset>
+        <button class="btn btn-secondary btn-sm">Speichern</button>
     </form>
 </div>
 

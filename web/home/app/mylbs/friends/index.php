@@ -6,12 +6,20 @@ $meId = (int) $me['id'];
 
 // Accept a request
 if (is_post() && input('do') === 'accept') {
+    $requester = (int) q_val("SELECT requester_id FROM friendships WHERE id = ? AND addressee_id = ? AND status = 'pending'", [input_int('id'), $meId]);
     $changed = q_exec(
         "UPDATE friendships SET status = 'accepted' WHERE id = ? AND addressee_id = ? AND status = 'pending'",
         [input_int('id'), $meId]
     );
+    live_scope([$meId, $requester]);
     if ($changed) {
         flash('success', 'Ihr seid jetzt befreundet! 🎉');
+        push_queue([$requester], 'friends', [
+            'title' => $me['display_name'] . ' hat deine Anfrage angenommen',
+            'body' => 'Ihr seid jetzt befreundet – schreib gleich eine Nachricht! 🎉',
+            'url' => url('/home/app/mylbs/friends/chat/', ['u' => $me['username']]),
+            'tag' => 'friend-' . $meId,
+        ]);
     }
     redirect(input('back', '/home/app/mylbs/friends/'));
 }

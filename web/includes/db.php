@@ -349,6 +349,32 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '7')");
     }
+    if ($version < 8) {
+        // v8: push notifications — one row per device, plus the types a user switched off
+        $db->run("CREATE TABLE IF NOT EXISTS push_subs (
+            id $pk,
+            user_id $int NOT NULL,
+            endpoint_hash CHAR(40) NOT NULL UNIQUE,
+            endpoint VARCHAR(600) NOT NULL,
+            p256dh VARCHAR(200) NOT NULL,
+            auth VARCHAR(100) NOT NULL,
+            ua VARCHAR(120) NOT NULL DEFAULT '',
+            created_at $ts NOT NULL,
+            last_used $ts NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        try {
+            $db->run('CREATE INDEX idx_push_user ON push_subs (user_id)');
+        } catch (Throwable) {
+        }
+        try {
+            $db->run("ALTER TABLE users ADD COLUMN push_off VARCHAR(100) NOT NULL DEFAULT ''");
+        } catch (Throwable) {
+            // already applied
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '8')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

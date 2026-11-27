@@ -301,8 +301,22 @@
   function connectWS() {
     if (!wsUrl || ws || !('WebSocket' in window) || document.hidden || !navigator.onLine) return;
     try { ws = new WebSocket(wsUrl); } catch { ws = null; return; }
+    // On (re)connect: one check, in case something changed while we were offline.
     ws.onopen = () => { wsUp = true; wsRetry = 1000; pulse(); };
-    ws.onmessage = (e) => { if (String(e.data).includes('"change"')) pulse(); };
+    ws.onmessage = (e) => {
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t === 'change') {
+        if (live) scheduleRefresh();
+      } else if (m.t === 'user') {
+        // Something of mine changed: badge counts (and e.g. the chat message) come right along.
+        if (m.badges) setBadges(m.badges);
+        document.dispatchEvent(new CustomEvent('connex:ws', { detail: m }));
+        if (live) scheduleRefresh();
+      } else if (m.t === 'typing') {
+        document.dispatchEvent(new CustomEvent('connex:typing', { detail: m }));
+      }
+    };
     ws.onclose = () => {
       ws = null;
       wsUp = false;
@@ -318,7 +332,11 @@
   });
   if (body.classList.contains('has-tabbar')) connectWS();
 
-  setInterval(() => { if (!wsUp || Date.now() - lastPulse > 30000) pulse(); }, PULSE_MS);
+  // Polling only while the WebSocket is not connected.
+  setInterval(() => { if (!wsUp) pulse(); }, PULSE_MS);
+  // Relative times ("vor 2 Min.", "Jetzt") still need a fresh copy now and then.
+  setInterval(() => { if (live && !document.hidden && Date.now() - lastRefresh > MAX_AGE_MS) scheduleRefresh(); }, 5000);
+  const wsSend = (obj) => { if (wsUp && ws?.readyState === 1) ws.send(JSON.stringify(obj)); };
   document.addEventListener('visibilitychange', () => { pulse(); if (!document.hidden) connectWS(); });
   addEventListener('online', () => { pulse(); connectWS(); });
   // Coming back from the back/forward cache: the page may be old.
@@ -391,7 +409,44 @@
     };
     // New messages are announced by the live pulse; a slow poll is the safety net.
     document.addEventListener('connex:changed', poll);
-    setInterval(poll, 15000);
+    setInterval(() => { if (!wsUp) poll(); }, 15000);
+
+    // Messages arrive over the WebSocket — no request needed to show them.
+    const typingEl = document.getElementById('typing');
+    const otherName = document.querySelector('.chat-head strong')?.textContent || '';
+    let typingTimer = null;
+    const showTyping = (on) => {
+      if (!typingEl) return;
+      clearTimeout(typingTimer);
+      typingEl.textContent = on ? `${otherName} schreibt …` : '';
+      if (on) typingTimer = setTimeout(() => { typingEl.textContent = ''; }, 4000);
+    };
+    document.addEventListener('connex:ws', (e) => {
+      const m = e.detail.msg;
+      if (!m || String(m.with) !== String(withId)) return;
+      const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+      render(m);
+      if (nearBottom || m.mine) scrollDown();
+      if (!m.mine) {
+        showTyping(false);
+        if (document.hidden) unreadWhileHidden = true;
+        else postJSON(api({ action: 'read' }), { with: withId }).catch(() => {});
+      }
+    });
+    let unreadWhileHidden = false;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && unreadWhileHidden) {
+        unreadWhileHidden = false;
+        postJSON(api({ action: 'read' }), { with: withId }).catch(() => {});
+      }
+    });
+    document.addEventListener('connex:typing', (e) => { if (String(e.detail.from) === String(withId)) showTyping(true); });
+    let lastTypingSent = 0;
+    input.addEventListener('input', () => {
+      if (!log.dataset.typing || !input.value.trim() || Date.now() - lastTypingSent < 2000) return;
+      lastTypingSent = Date.now();
+      wsSend({ t: 'typing', to: Number(withId), sig: log.dataset.typing });
+    });
     document.addEventListener('visibilitychange', poll);
 
     form.addEventListener('submit', async (e) => {
@@ -749,6 +804,138 @@
     navigator.getInstalledRelatedApps?.().then((apps) => { if (apps.length) refreshInstallUI(true); }).catch(() => {});
   }
   refreshInstallUI();
+
+  /* ---------- Push notifications ---------- */
+  // Switched on per device (Einstellungen → Benachrichtigungen, or the card in the feed).
+  const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const b64uToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
+  const bytesToB64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const pushKey = () => document.querySelector('[data-push]')?.dataset.key || document.querySelector('[data-push-on][data-key]')?.dataset.key || '';
+
+  function swReady() {
+    return Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, no) => setTimeout(() => no(new Error('Die App-Funktionen (Service Worker) laufen in diesem Browser nicht.')), 8000)),
+    ]);
+  }
+
+  async function currentSub() {
+    if (!pushSupported) return null;
+    try { return await (await swReady()).pushManager.getSubscription(); } catch { return null; }
+  }
+
+  async function saveSub(sub) {
+    const j = sub.toJSON();
+    await postJSON(api({ action: 'push_subscribe' }), { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    try { localStorage.setItem('connex-push-sync', new Date().toDateString()); } catch { /* ignore */ }
+  }
+
+  async function pushEnable() {
+    const key = pushKey();
+    if (!pushSupported || !key) throw new Error('Dieses Gerät unterstützt keine Benachrichtigungen.');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      throw new Error(perm === 'denied'
+        ? 'Benachrichtigungen sind für CONNEX blockiert. Erlaube sie in den Einstellungen deines Browsers bzw. Handys.'
+        : 'Du hast die Benachrichtigungen nicht erlaubt.');
+    }
+    const reg = await swReady();
+    let sub = await reg.pushManager.getSubscription();
+    const subKey = sub?.options?.applicationServerKey;
+    if (sub && subKey && bytesToB64u(subKey) !== key) { await sub.unsubscribe(); sub = null; }
+    sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
+    await saveSub(sub);
+  }
+
+  async function renderPushBox() {
+    const box = document.querySelector('[data-push]');
+    if (!box) return;
+    const status = box.querySelector('[data-push-status]');
+    const show = (sel, on) => { const el = box.querySelector(sel); if (el) el.hidden = !on; };
+    const set = (text, cls = '') => { status.textContent = text; status.className = `push-status ${cls}`; };
+    show('[data-push-on]', false); show('[data-push-off]', false); show('[data-push-test]', false);
+    if (!pushSupported) {
+      const iosBrowser = /iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone;
+      set(iosBrowser
+        ? 'Auf dem iPhone/iPad gehen Benachrichtigungen nur in der installierten App: Teilen → „Zum Home-Bildschirm“, dann CONNEX vom Home-Bildschirm öffnen und hier einschalten.'
+        : 'Dieser Browser unterstützt leider keine Benachrichtigungen.', 'bad');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      set('Benachrichtigungen sind für CONNEX blockiert. Erlaube sie in den Einstellungen deines Browsers bzw. Handys (Website-Einstellungen → Benachrichtigungen).', 'bad');
+      return;
+    }
+    const sub = await currentSub();
+    if (sub && Notification.permission === 'granted') {
+      set('✓ Auf diesem Gerät eingeschaltet.', 'ok');
+      show('[data-push-test]', true); show('[data-push-off]', true);
+    } else {
+      set('Auf diesem Gerät ausgeschaltet.');
+      show('[data-push-on]', true);
+    }
+  }
+
+  async function renderPushCta() {
+    const cta = document.querySelector('[data-push-cta]');
+    if (!cta) return;
+    let dismissed = false;
+    try { dismissed = localStorage.getItem('connex-push-cta') === '1'; } catch { /* ignore */ }
+    cta.hidden = !(pushSupported && Notification.permission === 'default' && !dismissed && !(await currentSub()));
+  }
+
+  document.addEventListener('click', async (e) => {
+    const on = e.target.closest('[data-push-on]');
+    const off = e.target.closest('[data-push-off]');
+    const test = e.target.closest('[data-push-test]');
+    const later = e.target.closest('[data-push-dismiss]');
+    const btn = on || off || test || later;
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      if (on) {
+        await pushEnable();
+        toast('Benachrichtigungen sind eingeschaltet. 🔔', 'success');
+      } else if (off) {
+        const sub = await currentSub();
+        if (sub) {
+          await postJSON(api({ action: 'push_unsubscribe' }), { endpoint: sub.endpoint }).catch(() => {});
+          await sub.unsubscribe();
+        }
+        toast('Benachrichtigungen auf diesem Gerät ausgeschaltet.');
+      } else if (test) {
+        const res = await postJSON(api({ action: 'push_test' }), {});
+        toast(res.sent ? 'Test gesendet – gleich sollte eine Benachrichtigung kommen.' : 'Kein Gerät erreicht. Schalte die Benachrichtigungen bitte neu ein.', res.sent ? 'success' : 'error');
+      } else if (later) {
+        try { localStorage.setItem('connex-push-cta', '1'); } catch { /* ignore */ }
+      }
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      renderPushBox();
+      renderPushCta();
+    }
+  });
+  renderPushBox();
+  renderPushCta();
+
+  // Once a day: tell the server this device's subscription again (it may change or get lost).
+  if (pushSupported && body.classList.contains('has-tabbar') && Notification.permission === 'granted') {
+    let synced = '';
+    try { synced = localStorage.getItem('connex-push-sync') || ''; } catch { /* ignore */ }
+    if (synced !== new Date().toDateString()) currentSub().then((sub) => sub && saveSub(sub)).catch(() => {});
+  }
+
+  // A notification arrived while CONNEX is open and visible: show it inside the app instead.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      const d = e.data?.type === 'push' ? e.data.data : null;
+      if (!d) return;
+      const path = String(d.url || '').replace(/^https?:\/\/[^/]+/, '');
+      if (path && location.pathname + location.search === path.split('#')[0]) return;   // already looking at it
+      toast(d.body ? `${d.title}: ${d.body}` : d.title);
+    });
+  }
 
   /* ---------- After a live update: set up elements that are new on the page ---------- */
   function enhance() {

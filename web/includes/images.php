@@ -78,7 +78,6 @@ function store_image(array $file, string $dir, int $maxSide, bool $square = fals
         $side = min($w, $h);
         $cropped = imagecrop($src, ['x' => intdiv($w - $side, 2), 'y' => intdiv($h - $side, 2), 'width' => $side, 'height' => $side]);
         if ($cropped) {
-            imagedestroy($src);
             $src = $cropped;
             $w = $h = $side;
         }
@@ -93,15 +92,9 @@ function store_image(array $file, string $dir, int $maxSide, bool $square = fals
     if ($thumbSide > 0) {
         $thumb = image_resize($src, $thumbSide);
         image_save($thumb, "$dir/{$base}_t.$ext", $useWebp);
-        if ($thumb !== $src) {
-            imagedestroy($thumb);
-        }
     }
     $out = ['stored' => "$base.$ext", 'ext' => $ext, 'mime' => $mime, 'width' => imagesx($main), 'height' => imagesy($main), 'size' => (int) filesize("$dir/$base.$ext")];
-    if ($main !== $src) {
-        imagedestroy($main);
-    }
-    imagedestroy($src);
+    // GD images are freed automatically (imagedestroy() has had no effect since PHP 8).
     return $out;
 }
 
@@ -136,7 +129,6 @@ function image_save(GdImage $img, string $path, bool $webp): void
     imagefill($bg, 0, 0, imagecolorallocate($bg, 255, 255, 255));
     imagecopy($bg, $img, 0, 0, 0, 0, $w, $h);
     imagejpeg($bg, $path, 84);
-    imagedestroy($bg);
 }
 
 /** Phone cameras store rotation in EXIF instead of rotating pixels. */

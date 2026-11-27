@@ -63,6 +63,15 @@ if (is_post()) {
     if (str_len($announcement) > 300 || str_len($code) > 64) {
         flash('error', 'Ankündigung (max. 300) oder Code (max. 64 Zeichen) zu lang.');
     } else {
+        if ($announcement !== '' && $announcement !== setting('announcement')) {
+            // New announcement → notify everyone who switched on notifications.
+            push_queue(array_map('intval', array_column(q_all('SELECT DISTINCT user_id FROM push_subs'), 'user_id')), 'news', [
+                'title' => '📣 Neuigkeit von der Schule',
+                'body' => $announcement,
+                'url' => url('/home/'),
+                'tag' => 'news',
+            ]);
+        }
         set_setting('announcement', $announcement);
         set_setting('registration_open', empty($_POST['registration_open']) ? '0' : '1');
         set_setting('registration_code', $code);

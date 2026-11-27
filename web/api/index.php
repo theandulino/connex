@@ -2,6 +2,8 @@
 /**
  * CONNEX JSON API
  *   GET  ?action=pulse                        → live-update marker + badge counts
+ *   POST ?action=read      with               → mark chat read (message came over WebSocket)
+ *   POST ?action=push_subscribe / push_unsubscribe / push_test   → push notifications
  *   GET  ?action=badges                       → unread messages + friend requests
  *   GET  ?action=messages&with=ID&after=ID    → new chat messages (marks them read)
  *   POST ?action=send      to, body           → send chat message
@@ -33,6 +35,44 @@ switch ($action) {
         // Cheap "did anything change?" check for live pages (see includes/live.php).
         header('Cache-Control: no-store');
         json_out(['ok' => true, 'rev' => live_rev($meId), 'unread' => unread_count($meId), 'requests' => pending_requests_count($meId)]);
+
+    case 'read':
+        // Chat open while a message arrived over the WebSocket → mark it read.
+        if (!is_post()) {
+            json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
+        }
+        q_exec('UPDATE messages SET read_at = ? WHERE recipient_id = ? AND sender_id = ? AND read_at IS NULL', [time(), $meId, input_int('with')]);
+        live_scope([$meId]);
+        json_out(['ok' => true]);
+
+    case 'push_subscribe':
+        if (!is_post()) {
+            json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
+        }
+        try {
+            push_subscribe($meId, input('endpoint'), input('p256dh'), input('auth'), (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+        } catch (RuntimeException $e) {
+            json_out(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+        live_scope([$meId]);
+        json_out(['ok' => true]);
+
+    case 'push_unsubscribe':
+        if (!is_post()) {
+            json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
+        }
+        push_unsubscribe($meId, input('endpoint'));
+        live_scope([$meId]);
+        json_out(['ok' => true]);
+
+    case 'push_test':
+        if (!is_post()) {
+            json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
+        }
+        live_scope([$meId]);
+        push_queue([$meId], 'test', ['title' => 'CONNEX', 'body' => 'So sehen deine Benachrichtigungen aus. 👋', 'url' => url('/home/app/mylbs/settings/') . '#push', 'tag' => 'test']);
+        $sent = push_flush();
+        json_out(['ok' => true, 'sent' => $sent]);
 
     case 'badges':
         json_out(['ok' => true, 'unread' => unread_count($meId), 'requests' => pending_requests_count($meId)]);
@@ -70,8 +110,19 @@ switch ($action) {
             json_out(['ok' => false, 'error' => 'Zu viele Nachrichten – kurz durchatmen. 🙂'], 429);
         }
         q_exec('INSERT INTO messages (sender_id, recipient_id, body, created_at) VALUES (?, ?, ?, ?)', [$meId, $to, $body, time()]);
-        live_scope([$meId, $to]);   // only these two need to see it
         $msg = q_one('SELECT * FROM messages WHERE id = ?', [db_last_id()]);
+        // Only these two need to see it — the message travels along in the WebSocket message.
+        live_scope([$meId, $to]);
+        live_extra($to, ['msg' => message_json($msg, $to) + ['with' => $meId]]);
+        live_extra($meId, ['msg' => message_json($msg, $meId) + ['with' => $to]]);
+        push_queue([$to], 'chat', [
+            'title' => $me['display_name'],
+            'body' => $body,
+            'url' => url('/home/app/mylbs/friends/chat/', ['u' => $me['username']]),
+            'tag' => 'chat-' . $meId,
+            'urgency' => 'high',
+            'badge' => unread_count($to) + pending_requests_count($to),
+        ]);
         json_out(['ok' => true, 'message' => message_json($msg, $meId)]);
 
     case 'like':
@@ -91,6 +142,16 @@ switch ($action) {
             }
         }
         $count = (int) q_val('SELECT COUNT(*) FROM post_likes WHERE post_id = ?', [$postId]);
+        $author = (int) q_val('SELECT user_id FROM posts WHERE id = ?', [$postId]);
+        if ($removed === 0 && $author !== $meId) {
+            push_queue([$author], 'likes', [
+                'title' => $me['display_name'] . ' gefällt dein Beitrag',
+                'body' => $count > 1 ? 'Dein Beitrag hat jetzt ' . $count . ' Likes. ❤️' : '❤️',
+                'url' => url('/home/', ['post' => $postId]),
+                'tag' => 'like-' . $postId,   // one notification per post, updated
+                'urgency' => 'low',
+            ]);
+        }
         // Without JavaScript the form posts here directly → go back to the page.
         if (!str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
             redirect(input('back', '/home/'));

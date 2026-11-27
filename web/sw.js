@@ -1,12 +1,12 @@
 /* CONNEX service worker — makes the site installable and lets it open offline. */
-const VERSION = 'connex-v1.7.0';
+const VERSION = 'connex-v1.8.0';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
 const PRECACHE = [
   '/offline.html',
-  '/assets/css/home.css?v=1.7.0',
-  '/assets/js/app.js?v=1.7.0',
+  '/assets/css/home.css?v=1.8.0',
+  '/assets/js/app.js?v=1.8.0',
   '/assets/icons/icon.svg',
   '/assets/icons/icon-192.png',
   '/manifest.webmanifest',
@@ -87,4 +87,48 @@ self.addEventListener('widgetclick', (event) => {
 });
 self.addEventListener('periodicsync', (event) => {
   if (event.tag === 'connex-widget') event.waitUntil(refreshAllWidgets());
+});
+
+/* ---------- Push notifications (see includes/push.php) ---------- */
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { title: 'CONNEX', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil((async () => {
+    if (typeof d.badge === 'number' && self.navigator.setAppBadge) {
+      self.navigator.setAppBadge(d.badge).catch(() => {});
+    }
+    // CONNEX is open and in front: it already updates live — just show a small hint inside the app.
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const front = wins.find((w) => w.visibilityState === 'visible' && w.focused);
+    if (front) {
+      front.postMessage({ type: 'push', data: d });
+      return;
+    }
+    await self.registration.showNotification(d.title || 'CONNEX', {
+      body: d.body || '',
+      icon: '/assets/icons/icon-192.png',
+      badge: '/assets/icons/badge-96.png',
+      tag: d.tag || undefined,
+      renotify: !!d.tag && d.type !== 'likes',
+      lang: 'de',
+      timestamp: Date.now(),
+      data: { url: d.url || '/home/' },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || '/home/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (win) {
+      await win.focus();
+      if ('navigate' in win) {
+        try { await win.navigate(url); return; } catch { /* not controlled yet */ }
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
 });

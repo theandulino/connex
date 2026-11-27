@@ -4,8 +4,11 @@
  *
  * Browsers connect to wss://<domain>/ws?t=<token> (nginx forwards /ws to 127.0.0.1:WS_PORT).
  * After every change, PHP sends a signed UDP message to 127.0.0.1:WS_NOTIFY_PORT
- * (see live_notify() in web/includes/live.php); this server then tells the affected
- * browsers {"t":"change"} and they fetch the new content immediately.
+ * (see live_notify() in web/includes/live.php); this server passes it on:
+ *   {"t":"change"}                         → something everyone sees changed
+ *   {"t":"user","badges":{…},"msg":{…}}   → something of yours changed (new chat message, …)
+ *   {"t":"typing","from":5}                → a friend is typing to you
+ * Browsers may send {"t":"typing","to":5,"sig":"…"} (signed by PHP on the chat page).
  * Browsers without a connection simply keep polling, so nothing breaks if this is down.
  *
  * Run:  php bin/connex-ws.php          (installed as systemd service "connex-ws")
@@ -21,6 +24,7 @@ define('APP_ROOT', dirname(__DIR__) . '/web');
 require APP_ROOT . '/includes/config.php';
 define('DATA_DIR', rtrim((string) config('DATA_DIR', APP_ROOT . '/data'), '/\\'));
 require APP_ROOT . '/includes/live.php';
+require APP_ROOT . '/includes/push.php';   // b64u helpers
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_CLIENTS = 900;          // stream_select() handles at most ~1000 sockets
@@ -225,11 +229,39 @@ function read_frames(int $id): void
         if ($op === 0x9) {          // ping → pong
             send($id, frame($payload, 0xA));
         }
-        // 0xA pong / 0x1 text: just counts as "alive"
+        if ($op === 0x1 && strlen($payload) <= 512) {
+            client_message($id, $payload);
+        }
+        // 0xA pong: just counts as "alive"
     }
 }
 
-/** Signed message from PHP: "<time>|all,u:5|<sig>". */
+/** Messages from browsers: only "typing", and only with PHP's signature (= the two are friends). */
+function client_message(int $id, string $json): void
+{
+    global $clients;
+    $m = json_decode($json, true);
+    if (!is_array($m) || ($m['t'] ?? '') !== 'typing' || !isset($clients[$id])) {
+        return;
+    }
+    $from = $clients[$id]['uid'];
+    $to = (int) ($m['to'] ?? 0);
+    if ($to <= 0 || !is_string($m['sig'] ?? null) || !hash_equals(live_typing_sig($from, $to), $m['sig'])) {
+        return;
+    }
+    if (($clients[$id]['typing_at'] ?? 0) > microtime(true) - 1.5) {
+        return;   // at most one notice per 1.5 s
+    }
+    $clients[$id]['typing_at'] = microtime(true);
+    $frame = frame('{"t":"typing","from":' . $from . '}');
+    foreach ($clients as $cid => $c) {
+        if ($c['ws'] && $c['uid'] === $to) {
+            send($cid, $frame);
+        }
+    }
+}
+
+/** Signed message from PHP: "<time>|<base64url JSON {all, users: {id: data}}>|<sig>". */
 function notify(string $msg): void
 {
     global $clients;
@@ -242,19 +274,23 @@ function notify(string $msg): void
     if (!hash_equals($good, $parts[2])) {
         return;
     }
-    $all = false;
-    $users = [];
-    foreach (explode(',', $parts[1]) as $s) {
-        if ($s === 'all') {
-            $all = true;
-        } elseif (preg_match('/^u:(\d+)$/', $s, $m)) {
-            $users[(int) $m[1]] = true;
-        }
+    $data = json_decode(b64u_decode($parts[1]), true);
+    if (!is_array($data)) {
+        return;
     }
-    $frame = frame('{"t":"change"}');
+    $userFrames = [];
+    foreach ((array) ($data['users'] ?? []) as $uid => $payload) {
+        $userFrames[(int) $uid] = frame((string) json_encode(['t' => 'user'] + (array) $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+    $change = !empty($data['all']) ? frame('{"t":"change"}') : null;
     foreach ($clients as $id => $c) {
-        if ($c['ws'] && !$c['closing'] && ($all || isset($users[$c['uid']]))) {
-            send($id, $frame);
+        if (!$c['ws'] || $c['closing']) {
+            continue;
+        }
+        if (isset($userFrames[$c['uid']])) {
+            send($id, $userFrames[$c['uid']]);   // implies "change" for this user
+        } elseif ($change !== null) {
+            send($id, $change);
         }
     }
 }

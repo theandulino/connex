@@ -11,9 +11,16 @@ if (is_post()) {
         redirect($back);
     }
     $state = friend_state((int) $target['id']);
+    live_scope([$meId, (int) $target['id']]);
     if ($state === 'incoming') {
         q_exec("UPDATE friendships SET status = 'accepted' WHERE requester_id = ? AND addressee_id = ?", [$target['id'], $meId]);
         flash('success', 'Du und ' . $target['display_name'] . ' seid jetzt befreundet! 🎉');
+        push_queue([(int) $target['id']], 'friends', [
+            'title' => $me['display_name'] . ' hat deine Anfrage angenommen',
+            'body' => 'Ihr seid jetzt befreundet – schreib gleich eine Nachricht! 🎉',
+            'url' => url('/home/app/mylbs/friends/chat/', ['u' => $me['username']]),
+            'tag' => 'friend-' . $meId,
+        ]);
     } elseif ($state === 'none') {
         $sentToday = (int) q_val('SELECT COUNT(*) FROM friendships WHERE requester_id = ? AND created_at > ?', [$meId, time() - 86400]);
         if ($sentToday >= 50) {
@@ -21,6 +28,13 @@ if (is_post()) {
         } else {
             q_exec('INSERT INTO friendships (requester_id, addressee_id, status, created_at) VALUES (?, ?, ?, ?)', [$meId, $target['id'], 'pending', time()]);
             flash('success', 'Anfrage an ' . $target['display_name'] . ' gesendet.');
+            push_queue([(int) $target['id']], 'friends', [
+                'title' => 'Neue Freundschaftsanfrage',
+                'body' => $me['display_name'] . ($me['class_name'] !== '' ? ' (' . $me['class_name'] . ')' : '') . ' möchte mit dir befreundet sein.',
+                'url' => url('/home/app/mylbs/friends/'),
+                'tag' => 'friend-' . $meId,
+                'badge' => unread_count((int) $target['id']) + pending_requests_count((int) $target['id']),
+            ]);
         }
     }
     redirect($back);

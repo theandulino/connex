@@ -3026,3 +3026,59 @@ img.app-icon {
 @media (prefers-reduced-motion: reduce) {
   .live-new { animation: none; }
 }
+
+/* =========================================================
+   Push notifications
+   ========================================================= */
+.push-cta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-left: 4px solid var(--brand);
+}
+
+.push-cta .grow {
+  flex: 1;
+  min-width: 180px;
+}
+
+.push-cta-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.push-status {
+  margin-bottom: 12px;
+}
+
+.push-status.ok { color: var(--success, #2e7d32); font-weight: 600; }
+.push-status.bad { color: var(--danger); }
+
+.push-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.push-types {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.typing {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 2px 16px 6px;
+  min-height: 1.4em;
+}
+
+.typing:empty::before { content: '\00a0'; }
+
+@media (max-width: 768px) {
+  .push-cta-actions { width: 100%; }
+  .push-cta-actions .btn { flex: 1; }
+}

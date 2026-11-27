@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));          // .../web
-define('APP_VERSION', '1.7.0');
+define('APP_VERSION', '1.8.0');
 
 require __DIR__ . '/config.php';
 
@@ -25,6 +25,7 @@ require __DIR__ . '/images.php';
 require __DIR__ . '/books.php';
 require __DIR__ . '/untis.php';
 require __DIR__ . '/live.php';
+require __DIR__ . '/push.php';
 
 date_default_timezone_set(config('APP_TIMEZONE', 'Europe/Vienna'));
 

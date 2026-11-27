@@ -46,7 +46,7 @@ if ($withName !== '') {
             <div class="grow"><strong><?= e($other['display_name']) ?></strong><div class="sub"><?= e($status) ?></div></div>
         </div>
 
-        <div class="chat-log" id="chat-log" data-live-skip data-with="<?= $otherId ?>" data-last="<?= $lastId ?>" data-last-day="<?= $messages ? e(date('Y-m-d', (int) end($messages)['created_at'])) : '' ?>">
+        <div class="chat-log" id="chat-log" data-live-skip data-with="<?= $otherId ?>"<?= $friends && live_ws_enabled() ? ' data-typing="' . e(live_typing_sig($meId, $otherId)) . '"' : '' ?> data-last="<?= $lastId ?>" data-last-day="<?= $messages ? e(date('Y-m-d', (int) end($messages)['created_at'])) : '' ?>">
             <?php if (!$messages): ?>
                 <div class="day-sep">Sag hallo zu <?= e($other['display_name']) ?> 👋</div>
             <?php endif; ?>
@@ -59,6 +59,7 @@ if ($withName !== '') {
             <?php endforeach; ?>
         </div>
 
+        <div class="typing" id="typing" data-live-skip aria-live="polite"></div>
         <?php if ($friends): ?>
             <form class="chat-form" id="chat-form" method="post">
                 <?= csrf_field() ?>

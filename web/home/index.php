@@ -68,6 +68,15 @@ if (is_post()) {
         $body = input('body');
         if ($body !== '' && str_len($body) <= COMMENT_MAX && q_val('SELECT id FROM posts WHERE id = ?', [$postId])) {
             q_exec('INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [$postId, $meId, $body, time()]);
+            $author = (int) q_val('SELECT user_id FROM posts WHERE id = ?', [$postId]);
+            if ($author !== $meId) {
+                push_queue([$author], 'comments', [
+                    'title' => $me['display_name'] . ' hat deinen Beitrag kommentiert',
+                    'body' => $body,
+                    'url' => url('/home/', ['post' => $postId]) . '#post-' . $postId,
+                    'tag' => 'comment-' . $postId,
+                ]);
+            }
         }
         redirect($back);
     }
@@ -165,6 +174,14 @@ layout_start('Feed', [
             </section>
         <?php endif; ?>
 
+        <div class="panel push-cta" data-push-cta data-live-skip hidden>
+            <span class="tile-icon" style="margin:0"><?= icon('bell') ?></span>
+            <div class="grow"><strong>Nichts mehr verpassen</strong><p class="muted small">Bekomm eine Benachrichtigung bei neuen Nachrichten und Anfragen – auch wenn CONNEX geschlossen ist.</p></div>
+            <div class="push-cta-actions">
+                <button type="button" class="btn btn-sm" data-push-on data-key="<?= e(push_public_key()) ?>">Einschalten</button>
+                <button type="button" class="btn btn-sm btn-ghost" data-push-dismiss>Später</button>
+            </div>
+        </div>
         <div class="panel composer">
             <?= avatar($me) ?>
             <form method="post" enctype="multipart/form-data">
