@@ -168,7 +168,7 @@ reload_services() {
 # ---------- live updates (WebSocket service) ----------
 # bin/connex-ws.php runs as systemd service "connex-ws"; nginx forwards /ws to it.
 # If anything here fails, CONNEX keeps working: pages then poll every few seconds.
-env_get() { grep -E "^$1=" "$DIR/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'"; }
+env_get() { { grep -E "^$1=" "$DIR/.env" 2>/dev/null || true; } | tail -1 | cut -d= -f2- | tr -d "\"'"; }
 env_set() {
     [ -f "$DIR/.env" ] || return 0
     if grep -qE "^$1=" "$DIR/.env"; then sed -i "s|^$1=.*|$1=$2|" "$DIR/.env"; else printf '\n%s=%s\n' "$1" "$2" >> "$DIR/.env"; fi
@@ -236,8 +236,8 @@ ReadWritePaths=$DATA
 WantedBy=multi-user.target
 UNIT
     systemctl daemon-reload
-    systemctl enable connex-ws >/dev/null 2>&1
-    systemctl restart connex-ws
+    systemctl enable connex-ws >/dev/null 2>&1 || true
+    systemctl restart connex-ws || true
     local up=no
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         curl -s -m 2 "http://127.0.0.1:$port/health" | grep -q '^ok' && { up=yes; break; }
