@@ -182,7 +182,9 @@ CONF
     fi
     step "Automatische Updates einrichten"
 
-    cat > /usr/local/bin/connex-autoupdate <<'UPDATER'
+    # Written to a temp file and moved into place atomically: the updater may be the
+    # very script that is running right now (it calls "install.sh update").
+    cat > /usr/local/bin/connex-autoupdate.new <<'UPDATER'
 #!/bin/bash
 # CONNEX auto-update (installed by install.sh). Run by connex-autoupdate.timer,
 # or by hand: sudo connex-autoupdate
@@ -239,7 +241,8 @@ else
 fi
 find /var/backups/connex -name 'pre-update-*' -mtime +14 -delete 2>/dev/null
 UPDATER
-    chmod 755 /usr/local/bin/connex-autoupdate
+    chmod 755 /usr/local/bin/connex-autoupdate.new
+    mv -f /usr/local/bin/connex-autoupdate.new /usr/local/bin/connex-autoupdate
 
     cat > /etc/systemd/system/connex-autoupdate.service <<'UNIT'
 [Unit]
