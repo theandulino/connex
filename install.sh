@@ -25,9 +25,20 @@
 #      --no-ssl             skip HTTPS certificate
 #      --port N             run on another port (e.g. 8080) next to existing websites
 #      --keep-sites         never disable other/default sites of the web server
+#      --no-autoupdate      don't install automatic updates from GitHub
 #      -y, --yes            don't ask questions, use defaults
 # =============================================================================
 set -euo pipefail
+
+# Run from a private copy: updating the code also replaces this file, and bash
+# reads scripts line by line while running them.
+if [ -z "${CONNEX_INSTALLER_COPY:-}" ] && [ -f "${BASH_SOURCE[0]:-}" ]; then
+    _self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+    _copy="$(mktemp /tmp/connex-install.XXXXXX)"
+    cp "$_self" "$_copy"
+    CONNEX_INSTALLER_COPY="$_copy" CONNEX_SCRIPT_DIR="$(dirname "$_self")" exec bash "$_copy" "$@"
+fi
+[ -n "${CONNEX_INSTALLER_COPY:-}" ] && trap 'rm -f "$CONNEX_INSTALLER_COPY"' EXIT
 
 # ---------- defaults ----------
 MODE="install"
@@ -42,7 +53,9 @@ SSL="yes"
 PORT="80"
 KEEP_SITES="no"
 ASSUME_YES="no"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="${CONNEX_SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" && pwd)}"
+AUTOUPDATE="yes"
+NO_PULL="no"
 
 # ---------- output helpers ----------
 if [ -t 1 ]; then B=$'\e[1m'; R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; C=$'\e[38;5;161m'; N=$'\e[0m'; else B=; R=; G=; Y=; C=; N=; fi
@@ -72,7 +85,9 @@ while [ $# -gt 0 ]; do
         --port)      PORT="${2:?}"; shift ;;
         --keep-sites) KEEP_SITES="yes" ;;
         -y|--yes)    ASSUME_YES="yes" ;;
-        -h|--help)   sed -n '2,29p' "$0"; exit 0 ;;
+        --no-autoupdate) AUTOUPDATE="no" ;;
+        --no-pull)   NO_PULL="yes" ;;   # update: use the code that is already checked out (auto-update/rollback)
+        -h|--help)   awk 'NR>2 && /^# =+$/ {exit} NR>2' "$0"; exit 0 ;;
         *) die "Unbekannte Option: $1 (siehe --help)" ;;
     esac
     shift
@@ -85,6 +100,10 @@ case "${ID:-}${ID_LIKE:-}" in *debian*|*ubuntu*) ;; *) die "Dieses Skript unters
 [[ "$WEBSERVER" =~ ^(nginx|apache)$ ]] || die "--webserver muss nginx oder apache sein."
 
 export DEBIAN_FRONTEND=noninteractive
+# "update" reuses the settings saved during installation
+if [ "$MODE" = "update" ] && [ -f /etc/connex/connex.conf ]; then
+    . /etc/connex/connex.conf
+fi
 WEBROOT="$DIR/web"
 DATA="$WEBROOT/data"
 
@@ -98,6 +117,8 @@ deploy_code() {
             --exclude '.env' --exclude 'web/data/' --exclude '.claude/' \
             "$SCRIPT_DIR/" "$DIR/"
         ok "Dateien aus $SCRIPT_DIR kopiert"
+    elif [ -d "$DIR/.git" ] && [ "$NO_PULL" = "yes" ]; then
+        ok "Code bleibt auf Version $(git -C "$DIR" rev-parse --short HEAD)"
     elif [ -d "$DIR/.git" ]; then
         git config --global --add safe.directory "$DIR" 2>/dev/null || true
         if [ -n "$(git -C "$DIR" status --porcelain --untracked-files=no)" ]; then
@@ -139,6 +160,122 @@ reload_services() {
     if [ -f /etc/apache2/sites-available/connex.conf ]; then apachectl -t 2>/dev/null && systemctl reload apache2; fi
 }
 
+# ---------- automatic updates from GitHub ----------
+# Every 10 minutes: if GitHub has a newer version, back up the database, update,
+# check that the site still answers — and roll back automatically if it doesn't.
+setup_autoupdate() {
+    mkdir -p /etc/connex
+    cat > /etc/connex/connex.conf <<CONF
+# CONNEX — written by install.sh, read by connex-autoupdate
+DIR=$DIR
+BRANCH=$BRANCH
+DOMAIN=$DOMAIN
+PORT=$PORT
+AUTOUPDATE=$AUTOUPDATE
+CONF
+
+    if [ "$AUTOUPDATE" != "yes" ]; then
+        systemctl disable --now connex-autoupdate.timer >/dev/null 2>&1 || true
+        ok "Automatische Updates sind ausgeschaltet"
+        return
+    fi
+    step "Automatische Updates einrichten"
+
+    cat > /usr/local/bin/connex-autoupdate <<'UPDATER'
+#!/bin/bash
+# CONNEX auto-update (installed by install.sh). Run by connex-autoupdate.timer,
+# or by hand: sudo connex-autoupdate
+set -uo pipefail
+. /etc/connex/connex.conf
+LOG=/var/log/connex-update.log
+SKIP=/var/lib/connex/skip-commit
+log() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+
+exec 9>/run/connex-update.lock
+flock -n 9 || exit 0                       # another update is running
+cd "$DIR" || { log "Ordner $DIR fehlt"; exit 1; }
+git config --global --add safe.directory "$DIR" 2>/dev/null || true
+
+git fetch -q origin "$BRANCH" 2>/dev/null || { log "GitHub nicht erreichbar – nächster Versuch später"; exit 0; }
+OLD=$(git rev-parse HEAD)
+NEW=$(git rev-parse "origin/$BRANCH")
+[ "$OLD" = "$NEW" ] && exit 0                                   # already up to date
+[ -f "$SKIP" ] && [ "$(cat "$SKIP")" = "$NEW" ] && exit 0      # this version failed before
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    log "Übersprungen: Dateien in $DIR wurden direkt geändert (git -C $DIR status)"
+    exit 0
+fi
+
+healthy() {
+    local body
+    if grep -q '^APP_URL=https' "$DIR/.env" 2>/dev/null; then
+        body=$(curl -sk -m 20 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/api/me.php")
+    else
+        body=$(curl -s -m 20 -H "Host: $DOMAIN" "http://127.0.0.1:$PORT/api/me.php")
+    fi
+    echo "$body" | grep -q '"loggedIn"'
+}
+
+log "Neue Version gefunden: $(git rev-parse --short "$OLD") → $(git rev-parse --short "$NEW") ($(git log -1 --format=%s "$NEW"))"
+mkdir -p /var/backups/connex /var/lib/connex
+DATA="$DIR/web/data"
+if [ -f "$DATA/connex.sqlite" ]; then
+    STAMP=$(date +%F-%H%M)
+    sqlite3 "$DATA/connex.sqlite" ".backup '/var/backups/connex/pre-update-$STAMP.sqlite'" && gzip -f "/var/backups/connex/pre-update-$STAMP.sqlite"
+fi
+
+git reset -q --hard "$NEW"
+if bash "$DIR/install.sh" update --no-pull >>"$LOG" 2>&1 && sleep 2 && healthy; then
+    rm -f "$SKIP"
+    log "✔ Update erfolgreich – CONNEX läuft auf $(git rev-parse --short HEAD)"
+else
+    log "✘ Neue Version antwortet nicht – Rollback auf $(git rev-parse --short "$OLD")"
+    echo "$NEW" > "$SKIP"
+    git reset -q --hard "$OLD"
+    bash "$DIR/install.sh" update --no-pull >>"$LOG" 2>&1
+    healthy && log "✔ Rollback erfolgreich" || log "✘ Auch nach dem Rollback keine Antwort – bitte prüfen!"
+fi
+find /var/backups/connex -name 'pre-update-*' -mtime +14 -delete 2>/dev/null
+UPDATER
+    chmod 755 /usr/local/bin/connex-autoupdate
+
+    cat > /etc/systemd/system/connex-autoupdate.service <<'UNIT'
+[Unit]
+Description=CONNEX: neue Version von GitHub installieren
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/connex-autoupdate
+UNIT
+    cat > /etc/systemd/system/connex-autoupdate.timer <<'UNIT'
+[Unit]
+Description=CONNEX: alle 10 Minuten nach Updates suchen
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=10min
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+    cat > /etc/logrotate.d/connex <<'ROT'
+/var/log/connex-update.log {
+    monthly
+    rotate 6
+    compress
+    missingok
+    notifempty
+}
+ROT
+    systemctl daemon-reload
+    systemctl enable --now connex-autoupdate.timer >/dev/null 2>&1
+    ok "Sucht alle 10 Minuten nach neuen Versionen auf GitHub (Log: /var/log/connex-update.log)"
+}
+
 # =============================================================================
 #  UPDATE
 # =============================================================================
@@ -148,6 +285,7 @@ if [ "$MODE" = "update" ]; then
     deploy_code
     fix_permissions
     reload_services
+    [ -f /etc/connex/connex.conf ] && setup_autoupdate
     # Touch the DB once so pending schema migrations run immediately.
     sudo -u www-data php -r "chdir('$WEBROOT'); \$_SERVER['REQUEST_METHOD']='GET'; require 'includes/bootstrap.php'; db(); echo '  DB ok'.PHP_EOL;" 2>/dev/null || warn "DB-Check übersprungen"
     echo; echo "${G}${B}CONNEX wurde aktualisiert.${N}"
@@ -223,7 +361,11 @@ deploy_code
 # ---------- database + .env ----------
 step "Konfiguration (.env)"
 if [ -f "$DIR/.env" ]; then
-    ok ".env existiert bereits – wird nicht überschrieben"
+    # Keep everything, but follow a new domain/port/HTTPS setting.
+    NEW_URL="$([ "$SSL" = "yes" ] && echo https || echo http)://$DOMAIN$PORT_SUFFIX"
+    sed -i "s|^APP_URL=.*|APP_URL=$NEW_URL|" "$DIR/.env"
+    sed -i -E "s|^MAIL_FROM=noreply@[0-9.]+$|MAIL_FROM=noreply@$DOMAIN|" "$DIR/.env"
+    ok ".env existiert bereits – Adresse auf $NEW_URL gesetzt, Rest unverändert"
 else
     SCHEME=$([ "$SSL" = "yes" ] && echo https || echo http)
     DB_LINES="DB_DRIVER=sqlite"
@@ -431,6 +573,9 @@ CRON
 chmod 755 /etc/cron.daily/connex-backup
 ok "Backups landen täglich in /var/backups/connex (14 Tage)"
 
+# ---------- automatic updates ----------
+setup_autoupdate
+
 # ---------- smoke test ----------
 step "Funktionstest"
 sleep 1
@@ -456,7 +601,7 @@ ${G}${B}✔ CONNEX ist installiert!${N}
 
   Konfiguration:  $DIR/.env
   Backups:        /var/backups/connex
-  Aktualisieren:  sudo bash $DIR/install.sh update
+  Updates:        $([ "$AUTOUPDATE" = yes ] && echo "automatisch alle 10 Min. von GitHub (jetzt prüfen: sudo connex-autoupdate)" || echo "sudo bash $DIR/install.sh update")
 EOF
 [ "$SCHEME" = "http" ] && echo "  ${Y}Ohne HTTPS funktioniert die App-Installation am Handy nicht.${N}"
 echo
