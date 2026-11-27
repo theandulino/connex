@@ -147,6 +147,8 @@ fix_permissions() {
     find "$DIR" -type f -exec chmod 644 {} +
     chown -R www-data:www-data "$DATA"
     chmod 770 "$DATA" "$DATA/uploads"
+    # Secret keys (live updates, push notifications): readable only by PHP itself.
+    for key in "$DATA/live.key" "$DATA/vapid.json"; do [ -f "$key" ] && chmod 600 "$key"; done
     [ -f "$DIR/.env" ] && { chown root:www-data "$DIR/.env"; chmod 640 "$DIR/.env"; }
     chmod 755 "$DIR/install.sh" 2>/dev/null || true
     # Admin → Einstellungen writes the Android assetlinks.json here.
