@@ -3010,3 +3010,19 @@ img.app-icon {
 .untis-school-pick:focus-visible {
   border-color: #F26B1D;
 }
+
+/* =========================================================
+   Live updates: new posts, comments, messages fade in
+   ========================================================= */
+.live-new {
+  animation: live-in .5s ease-out;
+}
+
+@keyframes live-in {
+  from { opacity: 0; transform: translateY(-6px); background-color: var(--brand-soft); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-new { animation: none; }
+}

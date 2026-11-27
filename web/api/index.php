@@ -1,6 +1,7 @@
 <?php
 /**
  * CONNEX JSON API
+ *   GET  ?action=pulse                        → live-update marker + badge counts
  *   GET  ?action=badges                       → unread messages + friend requests
  *   GET  ?action=messages&with=ID&after=ID    → new chat messages (marks them read)
  *   POST ?action=send      to, body           → send chat message
@@ -28,6 +29,11 @@ function message_json(array $m, int $meId): array
 }
 
 switch ($action) {
+    case 'pulse':
+        // Cheap "did anything change?" check for live pages (see includes/live.php).
+        header('Cache-Control: no-store');
+        json_out(['ok' => true, 'rev' => live_rev($meId), 'unread' => unread_count($meId), 'requests' => pending_requests_count($meId)]);
+
     case 'badges':
         json_out(['ok' => true, 'unread' => unread_count($meId), 'requests' => pending_requests_count($meId)]);
 
@@ -64,6 +70,7 @@ switch ($action) {
             json_out(['ok' => false, 'error' => 'Zu viele Nachrichten – kurz durchatmen. 🙂'], 429);
         }
         q_exec('INSERT INTO messages (sender_id, recipient_id, body, created_at) VALUES (?, ?, ?, ?)', [$meId, $to, $body, time()]);
+        live_scope([$meId, $to]);   // only these two need to see it
         $msg = q_one('SELECT * FROM messages WHERE id = ?', [db_last_id()]);
         json_out(['ok' => true, 'message' => message_json($msg, $meId)]);
 

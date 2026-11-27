@@ -343,6 +343,12 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '6')");
     }
+    if ($version < 7) {
+        // v7: live updates — one change marker for everyone ("all") and one per user ("u:<id>")
+        $db->run("CREATE TABLE IF NOT EXISTS live_revs (scope VARCHAR(40) PRIMARY KEY, rev VARCHAR(40) NOT NULL)$tail");
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '7')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

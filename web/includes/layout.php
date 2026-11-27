@@ -43,7 +43,7 @@ function empty_state(string $icon, string $title, string $text = '', string $but
 }
 
 /**
- * @param array{active?:string, back?:string, action?:string, body_class?:string, narrow?:bool, description?:string} $o
+ * @param array{active?:string, back?:string, action?:string, body_class?:string, narrow?:bool, description?:string, live?:bool} $o  live=false: page does not refresh itself
  */
 function layout_start(string $title, array $o = []): void
 {
@@ -88,7 +88,8 @@ function layout_start(string $title, array $o = []): void
     <script>addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});if('serviceWorker' in navigator){navigator.serviceWorker.register('<?= e(url('/sw.js')) ?>',{scope:'<?= e(url('/')) ?>'}).catch(function(){});}</script>
     <script src="<?= e(url('/assets/js/app.js')) ?>?v=<?= APP_VERSION ?>" defer></script>
 </head>
-<body class="<?= e($bodyClass) ?>" data-csrf="<?= e(csrf_token()) ?>" data-base="<?= e(rtrim(url('/'), '/')) ?>">
+<?php $live = $user && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ($o['live'] ?? true); ?>
+<body class="<?= e($bodyClass) ?>" data-csrf="<?= e(csrf_token()) ?>" data-base="<?= e(rtrim(url('/'), '/')) ?>"<?= $live ? ' data-live="1" data-rev="' . e(live_rev((int) $user['id'])) . '"' : '' ?>>
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
 <header class="topbar">
@@ -127,12 +128,14 @@ function layout_start(string $title, array $o = []): void
     </div>
 </header>
 
+<div id="live-announcement">
 <?php if (($ann = setting('announcement')) !== ''): ?>
     <div class="announcement"><?= icon('bell') ?><span><?= rich_text($ann) ?></span></div>
 <?php endif; ?>
+</div>
 
 <div class="toasts" aria-live="polite">
-    <?php foreach (take_flashes() as $f): ?>
+    <?php foreach (is_live_request() ? [] : take_flashes() as $f): ?>
         <div class="toast toast-<?= e($f['type']) ?>"><?= e($f['message']) ?></div>
     <?php endforeach; ?>
 </div>

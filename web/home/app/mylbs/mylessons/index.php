@@ -167,6 +167,7 @@ $untisDays = array_slice(WEEKDAYS, 0, isset($untisByDay[6]) ? 6 : 5, true);
 
 layout_start('Meine Stunden', [
     'active' => 'me',
+    'live' => !$searching,   // don't repeat the WebUntis school search every minute
     'back' => url('/home/app/mylbs/'),
     'action' => $connected
         ? '<form method="post" class="inline-form">' . csrf_field() . '<input type="hidden" name="do" value="untis_sync"><input type="hidden" name="w" value="' . $week . '"><button class="appbar-btn" aria-label="Aus WebUntis aktualisieren">' . icon('download') . '</button></form>'

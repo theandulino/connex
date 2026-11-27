@@ -60,34 +60,38 @@
     });
   });
 
-  /* ---------- Floating action button ---------- */
-  document.querySelectorAll('[data-focus]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      const target = document.querySelector(btn.dataset.focus);
-      if (!target) return;
-      e.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setTimeout(() => target.focus(), 250);
-    });
+  // Runs fn once per element matching sel — again after live updates, only for new elements.
+  const once = (sel, key, fn) => document.querySelectorAll(sel).forEach((el) => {
+    if (el[key]) return;
+    el[key] = true;
+    fn(el);
   });
 
-  /* ---------- Auto-growing textareas ---------- */
+  /* ---------- Floating action button ---------- */
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-focus]');
+    const target = btn && document.querySelector(btn.dataset.focus);
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => target.focus(), 250);
+  });
+
+  /* ---------- Auto-growing textareas + character counters ---------- */
   function grow(t) {
     t.style.height = 'auto';
     t.style.height = `${Math.min(t.scrollHeight + 2, 240)}px`;
   }
-  document.querySelectorAll('textarea[data-autogrow]').forEach((t) => {
-    t.addEventListener('input', () => grow(t));
-  });
-
-  /* ---------- Character counters ---------- */
-  document.querySelectorAll('[data-counter]').forEach((t) => {
+  const updateCounter = (t) => {
     const out = document.querySelector(t.dataset.counter);
-    const max = Number(t.getAttribute('maxlength')) || 0;
-    const update = () => { if (out) out.textContent = `${t.value.length} / ${max}`; };
-    t.addEventListener('input', update);
-    update();
+    if (out) out.textContent = `${t.value.length} / ${Number(t.getAttribute('maxlength')) || 0}`;
+  };
+  document.addEventListener('input', (e) => {
+    if (e.target.matches?.('textarea[data-autogrow]')) grow(e.target);
+    if (e.target.matches?.('[data-counter]')) updateCounter(e.target);
   });
+  const bindCounters = () => once('[data-counter]', '__counter', updateCounter);
+  bindCounters();
 
   /* ---------- Likes ---------- */
   document.addEventListener('submit', async (e) => {
@@ -108,28 +112,187 @@
     }
   });
 
-  /* ---------- Badges (unread messages / friend requests) ---------- */
-  async function refreshBadges() {
-    if (!body.classList.contains('has-tabbar') || document.hidden) return;
-    try {
-      const res = await fetch(api({ action: 'badges' }), { credentials: 'same-origin' });
-      if (!res.ok) return;
-      const data = await res.json();
-      for (const [key, count] of Object.entries({ chat: data.unread, friends: data.requests })) {
-        document.querySelectorAll(`[data-badge="${key}"]`).forEach((el) => {
-          el.textContent = count;
-          el.hidden = !count;
-          if (el.classList.contains('count')) el.style.display = count ? '' : 'none';
-        });
+  /* ---------- Live updates ---------- */
+  // Every few seconds the page asks the server whether anything changed (see includes/live.php).
+  // If so, it loads itself again in the background and merges only the differences into the
+  // page — text people are typing, open sections, photo previews and the scroll position stay.
+  const PULSE_MS = 4000;          // "anything new?" check
+  const MIN_REFRESH_MS = 8000;    // at most one background reload per 8 s
+  const MAX_AGE_MS = 60000;       // reload at least once a minute (times like "vor 2 Min.", "Jetzt")
+  const live = body.dataset.live === '1';
+  let rev = body.dataset.rev || '';
+  let lastRefresh = Date.now();
+  let refreshing = false;
+  let refreshQueued = false;
+  let pulsing = false;
+
+  // Forms someone has started to fill in are never touched by a refresh.
+  const markDirty = (e) => { const f = e.target.closest?.('form'); if (f) f.dataset.liveDirty = '1'; };
+  document.addEventListener('input', markDirty, true);
+  document.addEventListener('change', markDirty, true);
+
+  function setBadges(data) {
+    for (const [key, count] of Object.entries({ chat: data.unread || 0, friends: data.requests || 0 })) {
+      document.querySelectorAll(`[data-badge="${key}"]`).forEach((el) => {
+        el.textContent = count;
+        el.hidden = !count;
+        if (el.classList.contains('count')) el.style.display = count ? '' : 'none';
+      });
+    }
+    if ('setAppBadge' in navigator) {
+      const total = (data.unread || 0) + (data.requests || 0);
+      total ? navigator.setAppBadge(total).catch(() => {}) : navigator.clearAppBadge().catch(() => {});
+    }
+  }
+
+  // Elements whose visibility/classes this script manages itself (install UI, paste buttons, …).
+  const JS_OWNED = '[data-paste-into],[data-install],[data-install-help],.ios-hint,[data-state],[data-platform],[data-onboarding],[data-guest-only],[data-user-only],.install-card,[data-badge]';
+  const KEEP_ATTRS = new Set(['value', 'checked', 'selected', 'open']);
+
+  const keyOf = (el) => (el.nodeType === 1 ? (el.id || el.dataset.key || el.dataset.mid || '') : '');
+
+  function syncAttrs(from, to) {
+    const owned = from.matches(JS_OWNED);
+    const isControl = /^(INPUT|TEXTAREA|SELECT|OPTION|DETAILS)$/.test(from.tagName) && from.type !== 'hidden';
+    const skip = (name) => (owned && (name === 'hidden' || name === 'class' || name === 'style'))
+      || (isControl && KEEP_ATTRS.has(name))
+      || (from.tagName === 'TEXTAREA' && name === 'style');
+    for (const { name } of [...from.attributes]) {
+      if (!to.hasAttribute(name) && !skip(name)) from.removeAttribute(name);
+    }
+    for (const { name, value } of [...to.attributes]) {
+      if (from.getAttribute(name) !== value && !skip(name)) from.setAttribute(name, value);
+    }
+    if (from.tagName === 'INPUT' && from.type === 'hidden' && from.value !== to.value) from.value = to.value;
+  }
+
+  const typing = () => !!document.activeElement?.matches?.('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]');
+
+  function untouchable(el) {
+    return el.nodeType === 1 && (
+      el.hasAttribute('data-live-skip')
+      || el.tagName === 'TEXTAREA'
+      || (el.tagName === 'FORM' && (el.dataset.liveDirty === '1' || (typing() && el.contains(document.activeElement))))
+      || el.classList.contains('photo-preview')
+    );
+  }
+
+  function morph(from, to) {
+    if (from.nodeType !== to.nodeType || from.nodeName !== to.nodeName) {
+      from.replaceWith(to);
+      return;
+    }
+    if (from.nodeType === 3 || from.nodeType === 8) {
+      if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue;
+      return;
+    }
+    if (untouchable(from)) return;
+    syncAttrs(from, to);
+    morphChildren(from, to);
+  }
+
+  function morphChildren(from, to) {
+    const oldKids = [...from.childNodes];
+    const newKids = [...to.childNodes];
+    const keyed = new Map();
+    oldKids.forEach((n) => { const k = keyOf(n); if (k) keyed.set(k, n); });
+    const used = new Set();
+    let pointer = 0;
+    const nextFree = () => {
+      while (pointer < oldKids.length && (used.has(oldKids[pointer]) || keyOf(oldKids[pointer]))) pointer++;
+      return oldKids[pointer];
+    };
+    let ref = from.firstChild;
+    for (const n of newKids) {
+      const k = keyOf(n);
+      let match = k ? keyed.get(k) : nextFree();
+      if (match && (used.has(match) || match.nodeName !== n.nodeName || (k && keyOf(match) !== k))) match = null;
+      if (match) {
+        used.add(match);
+        if (match !== ref) from.insertBefore(match, ref);
+        morph(match, n);
+        ref = match.nextSibling;
+      } else {
+        if (n.nodeName === 'SCRIPT') continue;   // never run scripts from a background update
+        const fresh = document.importNode(n, true);
+        if (fresh.nodeType === 1 && k && from.isConnected) fresh.classList.add('live-new');
+        from.insertBefore(fresh, ref);
+        ref = fresh.nextSibling;
       }
-      if ('setAppBadge' in navigator) {
-        const total = (data.unread || 0) + (data.requests || 0);
-        total ? navigator.setAppBadge(total).catch(() => {}) : navigator.clearAppBadge().catch(() => {});
+    }
+    oldKids.forEach((n) => {
+      if (!used.has(n) && n.parentNode === from && !(n.nodeType === 1 && (n.hasAttribute('data-live-skip') || n.classList.contains('app-hint')))) n.remove();
+    });
+  }
+
+  // Keeps what you are looking at in place when something is added above it.
+  function keepScroll(run) {
+    if (CSS.supports?.('overflow-anchor', 'auto')) { run(); return; }
+    const anchor = [...document.querySelectorAll('main [id], main .card, main .post')].find((el) => el.getBoundingClientRect().top >= 0);
+    const before = anchor?.getBoundingClientRect().top;
+    run();
+    if (anchor?.isConnected && before !== undefined) scrollBy(0, anchor.getBoundingClientRect().top - before);
+  }
+
+  async function refreshPage() {
+    if (refreshing) { refreshQueued = true; return; }
+    if (document.querySelector('.lightbox')) return;   // don't change the page under the photo viewer
+    refreshing = true;
+    lastRefresh = Date.now();
+    try {
+      const res = await fetch(location.href, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Live': '1' } });
+      // Logged out, page gone or moved: leave the page as it is.
+      if (!res.ok || res.redirected || !(res.headers.get('Content-Type') || '').includes('text/html')) return;
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      if (doc.body.dataset.live !== '1') return;
+      keepScroll(() => {
+        for (const sel of ['#live-announcement', '#main', '.topbar nav', '.tabbar']) {
+          const now = document.querySelector(sel);
+          const next = doc.querySelector(sel);
+          if (now && next) morphChildren(now, next);
+          if (now && next && sel !== '#main') syncAttrs(now, next);
+        }
+      });
+      rev = doc.body.dataset.rev || rev;
+      enhance();
+      document.dispatchEvent(new CustomEvent('connex:refreshed'));
+    } catch { /* offline */ } finally {
+      refreshing = false;
+      if (refreshQueued) { refreshQueued = false; setTimeout(refreshPage, MIN_REFRESH_MS); }
+    }
+  }
+
+  let refreshTimer = null;
+  function scheduleRefresh() {
+    if (refreshTimer) return;
+    const wait = Math.max(0, MIN_REFRESH_MS - (Date.now() - lastRefresh)) + Math.random() * 800;
+    refreshTimer = setTimeout(() => { refreshTimer = null; refreshPage(); }, wait);
+  }
+
+  async function pulse() {
+    if (!body.classList.contains('has-tabbar') || document.hidden || pulsing) return;
+    pulsing = true;
+    try {
+      const res = await fetch(api({ action: 'pulse' }), { credentials: 'same-origin', cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setBadges(data);
+        if (data.rev && data.rev !== rev) {
+          rev = data.rev;
+          document.dispatchEvent(new CustomEvent('connex:changed'));
+          if (live) scheduleRefresh();
+        } else if (live && Date.now() - lastRefresh > MAX_AGE_MS) {
+          scheduleRefresh();
+        }
       }
     } catch { /* offline */ }
+    pulsing = false;
   }
-  setInterval(refreshBadges, 30000);
-  document.addEventListener('visibilitychange', refreshBadges);
+  setInterval(pulse, PULSE_MS);
+  document.addEventListener('visibilitychange', pulse);
+  addEventListener('online', pulse);
+  // Coming back from the back/forward cache: the page may be old.
+  addEventListener('pageshow', (e) => { if (e.persisted) { lastRefresh = 0; pulse(); } });
 
   /* ---------- Chat ---------- */
   const log = document.getElementById('chat-log');
@@ -196,7 +359,9 @@
       } catch { /* offline */ }
       busy = false;
     };
-    setInterval(poll, 3000);
+    // New messages are announced by the live pulse; a slow poll is the safety net.
+    document.addEventListener('connex:changed', poll);
+    setInterval(poll, 15000);
     document.addEventListener('visibilitychange', poll);
 
     form.addEventListener('submit', async (e) => {
@@ -265,7 +430,7 @@
     }
   }
 
-  document.querySelectorAll('input[type=file][data-resize]').forEach((input) => {
+  const bindPhotoInputs = () => once('input[type=file][data-resize]', '__photos', (input) => {
     const maxSide = Number(input.dataset.resize) || 2000;
     const max = Number(input.dataset.max) || (input.multiple ? 10 : 1);
     const preview = input.dataset.preview ? document.querySelector(input.dataset.preview) : null;
@@ -344,6 +509,7 @@
       });
     }
   });
+  bindPhotoInputs();
 
   /* ---------- Lightbox (full-screen photo viewer with swipe) ---------- */
   document.addEventListener('click', (e) => {
@@ -445,18 +611,19 @@
   }
 
   /* ---------- "Erste Schritte" checklist: can be hidden ---------- */
-  const onboarding = document.querySelector('[data-onboarding]');
-  if (onboarding) {
-    try { if (localStorage.getItem('connex-onboarding-hidden') === '1') onboarding.hidden = true; } catch { /* private mode */ }
-    onboarding.querySelector('[data-dismiss-onboarding]')?.addEventListener('click', () => {
-      onboarding.hidden = true;
-      try { localStorage.setItem('connex-onboarding-hidden', '1'); } catch { /* ignore */ }
-      toast('Ausgeblendet. Hilfe findest du jederzeit unter MyLBS → Hilfe.');
-    });
-  }
+  const bindOnboarding = () => once('[data-onboarding]', '__onboarding', (box) => {
+    try { if (localStorage.getItem('connex-onboarding-hidden') === '1') box.hidden = true; } catch { /* private mode */ }
+  });
+  bindOnboarding();
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-dismiss-onboarding]')) return;
+    document.querySelectorAll('[data-onboarding]').forEach((box) => { box.hidden = true; });
+    try { localStorage.setItem('connex-onboarding-hidden', '1'); } catch { /* ignore */ }
+    toast('Ausgeblendet. Hilfe findest du jederzeit unter MyLBS → Hilfe.');
+  });
 
   /* ---------- "Link einfügen" buttons (clipboard) ---------- */
-  document.querySelectorAll('[data-paste-into]').forEach((btn) => {
+  const bindPaste = () => once('[data-paste-into]', '__paste', (btn) => {
     const target = document.querySelector(btn.dataset.pasteInto);
     if (!target || !navigator.clipboard?.readText) return; // not supported → button stays hidden
     btn.hidden = false;
@@ -472,9 +639,10 @@
       }
     });
   });
+  bindPaste();
 
   /* ---------- Live check for digi4school links ---------- */
-  document.querySelectorAll('input[data-d4s-check]').forEach((input) => {
+  const bindD4s = () => once('input[data-d4s-check]', '__d4s', (input) => {
     const out = document.querySelector(input.dataset.d4sCheck);
     if (!out) return;
     const help = out.innerHTML;
@@ -494,6 +662,7 @@
     input.addEventListener('input', check);
     check();
   });
+  bindD4s();
 
   /* ---------- "Install app" prompt ---------- */
   // The browser may announce "installable" before this script runs — an inline
@@ -502,12 +671,13 @@
   const ua = navigator.userAgent;
   const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const platform = isIOS ? 'ios' : /SamsungBrowser/i.test(ua) ? 'samsung' : /android/i.test(ua) ? 'android' : 'desktop';
-  const installCards = document.querySelectorAll('.install-card');
   const installPage = document.querySelector('[data-install-state]');
+  let installedKnown = isStandalone;
 
-  function refreshInstallUI(installed = isStandalone) {
+  function refreshInstallUI(installed = installedKnown) {
+    installedKnown = installed;
     // Small cards (start page, settings): always visible until installed.
-    installCards.forEach((c) => c.classList.toggle('show', !installed));
+    document.querySelectorAll('.install-card').forEach((c) => c.classList.toggle('show', !installed));
     document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = !deferredPrompt; });
     document.querySelectorAll('[data-install-help]').forEach((a) => { a.hidden = !!deferredPrompt; });
     document.querySelectorAll('.ios-hint').forEach((h) => { h.hidden = platform !== 'ios'; });
@@ -524,15 +694,14 @@
     refreshInstallUI();
   });
 
-  document.querySelectorAll('[data-install]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      if (!deferredPrompt) { location.href = `${base}/install/`; return; }
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      refreshInstallUI(outcome === 'accepted');
-      if (outcome !== 'accepted') toast('Kein Problem – du kannst CONNEX jederzeit über das Browser-Menü installieren.');
-    });
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-install]')) return;
+    if (!deferredPrompt) { location.href = `${base}/install/`; return; }
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    refreshInstallUI(outcome === 'accepted');
+    if (outcome !== 'accepted') toast('Kein Problem – du kannst CONNEX jederzeit über das Browser-Menü installieren.');
   });
 
   addEventListener('appinstalled', () => { deferredPrompt = null; refreshInstallUI(true); });
@@ -550,6 +719,16 @@
     navigator.getInstalledRelatedApps?.().then((apps) => { if (apps.length) refreshInstallUI(true); }).catch(() => {});
   }
   refreshInstallUI();
+
+  /* ---------- After a live update: set up elements that are new on the page ---------- */
+  function enhance() {
+    bindCounters();
+    bindPhotoInputs();
+    bindPaste();
+    bindD4s();
+    bindOnboarding();
+    refreshInstallUI();
+  }
 
   /* ---------- Started from the home screen, but running in the browser? ---------- */
   // The manifest's start_url carries ?source=app. Seeing it outside standalone mode means the

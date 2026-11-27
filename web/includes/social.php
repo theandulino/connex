@@ -91,7 +91,7 @@ function render_post(array $p, bool $allComments = false, string $back = '/home/
                     <a class="small text-link" href="<?= e($postUrl) ?>">Alle <?= (int) $p['comment_count'] ?> Kommentare ansehen</a>
                 <?php endif; ?>
                 <?php foreach ($comments as $c): ?>
-                    <div class="comment">
+                    <div class="comment" data-key="c<?= (int) $c['id'] ?>">
                         <a href="<?= e(profile_url($c)) ?>"><?= avatar($c, 'sm') ?></a>
                         <div class="comment-bubble">
                             <a href="<?= e(profile_url($c)) ?>"><strong><?= e($c['display_name']) ?></strong></a><?= rich_text($c['body']) ?>
