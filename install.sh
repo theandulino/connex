@@ -149,6 +149,10 @@ fix_permissions() {
     chmod 770 "$DATA" "$DATA/uploads"
     [ -f "$DIR/.env" ] && { chown root:www-data "$DIR/.env"; chmod 640 "$DIR/.env"; }
     chmod 755 "$DIR/install.sh" 2>/dev/null || true
+    # Admin → Einstellungen writes the Android assetlinks.json here.
+    mkdir -p "$WEBROOT/.well-known"
+    chown -R www-data:www-data "$WEBROOT/.well-known"
+    chmod 755 "$WEBROOT/.well-known"
     ok "Code gehört root (nur lesbar für PHP), data/ ist für www-data beschreibbar"
 }
 

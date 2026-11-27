@@ -231,7 +231,8 @@
     if (window.visualViewport) {
       visualViewport.addEventListener('resize', () => {
         if (matchMedia('(max-width: 768px)').matches) {
-          document.querySelector('.chat').style.height = `${visualViewport.height - document.querySelector('.appbar').offsetHeight}px`;
+          // The page shrinks with the keyboard; the chat (flex: 1) takes whatever is left.
+          document.body.style.height = `${visualViewport.height}px`;
           scrollDown();
         }
       });

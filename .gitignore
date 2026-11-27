@@ -5,3 +5,6 @@
 # Runtime data (database + uploads)
 web/data/*
 !web/data/.htaccess
+
+# Generated in Admin → Einstellungen → Android-App
+web/.well-known/assetlinks.json

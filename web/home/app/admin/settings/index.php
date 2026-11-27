@@ -3,6 +3,60 @@ require dirname(__DIR__, 4) . '/includes/bootstrap.php';
 
 $me = require_admin();
 
+/*
+ * Android app (Play Store, Trusted Web Activity): Google checks
+ * /.well-known/assetlinks.json to confirm that the app and this website belong
+ * together — then the app opens without a browser address bar.
+ */
+const ASSETLINKS_FILE = APP_ROOT . '/.well-known/assetlinks.json';
+const ANDROID_DEFAULT_PACKAGE = 'at.infinisync.connex';
+
+/** @return string[]|string  normalised fingerprints, or an error message */
+function parse_fingerprints(string $raw): array|string
+{
+    $out = [];
+    foreach (preg_split('/[\s,;]+/', strtoupper($raw), -1, PREG_SPLIT_NO_EMPTY) as $fp) {
+        $fp = str_replace('-', ':', $fp);
+        if (preg_match('/^[0-9A-F]{64}$/', $fp)) {           // pasted without colons
+            $fp = implode(':', str_split($fp, 2));
+        }
+        if (!preg_match('/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/', $fp)) {
+            return 'Ungültiger Fingerabdruck: „' . str_cut($fp, 30) . '“. Erwartet werden 32 Hex-Paare wie AB:CD:EF:…';
+        }
+        $out[$fp] = true;
+    }
+    return array_keys($out);
+}
+
+function write_assetlinks(string $package, array $fingerprints): bool
+{
+    if (!$fingerprints) {
+        return !is_file(ASSETLINKS_FILE) || @unlink(ASSETLINKS_FILE);
+    }
+    $json = json_encode([[
+        'relation' => ['delegate_permission/common.handle_all_urls'],
+        'target' => ['namespace' => 'android_app', 'package_name' => $package, 'sha256_cert_fingerprints' => $fingerprints],
+    ]], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    return @file_put_contents(ASSETLINKS_FILE, $json . "\n") !== false;
+}
+
+if (is_post() && input('do') === 'android') {
+    $package = input('android_package') ?: ANDROID_DEFAULT_PACKAGE;
+    $fps = parse_fingerprints(input('android_sha256'));
+    if (!preg_match('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/', $package)) {
+        flash('error', 'Der Paketname muss wie „at.infinisync.connex“ aussehen (klein, mit Punkten).');
+    } elseif (is_string($fps)) {
+        flash('error', $fps);
+    } elseif (!write_assetlinks($package, $fps)) {
+        flash('error', 'Die Datei konnte nicht geschrieben werden. Auf dem Server einmal „sudo bash install.sh update“ ausführen (setzt die Berechtigungen).');
+    } else {
+        set_setting('android_package', $package);
+        set_setting('android_sha256', implode("\n", $fps));
+        flash('success', $fps ? 'Android-Verknüpfung gespeichert – ' . count($fps) . ' Fingerabdruck' . (count($fps) > 1 ? 'e' : '') . ' veröffentlicht.' : 'Android-Verknüpfung entfernt.');
+    }
+    redirect(url('/home/app/admin/settings/') . '#android');
+}
+
 if (is_post()) {
     $announcement = input('announcement');
     $code = input('registration_code');
@@ -43,5 +97,31 @@ layout_start('Einstellungen', ['active' => 'apps', 'back' => url('/home/app/admi
         </div>
     </div>
     <button class="btn">Speichern</button>
+</form>
+
+<?php
+$androidFps = setting('android_sha256');
+$assetlinksLive = is_file(ASSETLINKS_FILE);
+$assetlinksUrl = rtrim((string) config('APP_URL', ''), '/') . url('/.well-known/assetlinks.json');
+?>
+<form method="post" class="form panel" id="android" style="margin-top:16px">
+    <?= csrf_field() ?>
+    <input type="hidden" name="do" value="android">
+    <h2>Android-App (Play Store)</h2>
+    <p class="muted small">Damit die CONNEX-App aus dem Play Store <strong>ohne Browser-Adressleiste</strong> startet, muss Google sehen, dass App und Website zusammengehören. Trag dazu hier die Fingerabdrücke ein (Anleitung: <code>docs/play-store.md</code>, Schritt 5).</p>
+    <div class="field">
+        <label for="android_package">Paketname (Package ID)</label>
+        <input type="text" id="android_package" name="android_package" value="<?= e(setting('android_package', ANDROID_DEFAULT_PACKAGE)) ?>" maxlength="150" autocomplete="off" autocapitalize="none">
+        <p class="hint">Muss genau dem Namen entsprechen, den du in PWABuilder verwendet hast. Später nicht mehr änderbar.</p>
+    </div>
+    <div class="field">
+        <label for="android_sha256">SHA-256-Fingerabdrücke (einer pro Zeile)</label>
+        <textarea id="android_sha256" name="android_sha256" rows="3" placeholder="AB:CD:EF:… (Play Console → App-Integrität → App-Signaturschlüssel)" style="font-family:monospace;font-size:13px"><?= e($androidFps) ?></textarea>
+        <p class="hint">Trag <strong>beide</strong> ein: den App-Signaturschlüssel aus der Play Console <em>und</em> den Upload-Schlüssel aus dem PWABuilder-Download.</p>
+    </div>
+    <p class="small"><?= $assetlinksLive
+        ? '✓ Veröffentlicht: <a class="text-link" href="' . e($assetlinksUrl) . '" target="_blank" rel="noopener">' . e($assetlinksUrl) . '</a>'
+        : '<span class="muted">Noch nicht veröffentlicht – es sind keine Fingerabdrücke gespeichert.</span>' ?></p>
+    <button class="btn btn-secondary"><?= icon('check') ?> Android-Verknüpfung speichern</button>
 </form>
 <?php layout_end();

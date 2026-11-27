@@ -1890,10 +1890,25 @@ body > footer {
     padding-bottom: 0;
   }
 
+  /* Chat fills exactly the space below the app bar (and the announcement banner,
+     if there is one) — the message field always stays on screen. */
+  body.chat-page {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  body.chat-page main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   body.chat-page .chat {
     border: 0;
     border-radius: 0;
-    height: calc(100dvh - var(--appbar-h) - var(--safe-top));
+    flex: 1;
+    height: auto;
     min-height: 0;
   }
 
