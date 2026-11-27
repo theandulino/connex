@@ -9,12 +9,13 @@ $platforms = [
         'Öffne <strong>connex.infinisync.at</strong> in <strong>Chrome</strong>.',
         'Tippe oben rechts auf die <strong>drei Punkte ⋮</strong>.',
         'Tippe auf <strong>„App installieren“</strong> (manchmal heißt es <strong>„Zum Startbildschirm hinzufügen“</strong>).',
-        'Bestätige mit <strong>„Installieren“</strong>. CONNEX erscheint jetzt bei deinen Apps.',
+        'Wähle <strong>„Installieren“</strong> – <strong>nicht</strong> „Verknüpfung erstellen“. Nur dann öffnet sich CONNEX ohne Adressleiste und erscheint bei deinen Apps.',
     ]],
     'ios' => ['iPhone / iPad', [
         'Öffne <strong>connex.infinisync.at</strong> in <strong>Safari</strong>.',
         'Tippe unten auf <strong>Teilen</strong> – das Quadrat mit dem Pfeil nach oben <span aria-hidden="true">⬆️</span>.',
         'Scrolle nach unten und tippe auf <strong>„Zum Home-Bildschirm“</strong>.',
+        'Siehst du den Schalter <strong>„Als Web-App öffnen“</strong>, lass ihn <strong>eingeschaltet</strong> – sonst öffnet sich CONNEX in Safari mit Adressleiste.',
         'Tippe oben rechts auf <strong>„Hinzufügen“</strong>. Fertig – CONNEX ist jetzt auf deinem Home-Bildschirm.',
     ]],
     'samsung' => ['Samsung Internet', [
@@ -77,6 +78,7 @@ layout_start('App installieren', [
 <div class="panel">
     <h2>Klappt nicht?</h2>
     <ul class="faq">
+        <li><strong>Adressleiste oben sichtbar?</strong> Dann wurde nur ein Lesezeichen gespeichert. Symbol vom Startbildschirm entfernen und CONNEX nach der Anleitung oben neu installieren (bei Android „Installieren“ wählen, nicht „Verknüpfung“).</li>
         <li><strong>Kein „Installieren“-Knopf?</strong> Das ist normal, wenn die Frage einmal weggeklickt wurde – der Browser fragt dann monatelang nicht mehr. Nimm einfach den Weg über das Menü (Schritte oben).</li>
         <li><strong>iPhone:</strong> Es funktioniert in <strong>Safari</strong> am zuverlässigsten. Öffnest du CONNEX aus Instagram, WhatsApp &amp; Co., tippe zuerst auf „In Safari öffnen“.</li>
         <li><strong>Android:</strong> Öffne CONNEX in <strong>Chrome</strong> (nicht in einer App wie WhatsApp oder Instagram).</li>

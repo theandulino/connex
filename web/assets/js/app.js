@@ -551,6 +551,37 @@
   }
   refreshInstallUI();
 
+  /* ---------- Started from the home screen, but running in the browser? ---------- */
+  // The manifest's start_url carries ?source=app. Seeing it outside standalone mode means the
+  // phone saved CONNEX as a bookmark instead of installing it (then an address bar shows).
+  if (new URLSearchParams(location.search).get('source') === 'app' && !isStandalone) {
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem('connex-bookmark-hint') === '1'; } catch { /* ignore */ }
+    if (!dismissed) {
+      const hint = document.createElement('div');
+      hint.className = 'app-hint';
+      hint.setAttribute('role', 'status');
+      hint.innerHTML = '<p><strong>CONNEX läuft gerade im Browser.</strong> Dein Handy hat nur ein Lesezeichen gespeichert – deshalb siehst du die Adressleiste. Installier CONNEX richtig, dann öffnet es sich wie eine App.</p>';
+      const actions = document.createElement('div');
+      actions.className = 'app-hint-actions';
+      const go = document.createElement('a');
+      go.className = 'btn btn-sm';
+      go.href = `${base}/install/`;
+      go.textContent = 'So geht’s';
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'btn btn-sm btn-secondary';
+      close.textContent = 'Später';
+      close.addEventListener('click', () => {
+        hint.remove();
+        try { sessionStorage.setItem('connex-bookmark-hint', '1'); } catch { /* ignore */ }
+      });
+      actions.append(go, close);
+      hint.appendChild(actions);
+      document.querySelector('main')?.prepend(hint);
+    }
+  }
+
   /* ---------- Landing page: show who is signed in ---------- */
   const loginLinks = document.querySelectorAll('.landing .login');
   if (loginLinks.length) {

@@ -2812,3 +2812,21 @@ label.icon-btn {
   color: var(--brand);
   text-decoration: underline;
 }
+
+/* "Started from the home screen but running in the browser" hint */
+.app-hint {
+  background: var(--brand-soft);
+  border: 1px solid var(--brand);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.app-hint-actions {
+  display: flex;
+  gap: 8px;
+}
