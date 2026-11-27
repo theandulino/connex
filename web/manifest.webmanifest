@@ -2,27 +2,118 @@
   "id": "/home/",
   "name": "CONNEX – LBS1 Salzburg",
   "short_name": "CONNEX",
-  "description": "Das digitale Netzwerk der LBS1 Salzburg: Feed, Chat, Freunde, Lernmaterial und Stundenplan.",
+  "description": "Das digitale Netzwerk der LBS1 Salzburg: Feed, Chat, Freunde, Lernmaterial, Schulbücher und Stundenplan in einer App.",
   "lang": "de",
   "dir": "ltr",
   "start_url": "/home/?source=app",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
+  "display_override": ["window-controls-overlay", "tabbed", "standalone"],
   "orientation": "portrait",
   "background_color": "#8f0c2e",
   "theme_color": "#8f0c2e",
-  "categories": ["education", "social"],
+  "categories": ["education", "social", "productivity"],
+  "prefer_related_applications": false,
+  "related_applications": [
+    { "platform": "webapp", "url": "https://connex.infinisync.at/manifest.webmanifest" }
+  ],
+  "scope_extensions": [
+    { "type": "origin", "origin": "https://*.infinisync.at" }
+  ],
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  },
+  "handle_links": "preferred",
+  "edge_side_panel": {
+    "preferred_width": 420
+  },
+  "tab_strip": {
+    "home_tab": { "scope_patterns": [{ "pathname": "/home/" }] },
+    "new_tab_button": { "url": "/home/app/" }
+  },
+  "note_taking": {
+    "new_note_url": "/home/?compose=1"
+  },
   "icons": [
+    { "src": "/assets/icons/icon-96.png", "sizes": "96x96", "type": "image/png", "purpose": "any" },
     { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
+  "screenshots": [
+    {
+      "src": "/assets/screenshots/feed-mobile.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Der Feed: Neuigkeiten, Fotos und Fragen aus der Schulgemeinschaft"
+    },
+    {
+      "src": "/assets/screenshots/books-mobile.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Schulbücher von digi4school mit einem Tipp öffnen"
+    },
+    {
+      "src": "/assets/screenshots/home-desktop.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Alle Bereiche von CONNEX auf einen Blick"
+    }
+  ],
   "shortcuts": [
-    { "name": "Chats", "url": "/home/app/mylbs/friends/chat/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Lernmaterial", "url": "/home/app/assets/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Schulbücher", "url": "/home/app/books/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Meine Stunden", "url": "/home/app/mylbs/mylessons/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Neuer Beitrag", "short_name": "Posten", "description": "Etwas mit der Schule teilen", "url": "/home/?compose=1", "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Chats", "description": "Nachrichten an Freund:innen", "url": "/home/app/mylbs/friends/chat/", "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Lernmaterial", "description": "Unterlagen und Fotos", "url": "/home/app/assets/", "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Schulbücher", "description": "digi4school-Bücher öffnen", "url": "/home/app/books/", "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] }
+  ],
+  "share_target": {
+    "action": "/share/",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "file_handlers": [
+    {
+      "action": "/home/app/assets/?upload=1",
+      "launch_type": "single-client",
+      "accept": {
+        "application/pdf": [".pdf"],
+        "image/png": [".png"],
+        "image/jpeg": [".jpg", ".jpeg"],
+        "image/webp": [".webp"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"]
+      }
+    }
+  ],
+  "protocol_handlers": [
+    { "protocol": "web+connex", "url": "/open/?to=%s" }
+  ],
+  "widgets": [
+    {
+      "name": "CONNEX Neuigkeiten",
+      "short_name": "CONNEX",
+      "description": "Ankündigungen der LBS1 und schneller Zugang zu CONNEX",
+      "tag": "connex-news",
+      "template": "connex-news",
+      "ms_ac_template": "/widgets/news-template.json",
+      "data": "/widgets/news-data.php",
+      "type": "application/json",
+      "auth": false,
+      "update": 3600,
+      "screenshots": [
+        { "src": "/assets/screenshots/widget.png", "sizes": "600x400", "label": "CONNEX-Widget mit Ankündigung" }
+      ],
+      "icons": [
+        { "src": "/assets/icons/icon-96.png", "sizes": "96x96" }
+      ]
+    }
   ]
 }

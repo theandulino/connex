@@ -170,7 +170,7 @@ layout_start('Feed', [
             <form method="post" enctype="multipart/form-data">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="post">
-                <textarea name="body" id="composer" maxlength="<?= POST_MAX ?>" placeholder="Teile etwas mit deiner Schule…" data-autogrow data-counter="#composer-count"></textarea>
+                <textarea name="body" id="composer" maxlength="<?= POST_MAX ?>" placeholder="Teile etwas mit deiner Schule…" data-autogrow data-counter="#composer-count"<?= input('compose') === '1' ? ' autofocus data-compose' : '' ?>><?= e(str_cut(input('draft'), POST_MAX - 1)) ?></textarea>
                 <div class="photo-preview" id="post-photos"></div>
                 <div class="composer-foot">
                     <label class="icon-btn" for="post-images" title="Fotos hinzufügen" style="color:var(--brand)"><?= icon('image') ?></label>

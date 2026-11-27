@@ -1,0 +1,35 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    {
+      "type": "ColumnSet",
+      "columns": [
+        {
+          "type": "Column",
+          "width": "auto",
+          "items": [
+            { "type": "Image", "url": "${icon}", "size": "Small", "altText": "CONNEX" }
+          ]
+        },
+        {
+          "type": "Column",
+          "width": "stretch",
+          "verticalContentAlignment": "Center",
+          "items": [
+            { "type": "TextBlock", "text": "CONNEX", "weight": "Bolder", "size": "Medium" },
+            { "type": "TextBlock", "text": "LBS1 Salzburg", "isSubtle": true, "spacing": "None", "size": "Small" }
+          ]
+        }
+      ]
+    },
+    { "type": "TextBlock", "text": "${headline}", "weight": "Bolder", "wrap": true, "spacing": "Medium" },
+    { "type": "TextBlock", "text": "${message}", "wrap": true, "isSubtle": true },
+    { "type": "TextBlock", "text": "Stand: ${updated}", "size": "Small", "isSubtle": true, "spacing": "Small" }
+  ],
+  "actions": [
+    { "type": "Action.OpenUrl", "title": "CONNEX öffnen", "url": "${url}" },
+    { "type": "Action.Execute", "title": "Aktualisieren", "verb": "refresh" }
+  ]
+}

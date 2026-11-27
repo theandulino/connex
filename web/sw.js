@@ -1,12 +1,12 @@
 /* CONNEX service worker — makes the site installable and lets it open offline. */
-const VERSION = 'connex-v1.3.0';
+const VERSION = 'connex-v1.3.1';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
 const PRECACHE = [
   '/offline.html',
-  '/assets/css/home.css?v=1.3.0',
-  '/assets/js/app.js?v=1.3.0',
+  '/assets/css/home.css?v=1.3.1',
+  '/assets/js/app.js?v=1.3.1',
   '/assets/icons/icon.svg',
   '/assets/icons/icon-192.png',
   '/manifest.webmanifest',
@@ -62,4 +62,29 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => (await caches.match(req)) || caches.match('/offline.html'))
     );
   }
+});
+
+/* ---------- Windows widget (manifest "widgets", shown in the Windows widget board) ---------- */
+async function renderWidget(widget) {
+  const def = widget.definition;
+  const [template, data] = await Promise.all([
+    fetch(def.msAcTemplate, { cache: 'no-store' }).then((r) => r.text()),
+    fetch(def.data, { cache: 'no-store' }).then((r) => r.text()),
+  ]);
+  await self.widgets.updateByTag(def.tag, { template, data });
+}
+
+async function refreshAllWidgets() {
+  if (!self.widgets) return;
+  const instances = await self.widgets.matchAll({ installable: true }).catch(() => []);
+  await Promise.all(instances.map((w) => renderWidget(w).catch(() => {})));
+}
+
+self.addEventListener('widgetinstall', (event) => event.waitUntil(renderWidget(event.widget)));
+self.addEventListener('widgetresume', (event) => event.waitUntil(renderWidget(event.widget)));
+self.addEventListener('widgetclick', (event) => {
+  if (event.action === 'refresh') event.waitUntil(renderWidget(event.widget));
+});
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'connex-widget') event.waitUntil(refreshAllWidgets());
 });

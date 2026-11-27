@@ -406,6 +406,43 @@
     box.querySelector('.lb-close').focus();
   }
 
+  /* ---------- "Öffnen mit → CONNEX" (manifest file_handlers) ---------- */
+  // Files opened with the installed app land on the upload form, ready to share.
+  if ('launchQueue' in window && document.getElementById('upload')) {
+    window.launchQueue.setConsumer(async (params) => {
+      if (!params.files?.length || !canSetFiles) return;
+      const files = await Promise.all(params.files.map((h) => h.getFile()));
+      const images = files.filter((f) => f.type.startsWith('image/'));
+      const docs = files.filter((f) => !f.type.startsWith('image/'));
+      document.getElementById('upload').open = true;
+      if (images.length) {
+        const dt = new DataTransfer();
+        images.forEach((f) => dt.items.add(f));
+        const input = document.getElementById('images');
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change'));
+      }
+      if (docs.length) {
+        const dt = new DataTransfer();
+        dt.items.add(docs[0]);
+        document.getElementById('file').files = dt.files;
+      }
+      const title = document.getElementById('title');
+      if (title && !title.value) title.value = files[0].name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+      document.getElementById('upload').scrollIntoView({ behavior: 'smooth' });
+      title?.focus();
+    });
+  }
+
+  /* ---------- "Neuer Beitrag" shortcut / shared text: jump to the composer ---------- */
+  const composeField = document.querySelector('textarea[data-compose]');
+  if (composeField) {
+    composeField.scrollIntoView({ block: 'center' });
+    composeField.focus();
+    composeField.setSelectionRange(composeField.value.length, composeField.value.length);
+    grow(composeField);
+  }
+
   /* ---------- "Erste Schritte" checklist: can be hidden ---------- */
   const onboarding = document.querySelector('[data-onboarding]');
   if (onboarding) {
