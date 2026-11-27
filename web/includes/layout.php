@@ -93,7 +93,7 @@ function layout_start(string $title, array $o = []): void
 
 <header class="topbar">
     <div class="header">
-        <a href="<?= e(url($user ? '/home/' : '/')) ?>" class="logo">CONNEX<small>LBS1 Salzburg</small></a>
+        <a href="<?= e(url($user ? '/home/' : '/')) ?>" class="logo"><img class="logo-mark" src="<?= e(url('/assets/icons/icon.svg')) ?>" alt="" width="44" height="44"><span class="logo-text">CONNEX<small>LBS1 Salzburg</small></span></a>
         <nav class="topnav" aria-label="Hauptnavigation">
             <?php if ($user): foreach ($nav as $key => [$href, $ic, $label]): ?>
                 <a href="<?= e(url($href)) ?>" class="<?= $active === $key ? 'active' : '' ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>>
@@ -116,7 +116,7 @@ function layout_start(string $title, array $o = []): void
     <?php if (!empty($o['back'])): ?>
         <a class="appbar-btn" href="<?= e($o['back']) ?>" data-back aria-label="Zurück"><?= icon('back') ?></a>
     <?php else: ?>
-        <a class="appbar-logo" href="<?= e(url($user ? '/home/' : '/')) ?>" aria-label="CONNEX">C</a>
+        <a class="appbar-logo" href="<?= e(url($user ? '/home/' : '/')) ?>" aria-label="CONNEX"><img src="<?= e(url('/assets/icons/icon.svg')) ?>" alt="" width="34" height="34"></a>
     <?php endif; ?>
     <h1 class="appbar-title"><?= e($title === 'CONNEX' ? 'CONNEX' : $title) ?></h1>
     <div class="appbar-actions">

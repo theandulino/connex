@@ -2858,3 +2858,46 @@ label.icon-btn {
     flex: 1 1 100%;
   }
 }
+
+/* =========================================================
+   Logo: the C-ring mark (icon.svg) everywhere
+   ========================================================= */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex: none;
+  box-shadow: 0 4px 12px rgba(143, 12, 46, .22);
+}
+
+.logo-text {
+  display: block;
+  line-height: 1.05;
+}
+
+/* Mobile app bar: just the mark */
+.appbar-logo {
+  background: none;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(143, 12, 46, .25);
+}
+
+.appbar-logo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Login / register header */
+img.app-icon {
+  display: block;
+  background: none;
+  object-fit: contain;
+}

@@ -46,7 +46,7 @@ layout_start('Anmelden', ['narrow' => true, 'back' => url('/')]);
 <div class="auth">
     <div class="panel">
         <div class="auth-head">
-            <div class="app-icon">C</div>
+            <img class="app-icon" src="<?= e(url('/assets/icons/icon.svg')) ?>" alt="CONNEX" width="64" height="64">
             <h1>Anmelden</h1>
             <p>Willkommen zurück bei CONNEX</p>
         </div>

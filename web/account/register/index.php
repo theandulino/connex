@@ -80,7 +80,7 @@ layout_start('Registrieren', ['narrow' => true, 'back' => url('/account/login/')
 <div class="auth">
     <div class="panel">
         <div class="auth-head">
-            <div class="app-icon">C</div>
+            <img class="app-icon" src="<?= e(url('/assets/icons/icon.svg')) ?>" alt="CONNEX" width="64" height="64">
             <h1>Konto erstellen</h1>
             <p>Werde Teil der LBS1-Community</p>
         </div>
