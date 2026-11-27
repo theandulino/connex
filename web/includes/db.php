@@ -294,6 +294,37 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '4')");
     }
+    if ($version < 5) {
+        // v5: timetable from WebUntis (personal iCal link — no WebUntis password stored)
+        foreach ([
+            'ALTER TABLE users ADD COLUMN untis_ical VARCHAR(600) NULL',
+            "ALTER TABLE users ADD COLUMN untis_synced_at $ts NULL",
+            'ALTER TABLE users ADD COLUMN untis_error VARCHAR(255) NULL',
+        ] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+                // already applied
+            }
+        }
+        $db->run("CREATE TABLE IF NOT EXISTS untis_events (
+            id $pk,
+            user_id $int NOT NULL,
+            start_at $ts NOT NULL,
+            end_at $ts NOT NULL,
+            subject VARCHAR(160) NOT NULL DEFAULT '',
+            room VARCHAR(120) NOT NULL DEFAULT '',
+            info VARCHAR(255) NOT NULL DEFAULT '',
+            cancelled $int NOT NULL DEFAULT 0,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        try {
+            $db->run('CREATE INDEX idx_untis_user_start ON untis_events (user_id, start_at)');
+        } catch (Throwable) {
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '5')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

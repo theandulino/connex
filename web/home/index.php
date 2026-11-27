@@ -109,7 +109,7 @@ if ($filter === 'friends') {
 $hasMore = count($posts) > $limit;
 $posts = array_slice($posts, 0, $limit);
 
-$todayLessons = q_all('SELECT * FROM lessons WHERE user_id = ? AND weekday = ? ORDER BY start_time', [$meId, (int) date('N')]);
+$todayLessons = schedule_today($me);
 $requests = pending_requests_count($meId);
 
 // "Erste Schritte" checklist for new members (hidden once everything is done or dismissed).
@@ -118,7 +118,7 @@ $onboarding = [
     ['class', $me['class_name'] !== '', 'Deine Klasse eintragen', '/home/app/mylbs/settings/#class_name'],
     ['friend', count(friend_ids($meId)) > 0, 'Erste:n Freund:in finden', '/home/app/mylbs/friends/add/'],
     ['books', count(books_for($me)) > 0, 'Schulbücher hinzufügen', '/home/app/books/'],
-    ['lessons', (int) q_val('SELECT COUNT(*) FROM lessons WHERE user_id = ?', [$meId]) > 0, 'Stundenplan eintragen', '/home/app/mylbs/mylessons/'],
+    ['lessons', (!empty($me['untis_ical']) || (int) q_val('SELECT COUNT(*) FROM lessons WHERE user_id = ?', [$meId]) > 0), 'Stundenplan eintragen', '/home/app/mylbs/mylessons/'],
     ['post', (int) q_val('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$meId]) > 0, 'Ersten Beitrag schreiben', '#composer'],
 ];
 $onboardingDone = count(array_filter(array_column($onboarding, 1)));
@@ -211,7 +211,7 @@ layout_start('Feed', [
         <div class="panel">
             <h2 class="section-title">Heute <a href="<?= e(url('/home/app/mylbs/mylessons/')) ?>">Stundenplan</a></h2>
             <?php if ($todayLessons): foreach ($todayLessons as $l): ?>
-                <div class="lesson"><span class="time"><?= e($l['start_time']) ?>–<?= e($l['end_time']) ?></span><strong><?= e($l['subject']) ?></strong><span class="where"><?= e(trim($l['room'] . ' ' . $l['teacher'])) ?></span></div>
+                <div class="lesson<?= !empty($l['cancelled']) ? ' cancelled' : '' ?>"><span class="time"><?= e($l['start_time']) ?>–<?= e($l['end_time']) ?></span><strong><?= e($l['subject']) ?></strong><span class="where"><?= e(trim($l['room'] . ' ' . $l['teacher'])) ?></span></div>
             <?php endforeach; else: ?>
                 <p class="muted small">Heute keine Stunden eingetragen.</p>
             <?php endif; ?>

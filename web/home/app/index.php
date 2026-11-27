@@ -6,11 +6,11 @@ require APP_ROOT . '/includes/materials.php';
 $me = require_login();
 $meId = (int) $me['id'];
 
-$today = q_all('SELECT * FROM lessons WHERE user_id = ? AND weekday = ? ORDER BY start_time', [$meId, (int) date('N')]);
+$today = schedule_today($me);
 $now = date('H:i');
 $next = null;
 foreach ($today as $l) {
-    if ($l['end_time'] > $now) {
+    if ($l['end_time'] > $now && empty($l['cancelled'])) {
         $next = $l;
         break;
     }

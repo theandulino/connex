@@ -2901,3 +2901,75 @@ img.app-icon {
   background: none;
   object-fit: contain;
 }
+
+/* =========================================================
+   WebUntis timetable
+   ========================================================= */
+.untis-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.untis-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.untis-badge {
+  display: inline-block;
+  background: #F26B1D;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.week-nav .btn {
+  min-width: 42px;
+  padding: 6px 10px;
+}
+
+.lesson.cancelled {
+  opacity: .6;
+  border-left-color: var(--muted);
+}
+
+.lesson.cancelled strong {
+  text-decoration: line-through;
+}
+
+.badge-cancel {
+  display: inline-block;
+  margin-top: 4px;
+  background: rgba(198, 40, 40, .1);
+  color: var(--danger);
+}
+
+@media (max-width: 768px) {
+  .untis-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .untis-actions .inline-form:first-child {
+    flex: 1;
+  }
+
+  .untis-actions .btn {
+    width: 100%;
+  }
+}

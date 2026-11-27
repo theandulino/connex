@@ -43,6 +43,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li>Admins können Konten verwalten und gemeldete Inhalte entfernen, lesen aber keine privaten Chats in der Oberfläche.</li>
         <li>Lernhilfe-Videocalls laufen über den externen Dienst Jitsi Meet (<a href="https://meet.jit.si" target="_blank" rel="noopener">meet.jit.si</a>, 8x8 Inc.). Erst wenn du einen Raum betrittst, gelten dort deren Datenschutzbestimmungen.</li>
         <li>Schulbücher öffnen sich auf <a href="https://digi4school.at" target="_blank" rel="noopener">digi4school.at</a> (externer Dienst der österreichischen Schulbuchverlage). CONNEX speichert nur Buchtitel und Links, nie deine digi4school-Zugangsdaten. Auf digi4school gelten deren Datenschutzbestimmungen.</li>
+        <li>Wenn du deinen Stundenplan mit <strong>WebUntis</strong> verbindest, speichert CONNEX deinen persönlichen iCal-Link und ruft darüber deinen Stundenplan vom WebUntis-Server ab (Untis GmbH). Dein WebUntis-Passwort wird nie abgefragt oder gespeichert. Du kannst die Verbindung jederzeit unter „Meine Stunden“ trennen – dann werden Link und abgerufene Stunden gelöscht.</li>
         <li>Hosting: <span class="placeholder">InfiniSync Webhosting</span> (Auftragsverarbeiter).</li>
     </ul>
     <p>Eine Weitergabe an sonstige Dritte oder eine Übermittlung zu Werbezwecken findet nicht statt.</p>
