@@ -1,0 +1,27 @@
+{
+  "id": "/home/",
+  "name": "CONNEX – LBS1 Salzburg",
+  "short_name": "CONNEX",
+  "description": "Das digitale Netzwerk der LBS1 Salzburg: Feed, Chat, Freunde, Lernmaterial und Stundenplan.",
+  "lang": "de",
+  "dir": "ltr",
+  "start_url": "/home/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#8f0c2e",
+  "theme_color": "#8f0c2e",
+  "categories": ["education", "social"],
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Chats", "url": "/home/app/mylbs/friends/chat/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Lernmaterial", "url": "/home/app/assets/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Meine Stunden", "url": "/home/app/mylbs/mylessons/", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

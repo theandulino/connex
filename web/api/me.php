@@ -1,20 +1,16 @@
 <?php
-// filepath: c:\Users\andreas\Documents\GitHub\connex.github.io\web\api\me.php
+/** Who is signed in? Used by the static landing page. */
+require dirname(__DIR__) . '/includes/bootstrap.php';
 
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: no-store');
+$user = current_user();
 
-session_start();
-
-$username = $_SESSION['username'] ?? null;
-
-if (!is_string($username) || $username === '') {
-    http_response_code(401);
-    echo json_encode(['loggedIn' => false]);
-    exit;
+if ($user === null) {
+    json_out(['loggedIn' => false]);
 }
 
-echo json_encode([
-    'loggedIn' => true,
-    'username' => $username,
-], JSON_UNESCAPED_UNICODE);
+json_out([
+    'loggedIn'    => true,
+    'username'    => $user['username'],
+    'displayName' => $user['display_name'],
+    'role'        => $user['role'],
+]);

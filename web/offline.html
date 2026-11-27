@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="system">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#8f0c2e">
+    <title>Offline · CONNEX</title>
+    <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/assets/css/home.css?v=1.1.0">
+</head>
+<body>
+<main class="narrow" style="display:grid;place-items:center;min-height:80vh">
+    <div class="auth" style="text-align:center">
+        <img src="/assets/icons/icon-192.png" alt="" width="72" height="72" style="margin:0 auto 18px;border-radius:18px">
+        <h1 style="font-size:22px;margin-bottom:8px">Du bist offline</h1>
+        <p class="muted" style="margin-bottom:20px">CONNEX braucht eine Internetverbindung. Sobald du wieder online bist, geht's weiter.</p>
+        <button class="btn" onclick="location.reload()">Erneut versuchen</button>
+    </div>
+</main>
+<script>addEventListener('online', () => location.reload());</script>
+</body>
+</html>

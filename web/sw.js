@@ -1,0 +1,65 @@
+/* CONNEX service worker — makes the site installable and lets it open offline. */
+const VERSION = 'connex-v1.1.0';
+const STATIC_CACHE = `${VERSION}-static`;
+const PAGE_CACHE = `${VERSION}-pages`;
+
+const PRECACHE = [
+  '/offline.html',
+  '/assets/css/home.css?v=1.1.0',
+  '/assets/js/app.js?v=1.1.0',
+  '/assets/icons/icon.svg',
+  '/assets/icons/icon-192.png',
+  '/manifest.webmanifest',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(STATIC_CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+
+  // Only handle same-origin GET requests. Never cache the API, downloads or account actions.
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/account/')) return;
+
+  // Static assets: cache first, update in background.
+  if (url.pathname.startsWith('/assets/') || url.pathname === '/manifest.webmanifest') {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(async (cache) => {
+        const cached = await cache.match(req);
+        const network = fetch(req).then((res) => {
+          if (res.ok) cache.put(req, res.clone());
+          return res;
+        }).catch(() => cached);
+        return cached || network;
+      })
+    );
+    return;
+  }
+
+  // Pages: network first (always fresh data), fall back to the last copy, then to the offline page.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          // Keep a copy of successful app pages so they open offline.
+          if (res.ok && res.type === 'basic' && !res.redirected) {
+            const copy = res.clone();
+            caches.open(PAGE_CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => (await caches.match(req)) || caches.match('/offline.html'))
+    );
+  }
+});

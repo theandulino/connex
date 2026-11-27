@@ -1,27 +1,202 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CONNEX @ LBS1</title>
-</head>
-<body>
-    <nav>
-        <div class="navigation-bar">
-            <ul>
-                <li><a href=""></a></li>
-                <li><a href=""></a></li>
-                <li><a href=""></a></li>
-                <li><a href=""></a></li>
-            </ul>
-        </div>
-    </nav>
-    <div class="sidebar">
-        
-    </div>
-    <div class="main-content">
+<?php
+/** Feed — the app's start screen. */
+require dirname(__DIR__) . '/includes/bootstrap.php';
 
+$me = require_login();
+$meId = (int) $me['id'];
+
+/* ---------- Actions ---------- */
+if (is_post()) {
+    $do = input('do');
+    $back = input('back', '/home/');
+
+    if ($do === 'post') {
+        $body = input('body');
+        $photos = uploaded_files('images');
+        if (($body === '' && !$photos) || str_len($body) > POST_MAX) {
+            flash('error', 'Schreib etwas oder wähle ein Foto (max. ' . POST_MAX . ' Zeichen).');
+        } elseif (count($photos) > POST_MAX_IMAGES) {
+            flash('error', 'Höchstens ' . POST_MAX_IMAGES . ' Fotos pro Beitrag.');
+        } elseif (($_SESSION['last_post'] ?? 0) > time() - 10) {
+            flash('error', 'Nicht so schnell – warte ein paar Sekunden.');
+        } else {
+            $saved = [];
+            $error = null;
+            foreach ($photos as $i => $photo) {
+                $img = store_image($photo, IMAGE_DIR, 1600, false, 640);
+                if (is_string($img)) {
+                    $error = 'Foto ' . ($i + 1) . ': ' . $img;
+                    break;
+                }
+                $saved[] = $img;
+            }
+            if ($error !== null) {
+                foreach ($saved as $img) {
+                    delete_image_file(IMAGE_DIR, $img['stored']);
+                }
+                flash('error', $error);
+            } else {
+                db_tx(function () use ($meId, $body, $saved) {
+                    q_exec('INSERT INTO posts (user_id, body, created_at) VALUES (?, ?, ?)', [$meId, $body, time()]);
+                    $postId = db_last_id();
+                    foreach ($saved as $sort => $img) {
+                        q_exec(
+                            'INSERT INTO post_images (post_id, stored_name, width, height, sort) VALUES (?, ?, ?, ?, ?)',
+                            [$postId, $img['stored'], $img['width'], $img['height'], $sort]
+                        );
+                    }
+                });
+                $_SESSION['last_post'] = time();
+                flash('success', 'Beitrag veröffentlicht.');
+            }
+        }
+        redirect(url('/home/'));
+    }
+
+    if ($do === 'delete_post') {
+        $post = q_one('SELECT * FROM posts WHERE id = ?', [input_int('id')]);
+        if ($post && ((int) $post['user_id'] === $meId || is_admin($me))) {
+            delete_post_files((int) $post['id']);
+            q_exec('DELETE FROM posts WHERE id = ?', [$post['id']]);
+            flash('success', 'Beitrag gelöscht.');
+        }
+        redirect(str_contains($back, 'post=') ? url('/home/') : $back);
+    }
+
+    if ($do === 'comment') {
+        $postId = input_int('post');
+        $body = input('body');
+        if ($body !== '' && str_len($body) <= COMMENT_MAX && q_val('SELECT id FROM posts WHERE id = ?', [$postId])) {
+            q_exec('INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [$postId, $meId, $body, time()]);
+        }
+        redirect($back);
+    }
+
+    if ($do === 'delete_comment') {
+        $c = q_one('SELECT * FROM comments WHERE id = ?', [input_int('id')]);
+        if ($c && ((int) $c['user_id'] === $meId || is_admin($me))) {
+            q_exec('DELETE FROM comments WHERE id = ?', [$c['id']]);
+        }
+        redirect($back);
+    }
+    redirect(url('/home/'));
+}
+
+/* ---------- Single post view ---------- */
+$single = input_int('post');
+if ($single > 0) {
+    $posts = fetch_posts('p.id = ?', [$single], 1);
+    layout_start('Beitrag', ['active' => 'feed', 'back' => url('/home/'), 'narrow' => true]);
+    echo $posts
+        ? render_post($posts[0], true, '/home/?post=' . $single)
+        : empty_state('info', 'Beitrag nicht gefunden', 'Vielleicht wurde er gelöscht.', '<a class="btn" href="' . e(url('/home/')) . '">Zum Feed</a>');
+    layout_end();
+    exit;
+}
+
+/* ---------- Feed ---------- */
+$filter = input('f') === 'friends' ? 'friends' : 'all';
+$before = input_int('before');
+$limit = 20;
+
+if ($filter === 'friends') {
+    $ids = array_merge([$meId], friend_ids($meId));
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $posts = fetch_posts("p.user_id IN ($in)", $ids, $limit + 1, $before);
+} else {
+    $posts = fetch_posts('1=1', [], $limit + 1, $before);
+}
+$hasMore = count($posts) > $limit;
+$posts = array_slice($posts, 0, $limit);
+
+$todayLessons = q_all('SELECT * FROM lessons WHERE user_id = ? AND weekday = ? ORDER BY start_time', [$meId, (int) date('N')]);
+$requests = pending_requests_count($meId);
+$newMembers = q_all('SELECT username, display_name, avatar_color, avatar, class_name, last_seen, role FROM users WHERE banned = 0 AND id != ? ORDER BY id DESC LIMIT 5', [$meId]);
+$hour = (int) date('G');
+$greeting = $hour < 11 ? 'Guten Morgen' : ($hour < 18 ? 'Hallo' : 'Guten Abend');
+
+layout_start('Feed', [
+    'active' => 'feed',
+    'action' => '<a class="appbar-btn" href="' . e(url('/home/app/mylbs/friends/add/')) . '" aria-label="Leute finden">' . icon('search') . '</a>',
+]);
+?>
+<div class="layout-2">
+    <div>
+        <div class="page-head keep">
+            <div>
+                <h1><?= e($greeting) ?>, <?= e(explode(' ', $me['display_name'])[0]) ?> 👋</h1>
+                <p class="hide-mobile">Was gibt's Neues an der LBS1?</p>
+            </div>
+        </div>
+
+        <div class="panel composer">
+            <?= avatar($me) ?>
+            <form method="post" enctype="multipart/form-data">
+                <?= csrf_field() ?>
+                <input type="hidden" name="do" value="post">
+                <textarea name="body" id="composer" maxlength="<?= POST_MAX ?>" placeholder="Teile etwas mit deiner Schule…" data-autogrow data-counter="#composer-count"></textarea>
+                <div class="photo-preview" id="post-photos"></div>
+                <div class="composer-foot">
+                    <label class="icon-btn" for="post-images" title="Fotos hinzufügen" style="color:var(--brand)"><?= icon('image') ?></label>
+                    <input type="file" id="post-images" name="images[]" accept="image/*" multiple data-resize="1600" data-preview="#post-photos" data-max="<?= POST_MAX_IMAGES ?>" class="visually-hidden" aria-label="Fotos hinzufügen">
+                    <span id="composer-count" style="flex:1"></span>
+                    <button class="btn btn-sm"><?= icon('send') ?> Posten</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="chips">
+            <a class="chip <?= $filter === 'all' ? 'active' : '' ?>" href="<?= e(url('/home/')) ?>">Alle</a>
+            <a class="chip <?= $filter === 'friends' ? 'active' : '' ?>" href="<?= e(url('/home/', ['f' => 'friends'])) ?>">Freunde</a>
+            <?php if ($todayLessons): ?>
+                <a class="chip show-mobile" href="<?= e(url('/home/app/mylbs/mylessons/')) ?>"><?= icon('calendar') ?> Heute <?= count($todayLessons) ?> Stunden</a>
+            <?php endif; ?>
+            <?php if ($requests): ?>
+                <a class="chip show-mobile" href="<?= e(url('/home/app/mylbs/friends/')) ?>"><?= icon('user-plus') ?> <?= $requests ?> Anfrage<?= $requests > 1 ? 'n' : '' ?></a>
+            <?php endif; ?>
+        </div>
+
+        <?php if (!$posts): ?>
+            <?= $filter === 'friends'
+                ? empty_state('users', 'Noch nichts von deinen Freunden', 'Füge Mitschüler:innen hinzu, um ihre Beiträge hier zu sehen.', '<a class="btn" href="' . e(url('/home/app/mylbs/friends/add/')) . '">Leute finden</a>')
+                : empty_state('comment', 'Noch keine Beiträge', 'Sei die erste Person, die etwas postet!') ?>
+        <?php endif; ?>
+
+        <?php foreach ($posts as $p) {
+            echo render_post($p, false, '/home/' . ($filter === 'friends' ? '?f=friends' : ''));
+        } ?>
+
+        <?php if ($hasMore): ?>
+            <a class="btn btn-secondary btn-block" href="<?= e(url('/home/', array_filter(['f' => $filter === 'friends' ? 'friends' : null, 'before' => end($posts)['id']]))) ?>">Ältere Beiträge laden</a>
+        <?php endif; ?>
     </div>
-    
-</body>
-</html>
+
+    <aside class="sidebar-sticky">
+        <div class="panel">
+            <h2 class="section-title">Heute <a href="<?= e(url('/home/app/mylbs/mylessons/')) ?>">Stundenplan</a></h2>
+            <?php if ($todayLessons): foreach ($todayLessons as $l): ?>
+                <div class="lesson"><span class="time"><?= e($l['start_time']) ?>–<?= e($l['end_time']) ?></span><strong><?= e($l['subject']) ?></strong><span class="where"><?= e(trim($l['room'] . ' ' . $l['teacher'])) ?></span></div>
+            <?php endforeach; else: ?>
+                <p class="muted small">Heute keine Stunden eingetragen.</p>
+            <?php endif; ?>
+        </div>
+        <?php if ($requests): ?>
+            <a class="panel card" href="<?= e(url('/home/app/mylbs/friends/')) ?>" style="display:flex;gap:12px;align-items:center">
+                <span class="tile-icon" style="margin:0"><?= icon('user-plus') ?></span>
+                <span><strong><?= $requests ?> Freundschaftsanfrage<?= $requests > 1 ? 'n' : '' ?></strong><br><span class="muted small">Jetzt ansehen</span></span>
+            </a>
+        <?php endif; ?>
+        <div class="panel">
+            <h2 class="section-title">Neu bei CONNEX</h2>
+            <?php foreach ($newMembers as $u): ?>
+                <a href="<?= e(profile_url($u)) ?>" style="display:flex;gap:10px;align-items:center;padding:6px 0">
+                    <?= avatar($u, 'sm') ?><span><strong class="small"><?= e($u['display_name']) ?></strong><br><span class="muted small">@<?= e($u['username']) ?></span></span>
+                </a>
+            <?php endforeach; ?>
+            <?php if (!$newMembers): ?><p class="muted small">Lade deine Klasse ein!</p><?php endif; ?>
+        </div>
+    </aside>
+</div>
+
+<button class="fab" data-focus="#composer" aria-label="Neuer Beitrag"><?= icon('plus') ?></button>
+<?php layout_end();

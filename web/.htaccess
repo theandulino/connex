@@ -1,0 +1,28 @@
+# CONNEX — Apache configuration (document root = web/)
+Options -Indexes
+DirectoryIndex index.php index.html
+
+# Never serve internal folders or secrets
+RedirectMatch 404 ^/(includes|data)(/|$)
+RedirectMatch 404 /\.(env|git|ht)
+
+<FilesMatch "\.(env|sqlite|sqlite-wal|sqlite-shm|log|md)$">
+    Require all denied
+</FilesMatch>
+
+AddType application/manifest+json .webmanifest
+
+<IfModule mod_headers.c>
+    # Service worker + manifest must always be fresh so app updates arrive
+    <FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "\.(css|js|png|svg)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_php.c>
+    php_value upload_max_filesize 16M
+    php_value post_max_size 48M
+</IfModule>

@@ -1,0 +1,415 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  CONNEX @ LBS1 Salzburg — server installer
+#  Debian 12+ / Ubuntu 22.04+ · nginx (default) or Apache · PHP-FPM
+#  SQLite (default) or MySQL/MariaDB · optional free HTTPS via Let's Encrypt
+#
+#  Fresh install (interactive):
+#      sudo bash install.sh
+#
+#  Fresh install (unattended):
+#      sudo bash install.sh --domain connex.example.at --email admin@example.at
+#      sudo bash install.sh --domain connex.example.at --db mysql --webserver apache --no-ssl
+#
+#  Update an existing install (keeps database, uploads and .env):
+#      sudo bash install.sh update
+#
+#  Options:
+#      --domain NAME        domain or server IP (required for HTTPS)
+#      --email ADDRESS      e-mail for Let's Encrypt notices
+#      --db sqlite|mysql    database (default: sqlite)
+#      --webserver nginx|apache   (default: nginx)
+#      --dir PATH           install directory (default: /var/www/connex)
+#      --repo URL           git repository (default: GitHub repo of this project)
+#      --branch NAME        git branch (default: main)
+#      --no-ssl             skip HTTPS certificate
+#      -y, --yes            don't ask questions, use defaults
+# =============================================================================
+set -euo pipefail
+
+# ---------- defaults ----------
+MODE="install"
+DOMAIN=""
+EMAIL=""
+DB="sqlite"
+WEBSERVER="nginx"
+DIR="/var/www/connex"
+REPO="https://github.com/theandulino/connex.github.io.git"
+BRANCH="main"
+SSL="yes"
+ASSUME_YES="no"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# ---------- output helpers ----------
+if [ -t 1 ]; then B=$'\e[1m'; R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; C=$'\e[38;5;161m'; N=$'\e[0m'; else B=; R=; G=; Y=; C=; N=; fi
+step() { echo; echo "${C}${B}==>${N}${B} $*${N}"; }
+ok()   { echo "  ${G}✔${N} $*"; }
+warn() { echo "  ${Y}!${N} $*"; }
+die()  { echo "${R}${B}Fehler:${N} $*" >&2; exit 1; }
+ask()  { # ask VAR "Question" "default"
+    local __var=$1 __q=$2 __def=${3:-} __ans
+    if [ "$ASSUME_YES" = "yes" ] || [ ! -t 0 ]; then printf -v "$__var" '%s' "$__def"; return; fi
+    read -r -p "  $__q${__def:+ [$__def]}: " __ans
+    printf -v "$__var" '%s' "${__ans:-$__def}"
+}
+
+# ---------- arguments ----------
+while [ $# -gt 0 ]; do
+    case "$1" in
+        install|update) MODE="$1" ;;
+        --domain)    DOMAIN="${2:?}"; shift ;;
+        --email)     EMAIL="${2:?}"; shift ;;
+        --db)        DB="${2:?}"; shift ;;
+        --webserver) WEBSERVER="${2:?}"; shift ;;
+        --dir)       DIR="${2:?}"; shift ;;
+        --repo)      REPO="${2:?}"; shift ;;
+        --branch)    BRANCH="${2:?}"; shift ;;
+        --no-ssl)    SSL="no" ;;
+        -y|--yes)    ASSUME_YES="yes" ;;
+        -h|--help)   sed -n '2,32p' "$0"; exit 0 ;;
+        *) die "Unbekannte Option: $1 (siehe --help)" ;;
+    esac
+    shift
+done
+
+[ "$(id -u)" -eq 0 ] || die "Bitte mit sudo/root ausführen: sudo bash $0"
+[ -r /etc/os-release ] && . /etc/os-release
+case "${ID:-}${ID_LIKE:-}" in *debian*|*ubuntu*) ;; *) die "Dieses Skript unterstützt Debian/Ubuntu (gefunden: ${PRETTY_NAME:-unbekannt})." ;; esac
+[[ "$DB" =~ ^(sqlite|mysql)$ ]] || die "--db muss sqlite oder mysql sein."
+[[ "$WEBSERVER" =~ ^(nginx|apache)$ ]] || die "--webserver muss nginx oder apache sein."
+
+export DEBIAN_FRONTEND=noninteractive
+WEBROOT="$DIR/web"
+DATA="$WEBROOT/data"
+
+# ---------- code deployment (shared by install + update) ----------
+deploy_code() {
+    step "Code nach $DIR bereitstellen"
+    if [ -d "$SCRIPT_DIR/web/includes" ] && [ "$SCRIPT_DIR" != "$DIR" ]; then
+        # Running from a checkout / uploaded folder → copy it over (keeps database, uploads and .env).
+        mkdir -p "$DIR"
+        rsync -a --delete \
+            --exclude '.env' --exclude 'web/data/' --exclude '.claude/' \
+            "$SCRIPT_DIR/" "$DIR/"
+        ok "Dateien aus $SCRIPT_DIR kopiert"
+    elif [ -d "$DIR/.git" ]; then
+        git config --global --add safe.directory "$DIR" 2>/dev/null || true
+        if [ -n "$(git -C "$DIR" status --porcelain --untracked-files=no)" ]; then
+            git -C "$DIR" status --short --untracked-files=no
+            die "In $DIR wurden Dateien direkt geändert (siehe oben). Übernimm die Änderungen ins Repository, oder verwirf sie mit: git -C $DIR checkout -- ."
+        fi
+        git -C "$DIR" fetch --quiet origin "$BRANCH"
+        git -C "$DIR" reset --quiet --hard "origin/$BRANCH"
+        ok "Git aktualisiert ($(git -C "$DIR" rev-parse --short HEAD))"
+    elif [ -d "$WEBROOT/includes" ]; then
+        [ "$MODE" = "update" ] && die "$DIR ist kein Git-Repository. Lade die neue Version in einen anderen Ordner und starte dort: sudo bash install.sh update --dir $DIR"
+        ok "Code liegt bereits in $DIR"
+    else
+        git clone --quiet --branch "$BRANCH" "$REPO" "$DIR"
+        ok "Repository geklont ($(git -C "$DIR" rev-parse --short HEAD))"
+    fi
+    mkdir -p "$DATA/uploads"
+    [ -f "$DATA/.htaccess" ] || echo "Require all denied" > "$DATA/.htaccess"
+}
+
+fix_permissions() {
+    step "Berechtigungen setzen"
+    chown -R root:www-data "$DIR"
+    find "$DIR" -type d -exec chmod 755 {} +
+    find "$DIR" -type f -exec chmod 644 {} +
+    chown -R www-data:www-data "$DATA"
+    chmod 770 "$DATA" "$DATA/uploads"
+    [ -f "$DIR/.env" ] && { chown root:www-data "$DIR/.env"; chmod 640 "$DIR/.env"; }
+    chmod 755 "$DIR/install.sh" 2>/dev/null || true
+    ok "Code gehört root (nur lesbar für PHP), data/ ist für www-data beschreibbar"
+}
+
+php_version() { php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;'; }
+
+reload_services() {
+    local v; v=$(php_version)
+    systemctl reload "php$v-fpm" 2>/dev/null || systemctl restart "php$v-fpm"
+    if [ -f /etc/nginx/sites-available/connex ]; then nginx -t -q && systemctl reload nginx; fi
+    if [ -f /etc/apache2/sites-available/connex.conf ]; then apachectl -t 2>/dev/null && systemctl reload apache2; fi
+}
+
+# =============================================================================
+#  UPDATE
+# =============================================================================
+if [ "$MODE" = "update" ]; then
+    [ -d "$WEBROOT/includes" ] || die "Keine Installation in $DIR gefunden. Erst installieren: sudo bash $0"
+    command -v rsync >/dev/null || apt-get install -y -qq rsync >/dev/null
+    deploy_code
+    fix_permissions
+    reload_services
+    # Touch the DB once so pending schema migrations run immediately.
+    sudo -u www-data php -r "chdir('$WEBROOT'); \$_SERVER['REQUEST_METHOD']='GET'; require 'includes/bootstrap.php'; db(); echo '  DB ok'.PHP_EOL;" 2>/dev/null || warn "DB-Check übersprungen"
+    echo; echo "${G}${B}CONNEX wurde aktualisiert.${N}"
+    exit 0
+fi
+
+# =============================================================================
+#  INSTALL
+# =============================================================================
+cat <<EOF
+
+${C}${B}   ██████  ██████  ███    ██ ███    ██ ███████ ██   ██
+  ██      ██    ██ ████   ██ ████   ██ ██       ██ ██
+  ██      ██    ██ ██ ██  ██ ██ ██  ██ █████     ███
+  ██      ██    ██ ██  ██ ██ ██  ██ ██ ██       ██ ██
+   ██████  ██████  ██   ████ ██   ████ ███████ ██   ██${N}
+              Installer · LBS1 Salzburg
+
+EOF
+
+if [ -z "$DOMAIN" ]; then
+    DEFAULT_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+    ask DOMAIN "Domain oder IP-Adresse des Servers" "${DEFAULT_IP:-localhost}"
+fi
+IS_IP="no"; [[ "$DOMAIN" =~ ^[0-9.]+$|^localhost$ ]] && IS_IP="yes"
+if [ "$IS_IP" = "yes" ] && [ "$SSL" = "yes" ]; then
+    warn "Für eine IP-Adresse gibt es kein Let's-Encrypt-Zertifikat → HTTPS wird übersprungen."
+    warn "Hinweis: Ohne HTTPS lässt sich CONNEX auf Handys NICHT als App installieren."
+    SSL="no"
+fi
+if [ "$SSL" = "yes" ] && [ -z "$EMAIL" ]; then
+    ask EMAIL "E-Mail für Let's Encrypt (Ablauf-Warnungen)" "admin@$DOMAIN"
+fi
+
+echo
+echo "  Domain:     ${B}$DOMAIN${N}"
+echo "  Webserver:  ${B}$WEBSERVER${N}"
+echo "  Datenbank:  ${B}$DB${N}"
+echo "  HTTPS:      ${B}$SSL${N}"
+echo "  Ordner:     ${B}$DIR${N}"
+if [ "$ASSUME_YES" != "yes" ] && [ -t 0 ]; then
+    read -r -p "  Fortfahren? [J/n] " go
+    [[ "${go:-j}" =~ ^[JjYy]$ ]] || die "Abgebrochen."
+fi
+
+# ---------- packages ----------
+step "Pakete installieren"
+apt-get update -qq
+PKGS=(php-fpm php-cli php-sqlite3 php-mbstring php-xml php-gd git rsync curl ca-certificates sqlite3 unzip)
+[ "$WEBSERVER" = "nginx" ] && PKGS+=(nginx)
+[ "$WEBSERVER" = "apache" ] && PKGS+=(apache2)
+[ "$DB" = "mysql" ] && PKGS+=(php-mysql mariadb-server)
+[ "$SSL" = "yes" ] && PKGS+=(certbot "python3-certbot-$WEBSERVER")
+apt-get install -y -qq "${PKGS[@]}" >/dev/null
+PHPV=$(php_version)
+ok "PHP $PHPV, $WEBSERVER$( [ "$DB" = mysql ] && echo ', MariaDB')"
+dpkg --compare-versions "$PHPV" ge 8.1 || die "CONNEX braucht PHP 8.1 oder neuer (gefunden: $PHPV)."
+
+# ---------- code ----------
+deploy_code
+
+# ---------- database + .env ----------
+step "Konfiguration (.env)"
+if [ -f "$DIR/.env" ]; then
+    ok ".env existiert bereits – wird nicht überschrieben"
+else
+    SCHEME=$([ "$SSL" = "yes" ] && echo https || echo http)
+    DB_LINES="DB_DRIVER=sqlite"
+    if [ "$DB" = "mysql" ]; then
+        step "MariaDB-Datenbank anlegen"
+        systemctl enable --now mariadb >/dev/null 2>&1
+        DBPASS=$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28)
+        mysql <<SQL
+CREATE DATABASE IF NOT EXISTS connex CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'connex'@'localhost' IDENTIFIED BY '$DBPASS';
+ALTER USER 'connex'@'localhost' IDENTIFIED BY '$DBPASS';
+GRANT ALL PRIVILEGES ON connex.* TO 'connex'@'localhost';
+FLUSH PRIVILEGES;
+SQL
+        DB_LINES=$'DB_DRIVER=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_NAME=connex\nDB_USER=connex\nDB_PASS='"$DBPASS"
+        ok "Datenbank 'connex' + Benutzer angelegt (Passwort steht in .env)"
+    fi
+    cat > "$DIR/.env" <<ENV
+# Generated by install.sh on $(date -Iseconds)
+APP_URL=$SCHEME://$DOMAIN
+APP_BASE=
+APP_TIMEZONE=Europe/Vienna
+APP_DEBUG=0
+$DB_LINES
+MAIL_FROM=noreply@$DOMAIN
+JITSI_URL=https://meet.jit.si
+ENV
+    ok ".env erstellt"
+fi
+
+# ---------- PHP settings ----------
+step "PHP konfigurieren"
+cat > "/etc/php/$PHPV/fpm/conf.d/90-connex.ini" <<INI
+; CONNEX
+upload_max_filesize = 16M
+post_max_size = 48M
+max_file_uploads = 20
+memory_limit = 256M
+expose_php = Off
+session.cookie_httponly = 1
+session.use_strict_mode = 1
+date.timezone = Europe/Vienna
+INI
+ok "Uploads bis 10 MB pro Datei, Fotos bis 16 MB, sichere Session-Einstellungen"
+
+# ---------- web server ----------
+SOCK="/run/php/php$PHPV-fpm.sock"
+if [ "$WEBSERVER" = "nginx" ]; then
+    step "nginx einrichten"
+    cat > /etc/nginx/sites-available/connex <<NGINX
+# CONNEX — generated by install.sh
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $DOMAIN;
+
+    root $WEBROOT;
+    index index.php index.html;
+    client_max_body_size 48m;
+    charset utf-8;
+
+    # Internal folders and secrets are never served
+    location ~ ^/(includes|data)(/|\$) { return 404; }
+    location ~ /\.(?!well-known) { return 404; }
+    location ~* \.(sqlite|sqlite-wal|sqlite-shm|env|md|log)\$ { return 404; }
+
+    # PWA files must always be fresh so app updates arrive
+    location = /sw.js { add_header Cache-Control "no-cache"; try_files \$uri =404; }
+    location = /manifest.webmanifest {
+        default_type application/manifest+json;
+        add_header Cache-Control "no-cache";
+        try_files \$uri =404;
+    }
+    location /assets/ {
+        add_header Cache-Control "public, max-age=604800";
+        try_files \$uri \$uri/ =404;
+    }
+
+    location / {
+        try_files \$uri \$uri/ =404;
+    }
+
+    location ~ \.php\$ {
+        try_files \$uri =404;
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:$SOCK;
+        fastcgi_read_timeout 60s;
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
+}
+NGINX
+    ln -sf /etc/nginx/sites-available/connex /etc/nginx/sites-enabled/connex
+    rm -f /etc/nginx/sites-enabled/default
+    nginx -t -q || die "nginx-Konfiguration ist fehlerhaft."
+    systemctl enable --now nginx >/dev/null 2>&1
+    systemctl reload nginx
+    ok "nginx-Seite 'connex' aktiv"
+else
+    step "Apache einrichten"
+    a2dismod -q "php$PHPV" >/dev/null 2>&1 || true
+    a2enmod -q proxy_fcgi setenvif headers rewrite >/dev/null
+    a2enconf -q "php$PHPV-fpm" >/dev/null
+    cat > /etc/apache2/sites-available/connex.conf <<APACHE
+# CONNEX — generated by install.sh
+<VirtualHost *:80>
+    ServerName $DOMAIN
+    DocumentRoot $WEBROOT
+
+    <Directory $WEBROOT>
+        Options -Indexes +FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+    <DirectoryMatch "^$WEBROOT/(includes|data)">
+        Require all denied
+    </DirectoryMatch>
+
+    LimitRequestBody 50331648
+    ErrorLog \${APACHE_LOG_DIR}/connex-error.log
+    CustomLog \${APACHE_LOG_DIR}/connex-access.log combined
+</VirtualHost>
+APACHE
+    a2dissite -q 000-default >/dev/null 2>&1 || true
+    a2ensite -q connex >/dev/null
+    apachectl -t 2>/dev/null || die "Apache-Konfiguration ist fehlerhaft."
+    systemctl enable --now apache2 >/dev/null 2>&1
+    systemctl reload apache2
+    ok "Apache-Seite 'connex' aktiv"
+fi
+systemctl enable --now "php$PHPV-fpm" >/dev/null 2>&1
+systemctl restart "php$PHPV-fpm"
+
+fix_permissions
+
+# ---------- firewall ----------
+if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
+    step "Firewall öffnen"
+    ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
+    ok "Ports 80 und 443 freigegeben"
+fi
+
+# ---------- HTTPS ----------
+if [ "$SSL" = "yes" ]; then
+    step "HTTPS-Zertifikat (Let's Encrypt)"
+    if certbot "--$WEBSERVER" -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect --quiet; then
+        ok "HTTPS aktiv, Zertifikat erneuert sich automatisch"
+    else
+        warn "Zertifikat fehlgeschlagen. Zeigt die Domain (DNS A-Record) auf diesen Server?"
+        warn "Später nachholen mit: sudo certbot --$WEBSERVER -d $DOMAIN"
+        sed -i "s|^APP_URL=https://|APP_URL=http://|" "$DIR/.env"
+    fi
+fi
+
+# ---------- daily backup ----------
+step "Tägliches Backup einrichten"
+mkdir -p /var/backups/connex
+chmod 700 /var/backups/connex
+cat > /etc/cron.daily/connex-backup <<CRON
+#!/bin/sh
+# CONNEX daily backup — keeps 14 days in /var/backups/connex
+set -e
+STAMP=\$(date +%F)
+OUT=/var/backups/connex
+. $DIR/.env 2>/dev/null || true
+if [ "\${DB_DRIVER:-sqlite}" = "mysql" ]; then
+    mysqldump --single-transaction connex | gzip > "\$OUT/db-\$STAMP.sql.gz"
+else
+    sqlite3 "$DATA/connex.sqlite" ".backup '\$OUT/db-\$STAMP.sqlite'" && gzip -f "\$OUT/db-\$STAMP.sqlite"
+fi
+tar -czf "\$OUT/uploads-\$STAMP.tar.gz" -C "$DATA" uploads
+find "\$OUT" -type f -mtime +14 -delete
+CRON
+chmod 755 /etc/cron.daily/connex-backup
+ok "Backups landen täglich in /var/backups/connex (14 Tage)"
+
+# ---------- smoke test ----------
+step "Funktionstest"
+sleep 1
+URL="http://127.0.0.1/"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $DOMAIN" "$URL" || true)
+API=$(curl -s -H "Host: $DOMAIN" "${URL}api/me.php" || true)
+LEAK=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $DOMAIN" "${URL}includes/config.php" || true)
+[ "$CODE" = "200" ] || [ "$CODE" = "301" ] && ok "Startseite antwortet ($CODE)" || warn "Startseite antwortet mit $CODE"
+echo "$API" | grep -q loggedIn && ok "PHP + Datenbank funktionieren" || warn "API antwortet nicht wie erwartet: $API"
+[ "$LEAK" = "404" ] || [ "$LEAK" = "403" ] || [ "$LEAK" = "301" ] && ok "Interne Ordner sind geschützt" || warn "includes/ ist erreichbar ($LEAK) – Konfiguration prüfen!"
+
+SCHEME=$(grep -q '^APP_URL=https' "$DIR/.env" && echo https || echo http)
+cat <<EOF
+
+${G}${B}✔ CONNEX ist installiert!${N}
+
+  Öffne ${B}$SCHEME://$DOMAIN/account/register/${N}
+  → Das ${B}erste Konto${N}, das du registrierst, wird automatisch ${B}Admin${N}.
+
+  Danach unter Bereiche → Administration → Einstellungen:
+    • Schul-Code setzen, damit sich nur Schüler:innen registrieren können
+    • Impressum/Datenschutz: Platzhalter in web/legal/ ausfüllen
+
+  Konfiguration:  $DIR/.env
+  Backups:        /var/backups/connex
+  Aktualisieren:  sudo bash $DIR/install.sh update
+EOF
+[ "$SCHEME" = "http" ] && echo "  ${Y}Ohne HTTPS funktioniert die App-Installation am Handy nicht.${N}"
+echo

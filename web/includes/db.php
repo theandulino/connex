@@ -1,0 +1,408 @@
+<?php
+/**
+ * Tiny database layer.
+ *   DB_DRIVER=sqlite (default) → SQLite file in web/data/ (uses pdo_sqlite, or the sqlite3 extension as fallback)
+ *   DB_DRIVER=mysql            → MySQL / MariaDB via PDO
+ *
+ * Use q_all / q_one / q_val / q_exec with "?" placeholders.
+ */
+declare(strict_types=1);
+
+final class Database
+{
+    public string $driver;
+    private ?PDO $pdo = null;
+    private ?SQLite3 $lite = null;
+    private int $changes = 0;
+
+    public function __construct()
+    {
+        $driver = strtolower((string) config('DB_DRIVER', 'sqlite'));
+
+        if ($driver === 'mysql') {
+            $this->driver = 'mysql';
+            $dsn = sprintf(
+                'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+                config('DB_HOST', '127.0.0.1'),
+                config('DB_PORT', '3306'),
+                config('DB_NAME', 'connex')
+            );
+            $this->pdo = new PDO($dsn, (string) config('DB_USER', 'connex'), (string) config('DB_PASS', ''), [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+            ]);
+            return;
+        }
+
+        $this->driver = 'sqlite';
+        $path = (string) config('DB_PATH', DATA_DIR . '/connex.sqlite');
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0770, true);
+        }
+
+        if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+            $this->pdo = new PDO('sqlite:' . $path, null, null, [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            ]);
+            $this->pdo->exec('PRAGMA busy_timeout = 5000');
+        } elseif (class_exists('SQLite3')) {
+            $this->lite = new SQLite3($path);
+            $this->lite->enableExceptions(true);
+            $this->lite->busyTimeout(5000);
+        } else {
+            throw new RuntimeException('Weder pdo_sqlite noch sqlite3 ist installiert. Aktiviere eine der Erweiterungen oder nutze DB_DRIVER=mysql.');
+        }
+        $this->raw('PRAGMA foreign_keys = ON');
+        $this->raw('PRAGMA journal_mode = WAL');
+    }
+
+    public function raw(string $sql): void
+    {
+        $this->pdo ? $this->pdo->exec($sql) : $this->lite->exec($sql);
+    }
+
+    /** Returns rows for statements that produce rows, [] otherwise. */
+    public function run(string $sql, array $params = []): array
+    {
+        $params = array_values($params);
+
+        if ($this->pdo) {
+            $stmt = $this->pdo->prepare($sql);
+            foreach ($params as $i => $value) {
+                $type = is_int($value) ? PDO::PARAM_INT : (is_null($value) ? PDO::PARAM_NULL : PDO::PARAM_STR);
+                $stmt->bindValue($i + 1, is_bool($value) ? (int) $value : $value, $type);
+            }
+            $stmt->execute();
+            $this->changes = $stmt->rowCount();
+            return $stmt->columnCount() > 0 ? $stmt->fetchAll() : [];
+        }
+
+        $stmt = $this->lite->prepare($sql);
+        foreach ($params as $i => $value) {
+            $type = is_int($value) || is_bool($value) ? SQLITE3_INTEGER : (is_null($value) ? SQLITE3_NULL : SQLITE3_TEXT);
+            $stmt->bindValue($i + 1, is_bool($value) ? (int) $value : $value, $type);
+        }
+        $result = $stmt->execute();
+        $this->changes = $this->lite->changes();
+        $rows = [];
+        if ($result instanceof SQLite3Result && $result->numColumns() > 0) {
+            while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+                $rows[] = $row;
+            }
+            $result->finalize();
+        }
+        $stmt->close();
+        return $rows;
+    }
+
+    public function changes(): int
+    {
+        return $this->changes;
+    }
+
+    public function lastId(): int
+    {
+        return (int) ($this->pdo ? $this->pdo->lastInsertId() : $this->lite->lastInsertRowID());
+    }
+
+    public function begin(): void
+    {
+        $this->pdo ? $this->pdo->beginTransaction() : $this->lite->exec('BEGIN');
+    }
+
+    public function commit(): void
+    {
+        $this->pdo ? $this->pdo->commit() : $this->lite->exec('COMMIT');
+    }
+
+    public function rollBack(): void
+    {
+        $this->pdo ? $this->pdo->rollBack() : $this->lite->exec('ROLLBACK');
+    }
+}
+
+function db(): Database
+{
+    static $db = null;
+    if ($db === null) {
+        try {
+            $db = new Database();
+            migrate($db);
+        } catch (Throwable $e) {
+            error_log('[CONNEX] DB error: ' . $e->getMessage());
+            http_response_code(500);
+            $msg = config('APP_DEBUG', '0') === '1' ? $e->getMessage() : 'Die Datenbank ist gerade nicht erreichbar.';
+            exit('<!doctype html><meta charset="utf-8"><title>CONNEX</title><p style="font-family:sans-serif;padding:2rem">' . e($msg) . '</p>');
+        }
+    }
+    return $db;
+}
+
+function q_all(string $sql, array $params = []): array
+{
+    return db()->run($sql, $params);
+}
+
+function q_one(string $sql, array $params = []): ?array
+{
+    return db()->run($sql, $params)[0] ?? null;
+}
+
+function q_val(string $sql, array $params = []): mixed
+{
+    $row = q_one($sql, $params);
+    return $row === null ? null : array_values($row)[0];
+}
+
+/** Run INSERT/UPDATE/DELETE, returns affected row count. */
+function q_exec(string $sql, array $params = []): int
+{
+    db()->run($sql, $params);
+    return db()->changes();
+}
+
+function db_last_id(): int
+{
+    return db()->lastId();
+}
+
+function db_tx(callable $fn): mixed
+{
+    db()->begin();
+    try {
+        $result = $fn();
+        db()->commit();
+        return $result;
+    } catch (Throwable $e) {
+        db()->rollBack();
+        throw $e;
+    }
+}
+
+/* ---------- Site settings (key/value) ---------- */
+
+function setting(string $key, string $default = ''): string
+{
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        foreach (q_all('SELECT name, value FROM settings') as $row) {
+            $cache[$row['name']] = (string) $row['value'];
+        }
+    }
+    return $cache[$key] ?? $default;
+}
+
+function set_setting(string $key, string $value): void
+{
+    q_exec('DELETE FROM settings WHERE name = ?', [$key]);
+    q_exec('INSERT INTO settings (name, value) VALUES (?, ?)', [$key, $value]);
+}
+
+/* ---------- Schema ---------- */
+
+function migrate(Database $db): void
+{
+    $mysql = $db->driver === 'mysql';
+    $pk    = $mysql ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $int   = $mysql ? 'INT' : 'INTEGER';
+    $ts    = $mysql ? 'BIGINT' : 'INTEGER';
+    $tail  = $mysql ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
+
+    $db->run("CREATE TABLE IF NOT EXISTS settings (name VARCHAR(64) PRIMARY KEY, value TEXT)$tail");
+    $version = (int) ($db->run("SELECT value FROM settings WHERE name = 'schema_version'")[0]['value'] ?? 0);
+    if ($version < 1) {
+        migrate_v1($db, $pk, $int, $ts, $tail);
+    }
+    if ($version < 2) {
+        // v2: profile pictures + photos for learning materials
+        try {
+            $db->run('ALTER TABLE users ADD COLUMN avatar VARCHAR(80) NULL');
+        } catch (Throwable) {
+            // column exists already
+        }
+        $db->run("CREATE TABLE IF NOT EXISTS material_images (
+            id $pk,
+            material_id $int NOT NULL,
+            stored_name VARCHAR(80) NOT NULL,
+            width $int NOT NULL DEFAULT 0,
+            height $int NOT NULL DEFAULT 0,
+            size $int NOT NULL DEFAULT 0,
+            sort $int NOT NULL DEFAULT 0,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE CASCADE
+        )$tail");
+        try {
+            $db->run('CREATE INDEX idx_material_images ON material_images (material_id, sort)');
+        } catch (Throwable) {
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '2')");
+    }
+    if ($version < 3) {
+        // v3: photos in feed posts
+        $db->run("CREATE TABLE IF NOT EXISTS post_images (
+            id $pk,
+            post_id $int NOT NULL,
+            stored_name VARCHAR(80) NOT NULL,
+            width $int NOT NULL DEFAULT 0,
+            height $int NOT NULL DEFAULT 0,
+            sort $int NOT NULL DEFAULT 0,
+            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+        )$tail");
+        try {
+            $db->run('CREATE INDEX idx_post_images ON post_images (post_id, sort)');
+        } catch (Throwable) {
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '3')");
+    }
+}
+
+function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void
+{
+    $tables = [
+        "CREATE TABLE IF NOT EXISTS users (
+            id $pk,
+            username VARCHAR(32) NOT NULL UNIQUE,
+            email VARCHAR(191) NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            display_name VARCHAR(64) NOT NULL,
+            class_name VARCHAR(32) NOT NULL DEFAULT '',
+            bio TEXT NULL,
+            role VARCHAR(16) NOT NULL DEFAULT 'user',
+            avatar_color VARCHAR(16) NOT NULL DEFAULT '#8f0c2e',
+            theme VARCHAR(8) NOT NULL DEFAULT 'system',
+            banned $int NOT NULL DEFAULT 0,
+            created_at $ts NOT NULL,
+            last_seen $ts NOT NULL DEFAULT 0
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS posts (
+            id $pk,
+            user_id $int NOT NULL,
+            body TEXT NOT NULL,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS post_likes (
+            post_id $int NOT NULL,
+            user_id $int NOT NULL,
+            created_at $ts NOT NULL,
+            PRIMARY KEY (post_id, user_id),
+            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS comments (
+            id $pk,
+            post_id $int NOT NULL,
+            user_id $int NOT NULL,
+            body TEXT NOT NULL,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS friendships (
+            id $pk,
+            requester_id $int NOT NULL,
+            addressee_id $int NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'pending',
+            created_at $ts NOT NULL,
+            UNIQUE (requester_id, addressee_id),
+            FOREIGN KEY (requester_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (addressee_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS messages (
+            id $pk,
+            sender_id $int NOT NULL,
+            recipient_id $int NOT NULL,
+            body TEXT NOT NULL,
+            created_at $ts NOT NULL,
+            read_at $ts NULL,
+            FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (recipient_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS materials (
+            id $pk,
+            user_id $int NOT NULL,
+            title VARCHAR(160) NOT NULL,
+            description TEXT NULL,
+            subject VARCHAR(64) NOT NULL DEFAULT '',
+            class_name VARCHAR(32) NOT NULL DEFAULT '',
+            stored_name VARCHAR(80) NOT NULL,
+            original_name VARCHAR(191) NOT NULL,
+            mime VARCHAR(100) NOT NULL,
+            size $int NOT NULL,
+            downloads $int NOT NULL DEFAULT 0,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS lessons (
+            id $pk,
+            user_id $int NOT NULL,
+            weekday $int NOT NULL,
+            start_time VARCHAR(5) NOT NULL,
+            end_time VARCHAR(5) NOT NULL,
+            subject VARCHAR(64) NOT NULL,
+            room VARCHAR(32) NOT NULL DEFAULT '',
+            teacher VARCHAR(64) NOT NULL DEFAULT '',
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS help_rooms (
+            id $pk,
+            user_id $int NOT NULL,
+            kind VARCHAR(8) NOT NULL DEFAULT 'offer',
+            subject VARCHAR(64) NOT NULL,
+            title VARCHAR(160) NOT NULL,
+            description TEXT NULL,
+            room_slug VARCHAR(64) NOT NULL,
+            starts_at $ts NULL,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS feedback (
+            id $pk,
+            user_id $int NULL,
+            category VARCHAR(32) NOT NULL,
+            message TEXT NOT NULL,
+            contact VARCHAR(191) NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'open',
+            created_at $ts NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+        )$tail",
+        "CREATE TABLE IF NOT EXISTS password_resets (
+            id $pk,
+            user_id $int NOT NULL,
+            token_hash VARCHAR(64) NOT NULL UNIQUE,
+            expires_at $ts NOT NULL,
+            used $int NOT NULL DEFAULT 0,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail",
+    ];
+    foreach ($tables as $sql) {
+        $db->run($sql);
+    }
+
+    $indexes = [
+        'CREATE INDEX idx_posts_created ON posts (created_at)',
+        'CREATE INDEX idx_comments_post ON comments (post_id)',
+        'CREATE INDEX idx_messages_pair ON messages (sender_id, recipient_id, id)',
+        'CREATE INDEX idx_messages_unread ON messages (recipient_id, read_at)',
+        'CREATE INDEX idx_materials_class ON materials (class_name)',
+        'CREATE INDEX idx_lessons_user ON lessons (user_id, weekday)',
+    ];
+    foreach ($indexes as $sql) {
+        try {
+            $db->run($sql);
+        } catch (Throwable) {
+            // index already exists
+        }
+    }
+
+    $db->run("DELETE FROM settings WHERE name IN ('schema_version', 'registration_open', 'announcement', 'registration_code')");
+    $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '1')");
+    $db->run("INSERT INTO settings (name, value) VALUES ('registration_open', '1')");
+    $db->run("INSERT INTO settings (name, value) VALUES ('registration_code', '')");
+    $db->run("INSERT INTO settings (name, value) VALUES ('announcement', '')");
+}

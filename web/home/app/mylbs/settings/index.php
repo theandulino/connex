@@ -1,0 +1,199 @@
+<?php
+require dirname(__DIR__, 4) . '/includes/bootstrap.php';
+
+$me = require_login();
+$meId = (int) $me['id'];
+$errors = [];
+
+if (is_post()) {
+    $do = input('do');
+
+    if ($do === 'avatar') {
+        $stored = store_image($_FILES['avatar'] ?? [], AVATAR_DIR, 320, true);
+        if (is_string($stored)) {
+            $errors[] = $stored;
+        } else {
+            delete_image_file(AVATAR_DIR, $me['avatar']);
+            q_exec('UPDATE users SET avatar = ? WHERE id = ?', [$stored['stored'], $meId]);
+            flash('success', 'Profilbild aktualisiert.');
+            redirect(url('/home/app/mylbs/settings/'));
+        }
+    }
+
+    if ($do === 'avatar_remove') {
+        delete_image_file(AVATAR_DIR, $me['avatar']);
+        q_exec('UPDATE users SET avatar = NULL WHERE id = ?', [$meId]);
+        flash('success', 'Profilbild entfernt.');
+        redirect(url('/home/app/mylbs/settings/'));
+    }
+
+    if ($do === 'profile') {
+        $name = input('display_name');
+        $class = strtoupper(input('class_name'));
+        $bio = input('bio');
+        $email = strtolower(input('email'));
+        $color = input('avatar_color');
+        $theme = input('theme');
+
+        if (str_len($name) < 2 || str_len($name) > 64) {
+            $errors[] = 'Der Name muss 2–64 Zeichen lang sein.';
+        }
+        if (str_len($class) > 32) {
+            $errors[] = 'Die Klasse darf höchstens 32 Zeichen haben.';
+        }
+        if (str_len($bio) > 300) {
+            $errors[] = 'Der Profiltext darf höchstens 300 Zeichen haben.';
+        }
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors[] = 'Die E-Mail-Adresse ist ungültig.';
+        } elseif ($email !== '' && q_val('SELECT id FROM users WHERE email = ? AND id != ?', [$email, $meId])) {
+            $errors[] = 'Diese E-Mail-Adresse wird schon verwendet.';
+        }
+        if (!in_array($color, AVATAR_COLORS, true)) {
+            $color = $me['avatar_color'];
+        }
+        if (!in_array($theme, ['system', 'light', 'dark'], true)) {
+            $theme = 'system';
+        }
+        if (!$errors) {
+            q_exec(
+                'UPDATE users SET display_name = ?, class_name = ?, bio = ?, email = ?, avatar_color = ?, theme = ? WHERE id = ?',
+                [$name, $class, $bio, $email === '' ? null : $email, $color, $theme, $meId]
+            );
+            flash('success', 'Gespeichert.');
+            redirect(url('/home/app/mylbs/settings/'));
+        }
+    }
+
+    if ($do === 'password') {
+        $current = (string) ($_POST['current'] ?? '');
+        $new = (string) ($_POST['new'] ?? '');
+        if (!password_verify($current, $me['password_hash'])) {
+            $errors[] = 'Dein aktuelles Passwort ist falsch.';
+        } elseif (strlen($new) < 8) {
+            $errors[] = 'Das neue Passwort muss mindestens 8 Zeichen lang sein.';
+        } elseif ($new !== (string) ($_POST['new2'] ?? '')) {
+            $errors[] = 'Die neuen Passwörter stimmen nicht überein.';
+        } else {
+            q_exec('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $meId]);
+            session_regenerate_id(true);
+            flash('success', 'Passwort geändert.');
+            redirect(url('/home/app/mylbs/settings/'));
+        }
+    }
+
+    if ($do === 'delete') {
+        if (!password_verify((string) ($_POST['confirm_password'] ?? ''), $me['password_hash'])) {
+            $errors[] = 'Zum Löschen musst du dein Passwort korrekt eingeben.';
+        } elseif (is_admin($me) && (int) q_val("SELECT COUNT(*) FROM users WHERE role = 'admin'") <= 1) {
+            $errors[] = 'Du bist die einzige Admin-Person. Ernenne zuerst jemand anderen zum Admin.';
+        } else {
+            delete_user_files($meId);
+            q_exec('DELETE FROM users WHERE id = ?', [$meId]); // cascades to posts, messages, …
+            logout_user();
+            session_start();
+            flash('success', 'Dein Konto und alle deine Daten wurden gelöscht.');
+            redirect(url('/'));
+        }
+    }
+    $me = current_user();
+}
+
+layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/'), 'narrow' => true]);
+?>
+<div class="page-head"><div><h1>Einstellungen</h1></div></div>
+
+<?php if ($errors): ?><div class="alert alert-error"><?= e($errors[0]) ?></div><?php endif; ?>
+
+<div class="panel">
+    <h2>Profilbild</h2>
+    <div class="avatar-editor">
+        <?= avatar($me, 'xl') ?>
+        <div class="avatar-editor-actions">
+            <form method="post" enctype="multipart/form-data" class="inline-form" id="avatar-form">
+                <?= csrf_field() ?>
+                <input type="hidden" name="do" value="avatar">
+                <label class="btn">
+                    <?= icon('upload') ?> <?= empty($me['avatar']) ? 'Bild auswählen' : 'Bild ändern' ?>
+                    <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" data-autosubmit data-resize="1200" class="visually-hidden">
+                </label>
+                <noscript><button class="btn btn-secondary">Hochladen</button></noscript>
+            </form>
+            <?php if (!empty($me['avatar'])): ?>
+                <form method="post" class="inline-form" data-confirm="Profilbild entfernen?">
+                    <?= csrf_field() ?><input type="hidden" name="do" value="avatar_remove">
+                    <button class="btn btn-secondary">Entfernen</button>
+                </form>
+            <?php endif; ?>
+            <p class="muted small">JPG, PNG oder WebP. Wird quadratisch zugeschnitten; Standort- und Kameradaten werden entfernt.</p>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>Profil</h2>
+    <form method="post" class="form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="do" value="profile">
+        <div class="field">
+            <span class="label">Farbe (wenn kein Profilbild gesetzt ist)</span>
+            <div class="color-picker">
+                <?php foreach (AVATAR_COLORS as $c): ?>
+                    <label><input type="radio" name="avatar_color" value="<?= e($c) ?>" <?= $me['avatar_color'] === $c ? 'checked' : '' ?>><span style="background:<?= e($c) ?>"></span></label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="field"><label for="display_name">Name</label><input type="text" id="display_name" name="display_name" value="<?= e($me['display_name']) ?>" maxlength="64" required></div>
+            <div class="field"><label for="class_name">Klasse</label><input type="text" id="class_name" name="class_name" value="<?= e($me['class_name']) ?>" maxlength="32"></div>
+        </div>
+        <div class="field"><label for="bio">Über mich</label><textarea id="bio" name="bio" maxlength="300" rows="3" data-counter="#bio-count"><?= e((string) $me['bio']) ?></textarea><p class="hint" id="bio-count"></p></div>
+        <div class="field"><label for="email">E-Mail <span class="muted">(für „Passwort vergessen“)</span></label><input type="email" id="email" name="email" value="<?= e((string) $me['email']) ?>" autocomplete="email"></div>
+        <div class="field">
+            <span class="label">Design</span>
+            <div class="segmented">
+                <?php foreach (['system' => 'Automatisch', 'light' => 'Hell', 'dark' => 'Dunkel'] as $k => $label): ?>
+                    <label><input type="radio" name="theme" value="<?= $k ?>" <?= $me['theme'] === $k ? 'checked' : '' ?>><span><?= $label ?></span></label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <p class="muted small">Benutzername: @<?= e($me['username']) ?> (kann nicht geändert werden)</p>
+        <button class="btn">Speichern</button>
+    </form>
+</div>
+
+<div class="panel">
+    <h2>Passwort ändern</h2>
+    <form method="post" class="form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="do" value="password">
+        <div class="field"><label for="current">Aktuelles Passwort</label><input type="password" id="current" name="current" autocomplete="current-password" required></div>
+        <div class="form-row">
+            <div class="field"><label for="new">Neues Passwort</label><input type="password" id="new" name="new" minlength="8" autocomplete="new-password" required></div>
+            <div class="field"><label for="new2">Wiederholen</label><input type="password" id="new2" name="new2" minlength="8" autocomplete="new-password" required></div>
+        </div>
+        <button class="btn btn-secondary">Passwort ändern</button>
+    </form>
+</div>
+
+<div class="panel">
+    <h2>App</h2>
+    <div class="install-card" style="margin-bottom:12px">
+        <div class="tile-icon" style="margin:0"><?= icon('phone') ?></div>
+        <div class="grow"><strong>CONNEX installieren</strong><p class="muted small ios-hint" hidden>Tippe unten auf „Teilen“ und dann „Zum Home-Bildschirm“.</p></div>
+        <button class="btn btn-sm" data-install>Installieren</button>
+    </div>
+    <p class="muted small">Version <?= e(APP_VERSION) ?></p>
+</div>
+
+<div class="panel">
+    <h2 style="color:var(--danger)">Konto löschen</h2>
+    <p class="muted small" style="margin-bottom:12px">Löscht dein Konto mit allen Beiträgen, Kommentaren, Nachrichten, Materialien und deinem Stundenplan. Das kann nicht rückgängig gemacht werden.</p>
+    <form method="post" class="form" data-confirm="Konto und alle Daten endgültig löschen?">
+        <?= csrf_field() ?>
+        <input type="hidden" name="do" value="delete">
+        <div class="field"><label for="confirm_password">Passwort zur Bestätigung</label><input type="password" id="confirm_password" name="confirm_password" autocomplete="current-password" required></div>
+        <button class="btn btn-danger">Konto endgültig löschen</button>
+    </form>
+</div>
+<?php layout_end();

@@ -1,0 +1,77 @@
+<?php
+/**
+ * CONNEX bootstrap — every PHP page starts with:
+ *   require $_SERVER['DOCUMENT_ROOT'] . '/includes/bootstrap.php';
+ * (or a relative path). It loads config, the database, sessions,
+ * CSRF protection, auth helpers and the page layout.
+ */
+declare(strict_types=1);
+
+define('APP_ROOT', dirname(__DIR__));          // .../web
+define('APP_VERSION', '1.1.0');
+
+require __DIR__ . '/config.php';
+
+// SQLite DB + uploads (never web-accessible). Can live outside the web root via DATA_DIR in .env.
+define('DATA_DIR', rtrim((string) config('DATA_DIR', APP_ROOT . '/data'), '/\\'));
+define('UPLOAD_DIR', DATA_DIR . '/uploads');
+require __DIR__ . '/helpers.php';
+require __DIR__ . '/db.php';
+require __DIR__ . '/auth.php';
+require __DIR__ . '/icons.php';
+require __DIR__ . '/layout.php';
+require __DIR__ . '/social.php';
+require __DIR__ . '/images.php';
+
+date_default_timezone_set(config('APP_TIMEZONE', 'Europe/Vienna'));
+
+if (config('APP_DEBUG', '0') === '1') {
+    ini_set('display_errors', '1');
+    error_reporting(E_ALL);
+} else {
+    ini_set('display_errors', '0');
+}
+
+// Security headers for every response.
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header("Permissions-Policy: camera=(), microphone=(), geolocation=()");
+
+// Sessions
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_name('connex_sid');
+    session_set_cookie_params([
+        'lifetime' => 60 * 60 * 24 * 30, // stay signed in for 30 days, like an app
+        'path'     => '/',
+        'secure'   => is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    ini_set('session.gc_maxlifetime', (string) (60 * 60 * 24 * 30));
+    ini_set('session.use_strict_mode', '1');
+    session_start();
+}
+
+// Every POST must carry a valid CSRF token (form field or X-CSRF-Token header).
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    // Upload bigger than post_max_size: PHP drops the whole body, so say what really happened.
+    if (empty($_POST) && empty($_FILES) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        $msg = 'Der Upload ist zu groß. Bitte wähle weniger oder kleinere Dateien.';
+        if (wants_json()) {
+            json_out(['ok' => false, 'error' => $msg], 413);
+        }
+        flash('error', $msg);
+        redirect($_SERVER['HTTP_REFERER'] ?? '/');
+    }
+    $sent = $_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!is_string($sent) || !hash_equals(csrf_token(), $sent)) {
+        if (wants_json()) {
+            json_out(['ok' => false, 'error' => 'Sitzung abgelaufen. Bitte lade die Seite neu.'], 419);
+        }
+        flash('error', 'Deine Sitzung ist abgelaufen. Bitte versuche es noch einmal.');
+        redirect($_SERVER['HTTP_REFERER'] ?? '/');
+    }
+}
+
+touch_last_seen();
