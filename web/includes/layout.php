@@ -89,7 +89,7 @@ function layout_start(string $title, array $o = []): void
     <script src="<?= e(url('/assets/js/app.js')) ?>?v=<?= APP_VERSION ?>" defer></script>
 </head>
 <?php $live = $user && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ($o['live'] ?? true); ?>
-<body class="<?= e($bodyClass) ?>" data-csrf="<?= e(csrf_token()) ?>" data-base="<?= e(rtrim(url('/'), '/')) ?>"<?= $live ? ' data-live="1" data-rev="' . e(live_rev((int) $user['id'])) . '"' : '' ?>>
+<body class="<?= e($bodyClass) ?>" data-csrf="<?= e(csrf_token()) ?>" data-base="<?= e(rtrim(url('/'), '/')) ?>"<?= $live ? ' data-live="1" data-rev="' . e(live_rev((int) $user['id'])) . '"' : '' ?><?= $user && live_ws_enabled() ? ' data-ws="' . e(live_ws_url((int) $user['id'])) . '"' : '' ?>>
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
 <header class="topbar">

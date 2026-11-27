@@ -1,12 +1,12 @@
 /* CONNEX service worker — makes the site installable and lets it open offline. */
-const VERSION = 'connex-v1.6.0';
+const VERSION = 'connex-v1.7.0';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
 const PRECACHE = [
   '/offline.html',
-  '/assets/css/home.css?v=1.6.0',
-  '/assets/js/app.js?v=1.6.0',
+  '/assets/css/home.css?v=1.7.0',
+  '/assets/js/app.js?v=1.7.0',
   '/assets/icons/icon.svg',
   '/assets/icons/icon-192.png',
   '/manifest.webmanifest',

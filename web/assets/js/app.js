@@ -117,7 +117,7 @@
   // If so, it loads itself again in the background and merges only the differences into the
   // page — text people are typing, open sections, photo previews and the scroll position stay.
   const PULSE_MS = 4000;          // "anything new?" check
-  const MIN_REFRESH_MS = 8000;    // at most one background reload per 8 s
+  const MIN_REFRESH_MS = 4000;    // at most one background reload per 4 s (bursts of changes)
   const MAX_AGE_MS = 60000;       // reload at least once a minute (times like "vor 2 Min.", "Jetzt")
   const live = body.dataset.live === '1';
   let rev = body.dataset.rev || '';
@@ -254,6 +254,7 @@
         }
       });
       rev = doc.body.dataset.rev || rev;
+      if (doc.body.dataset.ws) document.body.dataset.ws = doc.body.dataset.ws;
       enhance();
       document.dispatchEvent(new CustomEvent('connex:refreshed'));
     } catch { /* offline */ } finally {
@@ -269,9 +270,11 @@
     refreshTimer = setTimeout(() => { refreshTimer = null; refreshPage(); }, wait);
   }
 
+  let lastPulse = 0;
   async function pulse() {
     if (!body.classList.contains('has-tabbar') || document.hidden || pulsing) return;
     pulsing = true;
+    lastPulse = Date.now();
     try {
       const res = await fetch(api({ action: 'pulse' }), { credentials: 'same-origin', cache: 'no-store' });
       if (res.ok) {
@@ -288,11 +291,38 @@
     } catch { /* offline */ }
     pulsing = false;
   }
-  setInterval(pulse, PULSE_MS);
-  document.addEventListener('visibilitychange', pulse);
-  addEventListener('online', pulse);
+  // WebSocket (bin/connex-ws.php): the server says "change" the moment something happens.
+  // While it is connected, polling drops to a slow safety check; if it fails, polling takes over.
+  let wsUrl = body.dataset.ws || '';
+  let ws = null;
+  let wsUp = false;
+  let wsRetry = 1000;
+  let wsTimer = null;
+  function connectWS() {
+    if (!wsUrl || ws || !('WebSocket' in window) || document.hidden || !navigator.onLine) return;
+    try { ws = new WebSocket(wsUrl); } catch { ws = null; return; }
+    ws.onopen = () => { wsUp = true; wsRetry = 1000; pulse(); };
+    ws.onmessage = (e) => { if (String(e.data).includes('"change"')) pulse(); };
+    ws.onclose = () => {
+      ws = null;
+      wsUp = false;
+      clearTimeout(wsTimer);
+      wsTimer = setTimeout(connectWS, wsRetry + Math.random() * 1000);
+      wsRetry = Math.min(wsRetry * 2, 60000);
+    };
+    ws.onerror = () => { try { ws?.close(); } catch { /* ignore */ } };
+  }
+  document.addEventListener('connex:refreshed', () => {
+    // The page carries a fresh token; use it for the next (re)connect.
+    wsUrl = document.body.dataset.ws || wsUrl;
+  });
+  if (body.classList.contains('has-tabbar')) connectWS();
+
+  setInterval(() => { if (!wsUp || Date.now() - lastPulse > 30000) pulse(); }, PULSE_MS);
+  document.addEventListener('visibilitychange', () => { pulse(); if (!document.hidden) connectWS(); });
+  addEventListener('online', () => { pulse(); connectWS(); });
   // Coming back from the back/forward cache: the page may be old.
-  addEventListener('pageshow', (e) => { if (e.persisted) { lastRefresh = 0; pulse(); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { lastRefresh = 0; pulse(); connectWS(); } });
 
   /* ---------- Chat ---------- */
   const log = document.getElementById('chat-log');
