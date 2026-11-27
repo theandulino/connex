@@ -118,7 +118,7 @@ $onboarding = [
     ['class', $me['class_name'] !== '', 'Deine Klasse eintragen', '/home/app/mylbs/settings/#class_name'],
     ['friend', count(friend_ids($meId)) > 0, 'Erste:n Freund:in finden', '/home/app/mylbs/friends/add/'],
     ['books', count(books_for($me)) > 0, 'Schulbücher hinzufügen', '/home/app/books/'],
-    ['lessons', (!empty($me['untis_ical']) || (int) q_val('SELECT COUNT(*) FROM lessons WHERE user_id = ?', [$meId]) > 0), 'Stundenplan eintragen', '/home/app/mylbs/mylessons/'],
+    ['lessons', (untis_connected($me) || (int) q_val('SELECT COUNT(*) FROM lessons WHERE user_id = ?', [$meId]) > 0), 'Stundenplan eintragen', '/home/app/mylbs/mylessons/'],
     ['post', (int) q_val('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$meId]) > 0, 'Ersten Beitrag schreiben', '#composer'],
 ];
 $onboardingDone = count(array_filter(array_column($onboarding, 1)));

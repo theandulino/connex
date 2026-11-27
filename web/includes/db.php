@@ -325,6 +325,24 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '5')");
     }
+    if ($version < 6) {
+        // v6: WebUntis public class timetable (guest access — no login at all)
+        foreach ([
+            'ALTER TABLE users ADD COLUMN untis_server VARCHAR(120) NULL',
+            'ALTER TABLE users ADD COLUMN untis_school VARCHAR(120) NULL',
+            'ALTER TABLE users ADD COLUMN untis_school_name VARCHAR(160) NULL',
+            "ALTER TABLE users ADD COLUMN untis_class_id $int NULL",
+            'ALTER TABLE users ADD COLUMN untis_class VARCHAR(60) NULL',
+        ] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+                // already applied
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '6')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

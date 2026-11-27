@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));          // .../web
-define('APP_VERSION', '1.4.0');
+define('APP_VERSION', '1.5.0');
 
 require __DIR__ . '/config.php';
 

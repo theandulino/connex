@@ -45,9 +45,10 @@ $guides = [
         'Gib einen <strong>Titel</strong> ein. Wenn du willst, wählst du ein <strong>Schulbuch</strong> und die <strong>Seite</strong> dazu.',
         'Tippe auf <strong>„Hochladen“</strong> – fertig, deine Klasse kann es jetzt sehen.',
     ], 'Lade nur eigene Sachen hoch – keine eingescannten Schulbücher.'],
-    ['timetable', 'calendar', 'Stundenplan eintragen', [
+    ['timetable', 'calendar', 'Stundenplan aus WebUntis', [
         'Öffne <strong>MyLBS → Meine Stunden</strong>.',
-        'Gib Fach, Tag, Uhrzeit und Raum ein und tippe auf <strong>„Eintragen“</strong>. Optional verknüpfst du gleich das passende Schulbuch.',
+        'Wähle bei „Deine Klasse“ deine Klasse aus und tippe auf <strong>„Stundenplan laden“</strong> – ganz ohne WebUntis-Login. Entfall und Vertretungen siehst du automatisch.',
+        'Lieber selbst eintragen? Unter „Oder Stunden selbst eintragen“ gibst du Fach, Tag, Uhrzeit und Raum ein.',
         'Deine heutigen Stunden siehst du dann auch unter <strong>Bereiche</strong> („Als Nächstes“).',
     ], ''],
     ['password', 'key', 'Passwort vergessen?', [

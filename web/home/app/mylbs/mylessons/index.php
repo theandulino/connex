@@ -1,41 +1,74 @@
 <?php
-/** Meine Stunden — timetable from WebUntis (personal iCal link) or entered by hand. */
+/** Meine Stunden — timetable from WebUntis (public class timetable or personal iCal link) or entered by hand. */
 require dirname(__DIR__, 4) . '/includes/bootstrap.php';
 
 $me = require_login();
 $meId = (int) $me['id'];
 $error = '';
 $untisError = '';
+$icalError = '';
 $self = url('/home/app/mylbs/mylessons/');
+
+// Which school is picked (preset from .env, or chosen via the school search).
+$school = untis_default_school();
+if (input('s') !== '' && untis_server_ok(input('s')) && untis_school_ok(input('sc'))) {
+    $school = ['server' => strtolower(input('s')), 'school' => input('sc'), 'name' => str_cut(input('sn') ?: input('sc'), 150)];
+}
+$schoolQuery = http_build_query(['s' => $school['server'], 'sc' => $school['school'], 'sn' => $school['name']]);
+$noUntisSettings = ['untis_ical' => null, 'untis_server' => null, 'untis_school' => null, 'untis_school_name' => null, 'untis_class_id' => null, 'untis_class' => null];
 
 if (is_post()) {
     $do = input('do');
 
+    if ($do === 'untis_class') {
+        $classId = input_int('class_id');
+        try {
+            $classes = array_column(untis_public_classes($school['server'], $school['school']), 'name', 'id');
+            if (!isset($classes[$classId])) {
+                throw new RuntimeException('Bitte wähle deine Klasse aus der Liste.');
+            }
+            $settings = ['untis_ical' => null, 'untis_server' => $school['server'], 'untis_school' => $school['school'],
+                'untis_school_name' => $school['name'], 'untis_class_id' => $classId, 'untis_class' => $classes[$classId]];
+            $result = untis_sync(['id' => $meId] + $settings, true);
+            if (!$result['ok']) {
+                throw new RuntimeException($result['error']);
+            }
+            q_exec('UPDATE users SET untis_ical = ?, untis_server = ?, untis_school = ?, untis_school_name = ?, untis_class_id = ?, untis_class = ? WHERE id = ?',
+                [...array_values($settings), $meId]);
+            flash('success', 'Stundenplan von ' . $classes[$classId] . ' geladen' . ($result['count'] ? ' – ' . $result['count'] . ' Stunden. 🎉' : '. Für die nächsten Wochen sind noch keine Stunden eingetragen.'));
+            redirect($self);
+        } catch (Throwable $e) {
+            q_exec('DELETE FROM untis_events WHERE user_id = ?', [$meId]);
+            q_exec('UPDATE users SET untis_synced_at = NULL, untis_error = NULL WHERE id = ?', [$meId]);
+            $untisError = $e->getMessage();
+        }
+    }
+
     if ($do === 'untis_connect') {
         $link = untis_url(input('untis_url'));
         if ($link === null) {
-            $untisError = 'Das ist kein WebUntis-iCal-Link. Er beginnt mit https://…webuntis.com/ (oder webcal://…webuntis.com/).';
+            $icalError = 'Das ist kein WebUntis-iCal-Link. Er beginnt mit https://…webuntis.com/ (oder webcal://…webuntis.com/).';
         } else {
             $result = untis_sync(['id' => $meId, 'untis_ical' => $link], true);
             if ($result['ok']) {
-                q_exec('UPDATE users SET untis_ical = ? WHERE id = ?', [$link, $meId]);
+                q_exec('UPDATE users SET untis_ical = ?, untis_server = NULL, untis_school = NULL, untis_school_name = NULL, untis_class_id = NULL, untis_class = NULL WHERE id = ?', [$link, $meId]);
                 flash('success', 'Mit WebUntis verbunden – ' . $result['count'] . ' Stunden geladen. 🎉');
                 redirect($self);
             }
             q_exec('DELETE FROM untis_events WHERE user_id = ?', [$meId]);
             q_exec('UPDATE users SET untis_synced_at = NULL, untis_error = NULL WHERE id = ?', [$meId]);
-            $untisError = $result['error'];
+            $icalError = $result['error'];
         }
     }
 
-    if ($do === 'untis_sync' && !empty($me['untis_ical'])) {
+    if ($do === 'untis_sync' && untis_connected($me)) {
         $result = untis_sync($me, true);
         flash($result['ok'] ? 'success' : 'error', $result['ok'] ? 'Stundenplan aktualisiert.' : $result['error']);
         redirect($self . (input('w') !== '' ? '?w=' . (int) input('w') : ''));
     }
 
     if ($do === 'untis_disconnect') {
-        q_exec('UPDATE users SET untis_ical = NULL, untis_synced_at = NULL, untis_error = NULL WHERE id = ?', [$meId]);
+        q_exec('UPDATE users SET untis_ical = NULL, untis_server = NULL, untis_school = NULL, untis_school_name = NULL, untis_class_id = NULL, untis_class = NULL, untis_synced_at = NULL, untis_error = NULL WHERE id = ?', [$meId]);
         q_exec('DELETE FROM untis_events WHERE user_id = ?', [$meId]);
         flash('success', 'WebUntis getrennt.');
         redirect($self);
@@ -78,10 +111,37 @@ if (is_post()) {
     }
 }
 
-$connected = !empty($me['untis_ical']);
+$connected = untis_connected($me);
 if ($connected) {
     untis_sync($me);   // refreshes only when the cache is older than 30 minutes
 }
+
+// Not connected yet: school search results and the class list of the picked school.
+$schoolResults = [];
+$searchError = '';
+$classes = [];
+$classesError = '';
+$searching = input('schule') !== '';
+if (!$connected) {
+    if ($searching && input('q') !== '') {
+        try {
+            $schoolResults = untis_school_search(input('q'));
+            $searchError = $schoolResults ? '' : 'Keine Schule gefunden. Versuch es kürzer, z. B. „LBS Salzburg“.';
+        } catch (Throwable $e) {
+            $searchError = $e->getMessage();
+        }
+    }
+    if (!$searching) {
+        try {
+            $classes = untis_public_classes($school['server'], $school['school']);
+            $classesError = $classes ? '' : 'Im Stundenplan dieser Schule sind gerade keine Klassen eingetragen. Versuch es später noch einmal.';
+        } catch (Throwable $e) {
+            $classesError = $e->getMessage();
+        }
+    }
+}
+$myClass = mb_strtolower(trim((string) ($me['class_name'] ?? '')));
+$noGuest = str_contains($classesError . $untisError, 'Gastzugang');
 $status = q_one('SELECT untis_synced_at, untis_error FROM users WHERE id = ?', [$meId]);
 
 $lessons = q_all('SELECT * FROM lessons WHERE user_id = ? ORDER BY weekday, start_time', [$meId]);
@@ -118,12 +178,13 @@ layout_start('Meine Stunden', [
 <?php if ($connected): ?>
     <div class="untis-bar">
         <span class="untis-badge">WebUntis</span>
+        <?php if (!empty($me['untis_class'])): ?><strong><?= e($me['untis_class']) ?></strong> <span class="muted small"><?= e($me['untis_school_name'] ?? '') ?> ·</span><?php endif; ?>
         <span class="muted small"><?= $status['untis_synced_at'] ? 'aktualisiert ' . e(time_ago((int) $status['untis_synced_at'])) : 'noch nicht geladen' ?></span>
         <span class="untis-actions">
             <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="do" value="untis_sync"><input type="hidden" name="w" value="<?= $week ?>">
                 <button class="btn btn-sm btn-secondary"><?= icon('download') ?> Jetzt aktualisieren</button></form>
-            <form method="post" class="inline-form" data-confirm="WebUntis trennen? Der Stundenplan wird dann nicht mehr geladen."><?= csrf_field() ?><input type="hidden" name="do" value="untis_disconnect">
-                <button class="btn btn-sm btn-ghost">Trennen</button></form>
+            <form method="post" class="inline-form" data-confirm="<?= !empty($me['untis_class']) ? 'Klasse ändern? Danach kannst du eine andere Klasse wählen.' : 'WebUntis trennen? Der Stundenplan wird dann nicht mehr geladen.' ?>"><?= csrf_field() ?><input type="hidden" name="do" value="untis_disconnect">
+                <button class="btn btn-sm btn-ghost"><?= !empty($me['untis_class']) ? 'Klasse ändern' : 'Trennen' ?></button></form>
         </span>
     </div>
     <?php if (!empty($status['untis_error'])): ?>
@@ -137,7 +198,7 @@ layout_start('Meine Stunden', [
     </div>
 
     <?php if (!$untisByDay): ?>
-        <?= empty_state('calendar', 'Keine Stunden in dieser Woche', 'Vielleicht keine Schulwoche – blättere zur nächsten Woche.') ?>
+        <?= empty_state('calendar', 'Keine Stunden in dieser Woche', !empty($me['untis_class']) ? 'Deine Klasse hat diese Woche keinen Unterricht (z. B. kein Lehrgang) – blättere weiter.' : 'Vielleicht keine Schulwoche – blättere zur nächsten Woche.') ?>
     <?php else: ?>
         <div class="timetable" style="--days:<?= count($untisDays) ?>">
             <?php foreach ($untisDays as $num => $name):
@@ -165,13 +226,67 @@ layout_start('Meine Stunden', [
             <span class="untis-badge">WebUntis</span>
             <h2 style="margin:0">Stundenplan automatisch aus WebUntis</h2>
         </div>
-        <p class="muted small" style="margin-bottom:14px">Einmal verbinden – dann siehst du hier immer deinen aktuellen Stundenplan, inklusive Entfall. Dein WebUntis-Passwort brauchst du dafür nicht.</p>
+        <p class="muted small" style="margin-bottom:14px">Wähle deine Klasse – fertig. Kein Login und kein Passwort: CONNEX lädt den öffentlichen Stundenplan deiner Klasse, inklusive Entfall und Vertretungen.</p>
+
+        <div class="untis-school">
+            <span class="muted small">Schule</span>
+            <strong><?= e($school['name']) ?></strong>
+            <?php if (!$searching): ?><a class="btn btn-sm btn-ghost" href="<?= e($self . '?schule=1&' . $schoolQuery . '#untis') ?>">Andere Schule</a><?php endif; ?>
+        </div>
+
+        <?php if ($searching): ?>
+            <form method="get" action="<?= e($self) ?>#untis" class="form untis-search">
+                <input type="hidden" name="schule" value="1">
+                <div class="field">
+                    <label for="q">Schule suchen</label>
+                    <div class="input-with-button">
+                        <input type="search" id="q" name="q" value="<?= e(input('q')) ?>" placeholder="z. B. LBS Salzburg oder Landesberufsschule Graz" minlength="3" required autofocus>
+                        <button class="btn btn-secondary"><?= icon('search') ?> Suchen</button>
+                    </div>
+                </div>
+            </form>
+            <?php if ($searchError): ?><div class="alert alert-error"><?= e($searchError) ?></div><?php endif; ?>
+            <?php if ($schoolResults): ?>
+                <div class="untis-schools">
+                    <?php foreach ($schoolResults as $r): ?>
+                        <a class="untis-school-pick" href="<?= e($self . '?' . http_build_query(['s' => $r['server'], 'sc' => $r['school'], 'sn' => $r['name']]) . '#untis') ?>">
+                            <strong><?= e($r['name']) ?></strong><span class="muted small"><?= e($r['address']) ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+            <p><a class="small" href="<?= e($self . '?' . $schoolQuery . '#untis') ?>">Zurück zu <?= e($school['name']) ?></a></p>
+        <?php else: ?>
+            <?php if ($untisError || $classesError): ?><div class="alert alert-error"><?= e($untisError ?: $classesError) ?></div><?php endif; ?>
+            <?php if ($classes): ?>
+                <form method="post" action="<?= e($self . '?' . $schoolQuery) ?>" class="form">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="do" value="untis_class">
+                    <div class="field">
+                        <label for="class_id">Deine Klasse</label>
+                        <select id="class_id" name="class_id" required>
+                            <option value="">Bitte wählen …</option>
+                            <?php foreach ($classes as $c): ?>
+                                <option value="<?= (int) $c['id'] ?>" <?= (input('class_id') !== '' ? input_int('class_id') === (int) $c['id'] : mb_strtolower($c['name']) === $myClass) ? 'selected' : '' ?>><?= e($c['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="muted small" style="margin-top:6px">Deine Klasse fehlt? Die Liste zeigt die Klassen, die im veröffentlichten Stundenplan stehen – meist erst kurz vor deinem Lehrgang.</p>
+                    </div>
+                    <button class="btn"><?= icon('check') ?> Stundenplan laden</button>
+                </form>
+            <?php endif; ?>
+        <?php endif; ?>
+    </section>
+
+    <details class="panel" id="ical" style="margin-top:16px" <?= ($icalError || $noGuest) ? 'open' : '' ?>>
+        <summary style="cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;gap:8px;align-items:center"><?= icon('download') ?> Andere Möglichkeit: persönlicher iCal-Link</summary>
+        <p class="muted small" style="margin:12px 0 14px">Für Schulen ohne öffentlichen Stundenplan. Zeigt genau deinen persönlichen Plan.</p>
         <ol class="how-steps">
             <li><span class="how-num">1</span><div><strong>WebUntis öffnen und anmelden</strong><p class="muted small">Im Browser oder in der Untis-App, wie gewohnt.</p></div></li>
             <li><span class="how-num">2</span><div><strong>iCal-Link aktivieren</strong><p class="muted small">In deinem <strong>Profil</strong> unter <strong>Freigaben</strong> den Zugriff über <strong>iCal</strong> einschalten – oder in der Stundenplan-Ansicht im Menü <strong>⋮</strong> „Abonnieren / iCal“ wählen.</p></div></li>
             <li><span class="how-num">3</span><div><strong>Link kopieren und hier einfügen</strong><p class="muted small">Der Link zeigt nur deinen Stundenplan und lässt sich in WebUntis jederzeit wieder abschalten.</p></div></li>
         </ol>
-        <?php if ($untisError): ?><div class="alert alert-error"><?= e($untisError) ?></div><?php endif; ?>
+        <?php if ($icalError): ?><div class="alert alert-error"><?= e($icalError) ?></div><?php endif; ?>
         <form method="post" class="form">
             <?= csrf_field() ?>
             <input type="hidden" name="do" value="untis_connect">
@@ -182,9 +297,9 @@ layout_start('Meine Stunden', [
                     <button type="button" class="btn btn-secondary" data-paste-into="#untis_url" hidden><?= icon('file') ?> Link einfügen</button>
                 </div>
             </div>
-            <button class="btn"><?= icon('check') ?> Mit WebUntis verbinden</button>
+            <button class="btn btn-secondary"><?= icon('check') ?> Mit iCal-Link verbinden</button>
         </form>
-    </section>
+    </details>
 <?php endif; ?>
 
 <details class="panel" id="own" style="margin-top:16px" <?= $connected ? ($error ? 'open' : '') : 'open' ?>>
