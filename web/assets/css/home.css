@@ -2723,3 +2723,63 @@ label.icon-btn {
     flex-direction: column;
   }
 }
+
+/* =========================================================
+   App installieren
+   ========================================================= */
+.install-card {
+  display: none;
+}
+
+.install-card.show {
+  display: flex;
+}
+
+.install-hero {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.install-hero img {
+  border-radius: 18px;
+  flex: none;
+  box-shadow: 0 6px 18px rgba(143, 12, 46, .25);
+}
+
+.install-hero .grow {
+  flex: 1;
+}
+
+.install-hero h2 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.install-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  border-radius: 14px;
+}
+
+.install-tabs label {
+  flex: 1 1 auto;
+}
+
+.install-tabs span {
+  text-align: center;
+  border-radius: 11px;
+}
+
+.faq {
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.text-section a,
+.steps a {
+  color: var(--brand);
+  text-decoration: underline;
+}

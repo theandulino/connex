@@ -181,7 +181,8 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
     <div class="install-card" style="margin-bottom:12px">
         <div class="tile-icon" style="margin:0"><?= icon('phone') ?></div>
         <div class="grow"><strong>CONNEX installieren</strong><p class="muted small ios-hint" hidden>Tippe unten auf „Teilen“ und dann „Zum Home-Bildschirm“.</p></div>
-        <button class="btn btn-sm" data-install>Installieren</button>
+        <button class="btn btn-sm" data-install hidden>Installieren</button>
+        <a class="btn btn-sm" href="<?= e(url('/install/')) ?>" data-install-help>So geht's</a>
     </div>
     <p class="muted small">Version <?= e(APP_VERSION) ?></p>
 </div>

@@ -458,34 +458,60 @@
   });
 
   /* ---------- "Install app" prompt ---------- */
-  let deferredPrompt = null;
+  // The browser may announce "installable" before this script runs — an inline
+  // snippet in <head> keeps that event in window.__bip so it is never lost.
+  let deferredPrompt = window.__bip || null;
+  const ua = navigator.userAgent;
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const platform = isIOS ? 'ios' : /SamsungBrowser/i.test(ua) ? 'samsung' : /android/i.test(ua) ? 'android' : 'desktop';
   const installCards = document.querySelectorAll('.install-card');
-  const iosHint = document.querySelectorAll('.ios-hint');
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installPage = document.querySelector('[data-install-state]');
+
+  function refreshInstallUI(installed = isStandalone) {
+    // Small cards (start page, settings): always visible until installed.
+    installCards.forEach((c) => c.classList.toggle('show', !installed));
+    document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = !deferredPrompt; });
+    document.querySelectorAll('[data-install-help]').forEach((a) => { a.hidden = !!deferredPrompt; });
+    document.querySelectorAll('.ios-hint').forEach((h) => { h.hidden = platform !== 'ios'; });
+    // Full guide page
+    if (installPage) {
+      const state = installed ? 'installed' : deferredPrompt ? 'prompt' : 'manual';
+      installPage.querySelectorAll('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== state; });
+    }
+  }
 
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    installCards.forEach((c) => c.classList.add('show'));
+    refreshInstallUI();
   });
-
-  if (isIOS && !isStandalone) {
-    installCards.forEach((c) => c.classList.add('show'));
-    iosHint.forEach((h) => { h.hidden = false; });
-    document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = true; });
-  }
 
   document.querySelectorAll('[data-install]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!deferredPrompt) return;
+      if (!deferredPrompt) { location.href = `${base}/install/`; return; }
       deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
+      const { outcome } = await deferredPrompt.userChoice;
       deferredPrompt = null;
-      installCards.forEach((c) => c.classList.remove('show'));
+      refreshInstallUI(outcome === 'accepted');
+      if (outcome !== 'accepted') toast('Kein Problem – du kannst CONNEX jederzeit über das Browser-Menü installieren.');
     });
   });
 
-  addEventListener('appinstalled', () => installCards.forEach((c) => c.classList.remove('show')));
+  addEventListener('appinstalled', () => { deferredPrompt = null; refreshInstallUI(true); });
+
+  // Guide page: preselect the visitor's device, switch steps with the tabs.
+  if (installPage) {
+    const show = (key) => {
+      document.querySelectorAll('[data-platform]').forEach((s) => { s.hidden = s.dataset.platform !== key; });
+      const radio = document.querySelector(`.install-tabs input[value="${key}"]`);
+      if (radio) radio.checked = true;
+    };
+    document.querySelectorAll('.install-tabs input').forEach((r) => r.addEventListener('change', () => show(r.value)));
+    show(platform);
+    // Chrome can tell whether this PWA is already installed on the device.
+    navigator.getInstalledRelatedApps?.().then((apps) => { if (apps.length) refreshInstallUI(true); }).catch(() => {});
+  }
+  refreshInstallUI();
 
   /* ---------- Landing page: show who is signed in ---------- */
   const loginLinks = document.querySelectorAll('.landing .login');

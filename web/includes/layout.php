@@ -85,6 +85,7 @@ function layout_start(string $title, array $o = []): void
     <link rel="icon" href="<?= e(url('/assets/icons/icon.svg')) ?>" type="image/svg+xml">
     <link rel="apple-touch-icon" href="<?= e(url('/assets/icons/apple-touch-icon.png')) ?>">
     <link rel="stylesheet" href="<?= e(url('/assets/css/home.css')) ?>?v=<?= APP_VERSION ?>">
+    <script>addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});</script>
     <script src="<?= e(url('/assets/js/app.js')) ?>?v=<?= APP_VERSION ?>" defer></script>
 </head>
 <body class="<?= e($bodyClass) ?>" data-csrf="<?= e(csrf_token()) ?>" data-base="<?= e(rtrim(url('/'), '/')) ?>">

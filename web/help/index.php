@@ -12,6 +12,7 @@ $guides = [
         'Alles, was du postest, sehen nur angemeldete Mitglieder deiner Schule.',
     ], ''],
     ['install', 'phone', 'CONNEX als App aufs Handy holen', [
+        'Am einfachsten: Öffne <a href="/install/">App installieren</a> – dort steht die Anleitung für genau dein Gerät.',
         '<strong>Android (Chrome):</strong> Öffne CONNEX, tippe oben rechts auf <strong>⋮</strong> und dann auf <strong>„App installieren“</strong> bzw. „Zum Startbildschirm hinzufügen“.',
         '<strong>iPhone/iPad (Safari):</strong> Öffne CONNEX in Safari, tippe unten auf <strong>Teilen</strong> (Quadrat mit Pfeil) und dann auf <strong>„Zum Home-Bildschirm“</strong>.',
         'Fertig! CONNEX hat jetzt ein eigenes Symbol und öffnet sich wie eine normale App – ohne Browser-Leiste.',
