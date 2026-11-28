@@ -22,20 +22,33 @@ $upcoming = events_for($me, strtotime('today'), strtotime('today') + 86400 * 8);
 $upcoming = array_slice(array_values(array_filter($upcoming, fn($e) => !$e['done'])), 0, 3);
 $openRooms = (int) q_val('SELECT COUNT(*) FROM help_rooms WHERE starts_at IS NULL OR starts_at > ?', [time() - 7200]);
 
-$tiles = [
-    ['/home/app/assets/', 'book', 'Lernmaterial', 'Unterlagen, Skripten und Übungen von Lehrkräften und Mitschüler:innen.'],
-    ['/home/app/books/', 'library', 'Schulbücher', 'Deine digi4school-E-Books mit einem Tipp öffnen.'],
-    ['/home/app/lernhilfe/', 'video', 'Lernhilfe', $openRooms ? ($openRooms === 1 ? '1 offener Lernraum' : "$openRooms offene Lernräume") . ' per Videocall.' : 'Gemeinsam per Videocall lernen.'],
-    ['/home/app/mylbs/mylessons/', 'calendar', 'Stundenplan', 'Dein Stundenplan – direkt aus WebUntis.'],
-    ['/home/app/termine/', 'bell', 'Termine', 'Hausaufgaben, Tests, Schularbeiten und Schultermine – mit Erinnerung.'],
-    ['/home/app/speiseplan/', 'food', 'Speiseplan', ($lunch = menu_today()) ? 'Heute: ' . str_cut(str_replace("\n", ', ', $lunch['text']), 70) : 'Was es diese Woche in Kantine und Internat gibt.'],
-    ['/home/app/brett/', 'pin', 'Schwarzes Brett', 'Bücher & Werkzeug, Fundsachen, Fahrgemeinschaften zum Lehrgang.'],
+$lunch = menu_today();
+$dueCards = (int) q_val(
+    "SELECT COUNT(*) FROM cards c JOIN decks d ON d.id = c.deck_id LEFT JOIN card_progress p ON p.card_id = c.id AND p.user_id = ?
+     WHERE (d.user_id = ? OR (d.class_name != '' AND d.class_name = ?)) AND p.due_at IS NOT NULL AND p.due_at <= ?",
+    [$meId, $meId, (string) $me['class_name'], time()]
+);
+$sections = [
+    'Schulalltag' => [
+        ['/home/app/mylbs/mylessons/', 'calendar', 'Stundenplan', 'Dein Stundenplan – direkt aus WebUntis.'],
+        ['/home/app/termine/', 'bell', 'Termine', 'Hausaufgaben, Tests, Schularbeiten und Schultermine – mit Erinnerung.'],
+        ['/home/app/speiseplan/', 'food', 'Speiseplan', $lunch ? 'Heute: ' . str_cut(str_replace("\n", ', ', $lunch['text']), 70) : 'Was es diese Woche in Kantine und Internat gibt.'],
+        ['/home/app/brett/', 'pin', 'Schwarzes Brett', 'Bücher & Werkzeug, Fundsachen, Fahrgemeinschaften zum Lehrgang.'],
+    ],
+    'Lernen' => [
+        ['/home/app/assets/', 'book', 'Lernmaterial', 'Unterlagen, Skripten und Übungen von Lehrkräften und Mitschüler:innen.'],
+        ['/home/app/books/', 'library', 'Schulbücher', 'Deine digi4school-E-Books mit einem Tipp öffnen.'],
+        ['/home/app/lernhilfe/', 'video', 'Lernhilfe', $openRooms ? ($openRooms === 1 ? '1 offener Lernraum' : "$openRooms offene Lernräume") . ' per Videocall.' : 'Gemeinsam per Videocall lernen.'],
+        ['/home/app/karteikarten/', 'cards', 'Karteikarten', $dueCards ? "$dueCards Karten sind heute fällig." : 'Lernen mit Wiederholung im richtigen Abstand – auch mit der Klasse.'],
+        ['/home/app/noten/', 'grade', 'Notenrechner', 'Deine Noten und dein Schnitt pro Fach – bleibt auf deinem Gerät.'],
+        ['/home/app/timer/', 'timer', 'Lern-Timer', 'Konzentriert lernen mit Pausen (Pomodoro).'],
+    ],
 ];
 if (is_admin($me)) {
-    $tiles[] = ['/home/app/admin/', 'shield', 'Administration', 'Benutzer, Meldungen und Einstellungen.'];
+    $sections['Verwaltung'] = [['/home/app/admin/', 'shield', 'Administration', 'Benutzer, Meldungen und Einstellungen.']];
 }
 
-layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help', 'events', 'menu']]);
+layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help', 'events', 'menu', 'cards']]);
 ?>
 <div class="page-head"><div><h1>Bereiche</h1><p>Alles, was CONNEX für deinen Schulalltag kann.</p></div></div>
 
@@ -65,18 +78,21 @@ layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books',
     </section>
 <?php endif; ?>
 
-<section class="section">
-    <div class="grid">
-        <?php foreach ($tiles as [$href, $ic, $title, $text]): ?>
-            <a class="card" href="<?= e(url($href)) ?>">
-                <span class="tile-icon"><?= icon($ic) ?></span>
-                <h3><?= e($title) ?></h3>
-                <p><?= e($text) ?></p>
-                <span class="link">Öffnen &rarr;</span>
-            </a>
-        <?php endforeach; ?>
-    </div>
-</section>
+<?php foreach ($sections as $heading => $tiles): ?>
+    <section class="section">
+        <h2 class="section-title"><?= e($heading) ?></h2>
+        <div class="grid">
+            <?php foreach ($tiles as [$href, $ic, $title, $text]): ?>
+                <a class="card" href="<?= e(url($href)) ?>">
+                    <span class="tile-icon"><?= icon($ic) ?></span>
+                    <h3><?= e($title) ?></h3>
+                    <p><?= e($text) ?></p>
+                    <span class="link">Öffnen &rarr;</span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endforeach; ?>
 
 <?php if ($newMaterials): ?>
     <section class="section">

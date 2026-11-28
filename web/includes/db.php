@@ -575,6 +575,43 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '14')");
     }
+    if ($version < 15) {
+        // v15: flash cards (decks can be shared with the class; progress per person)
+        $db->run("CREATE TABLE IF NOT EXISTS decks (
+            id $pk,
+            user_id $int NOT NULL,
+            title VARCHAR(100) NOT NULL,
+            subject VARCHAR(64) NOT NULL DEFAULT '',
+            class_name VARCHAR(32) NOT NULL DEFAULT '',
+            created_at $ts NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS cards (
+            id $pk,
+            deck_id $int NOT NULL,
+            front TEXT NOT NULL,
+            back TEXT NOT NULL,
+            sort $int NOT NULL DEFAULT 0,
+            FOREIGN KEY (deck_id) REFERENCES decks(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS card_progress (
+            user_id $int NOT NULL,
+            card_id $int NOT NULL,
+            box $int NOT NULL DEFAULT 0,
+            due_at $ts NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, card_id),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
+        )$tail");
+        foreach (['CREATE INDEX idx_decks_user ON decks (user_id)', 'CREATE INDEX idx_decks_class ON decks (class_name)', 'CREATE INDEX idx_cards_deck ON cards (deck_id, sort)'] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '15')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

@@ -273,6 +273,7 @@
           p.muted.hidden = m.data.mic !== false;
           p.tile.classList.toggle('cam-off', m.data.cam === false);
         }
+        if (m.data?.timer) timerFromPeer(m.data.timer);
         break;
       }
       case 'call_error':
@@ -297,7 +298,72 @@
   }
 
   function sendMeta() {
-    send({ t: 'call_meta', data: { mic: micOn, cam: camOn && !!(camTrack || screenTrack) } });
+    send({ t: 'call_meta', data: { mic: micOn, cam: camOn && !!(camTrack || screenTrack), timer: timerOut() } });
+  }
+
+  /* ---------- shared study timer: whoever changes it, everybody sees the same ---------- */
+  const timerBtn = $('[data-call-timer-btn]');
+  const timerBox = $('[data-call-timer]');
+  const TIMER_LEN = { focus: 25 * 60000, break: 5 * 60000 };
+  // v: when it was last changed (the newest change wins); rem: ms left when not running
+  let timer = { phase: 'focus', running: false, endsAt: 0, rem: TIMER_LEN.focus, v: 0 };
+  let timerOpen = false;
+  const timerLeft = () => (timer.running ? Math.max(0, timer.endsAt - Date.now()) : timer.rem);
+  // Sent as "time left" (not a clock time), so devices with a wrong clock still agree.
+  function timerOut() { return timer.v ? { phase: timer.phase, running: timer.running, rem: Math.round(timerLeft()), v: timer.v } : null; }
+  function timerChange(next) {
+    timer = { ...timer, ...next, v: Date.now() };
+    if (timer.running) timer.endsAt = Date.now() + timer.rem;
+    timerOpen = true;
+    sendMeta();
+    paintTimer();
+  }
+  function paintTimer() {
+    if (!timerBox) return;
+    const l = timerLeft();
+    timerBox.hidden = !timerOpen;
+    timerBox.classList.toggle('running', timer.running);
+    timerBox.dataset.phase = timer.phase;
+    timerBox.querySelector('[data-ct-phase]').textContent = timer.phase === 'focus' ? '🍅 Fokus' : '☕ Pause';
+    const secs = Math.ceil(l / 1000);
+    timerBox.querySelector('[data-ct-time]').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    timerBox.querySelector('[data-ct-start]').textContent = timer.running ? 'Pause' : (l < TIMER_LEN[timer.phase] ? 'Weiter' : 'Start');
+    timerBtn?.setAttribute('aria-pressed', String(timerOpen));
+  }
+  function timerDing() {
+    try {
+      const ac = new AudioContext();
+      [0, 0.3].forEach((t) => {
+        const o = ac.createOscillator(); const g = ac.createGain();
+        o.frequency.value = 784; o.connect(g); g.connect(ac.destination);
+        g.gain.setValueAtTime(0.2, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + t + 0.25);
+        o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.3);
+      });
+    } catch { /* no audio */ }
+    navigator.vibrate?.([200, 100, 200]);
+  }
+  timerBtn?.addEventListener('click', () => { timerOpen = !timerOpen; paintTimer(); });
+  timerBox?.querySelector('[data-ct-close]').addEventListener('click', () => { timerOpen = false; paintTimer(); });
+  timerBox?.querySelector('[data-ct-start]').addEventListener('click', () => {
+    timerChange(timer.running ? { running: false, rem: timerLeft() } : { running: true, rem: timerLeft() || TIMER_LEN[timer.phase] });
+  });
+  timerBox?.querySelector('[data-ct-break]').addEventListener('click', () => timerChange({ phase: 'break', running: true, rem: TIMER_LEN.break }));
+  setInterval(() => {
+    if (timer.running && timerLeft() <= 0) {
+      // Everybody's timer ends at about the same moment — each switches locally, no message needed.
+      const next = timer.phase === 'focus' ? 'break' : 'focus';
+      timer = { ...timer, phase: next, running: false, rem: TIMER_LEN[next] };
+      status(next === 'break' ? 'Fokuszeit vorbei – Zeit für eine Pause! ☕' : 'Pause vorbei – weiter geht\'s! 💪');
+      setTimeout(() => status(''), 6000);
+      timerDing();
+    }
+    if (timerOpen) paintTimer();
+  }, 500);
+  function timerFromPeer(t) {
+    if (!t || typeof t.v !== 'number' || t.v <= timer.v) return;
+    timer = { phase: t.phase === 'break' ? 'break' : 'focus', running: !!t.running, rem: Math.max(0, Math.min(3600000, Number(t.rem) || 0)), endsAt: Date.now() + (Number(t.rem) || 0), v: t.v };
+    timerOpen = true;
+    paintTimer();
   }
 
   /* ---------- controls ---------- */

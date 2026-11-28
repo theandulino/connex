@@ -54,10 +54,18 @@ layout_start($room['title'], [
         <div class="call-stage" data-call-stage hidden>
             <div class="call-grid" data-call-grid></div>
             <p class="call-status muted small" data-call-status></p>
+            <div class="call-timer" data-call-timer hidden>
+                <span class="call-timer-phase" data-ct-phase>🍅 Fokus</span>
+                <strong class="call-timer-time" data-ct-time>25:00</strong>
+                <button type="button" class="btn btn-sm" data-ct-start>Start</button>
+                <button type="button" class="btn btn-sm btn-ghost" data-ct-break title="5 Minuten Pause">☕ 5'</button>
+                <button type="button" class="icon-btn" data-ct-close aria-label="Timer ausblenden"><?= icon('x') ?></button>
+            </div>
             <div class="call-controls">
                 <button type="button" class="call-btn" data-call-mic aria-pressed="true" title="Mikrofon"><?= icon('mic') ?><?= icon('mic-off', 'off') ?><span>Mikro</span></button>
                 <button type="button" class="call-btn" data-call-cam aria-pressed="true" title="Kamera"><?= icon('video') ?><?= icon('video-off', 'off') ?><span>Kamera</span></button>
                 <button type="button" class="call-btn hide-mobile" data-call-screen aria-pressed="false" title="Bildschirm teilen"><?= icon('screen') ?><span>Teilen</span></button>
+                <button type="button" class="call-btn" data-call-timer-btn aria-pressed="false" title="Lern-Timer für alle"><?= icon('timer') ?><span>Timer</span></button>
                 <button type="button" class="call-btn danger" data-call-leave title="Call verlassen"><?= icon('hangup') ?><span>Verlassen</span></button>
             </div>
         </div>
