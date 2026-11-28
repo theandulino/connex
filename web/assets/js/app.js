@@ -123,8 +123,9 @@
   let maxAgeMs = 60000;           // reload at least once a minute (times like "vor 2 Min.", "Jetzt")
   const setLoad = (n) => {
     if (typeof n !== 'number') return;
-    minRefreshMs = Math.min(30000, Math.max(4000, n * 25));
-    maxAgeMs = Math.max(60000, n * 150);
+    // Measured: the server renders ~70 pages/s. n × 40 ms keeps background reloads at ≤ ~25/s.
+    minRefreshMs = Math.min(45000, Math.max(4000, n * 40));
+    maxAgeMs = Math.max(60000, n * 200);
   };
   // Which kinds of content this page shows (data-topics on <body>); '*' = everything.
   const pageTopics = (body.dataset.topics || '*').split(',');
