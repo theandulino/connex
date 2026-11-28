@@ -71,9 +71,8 @@ if (is_post() && rate_limited('reset', 20, 3600)) {
     $user = q_one('SELECT * FROM users WHERE (username = ? OR email = ?) AND banned = 0', [$login, $login]);
     if ($user && !empty($user['email'])) {
         $link = create_reset_link((int) $user['id']);
-        $from = config('MAIL_FROM', 'noreply@' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
         $text = "Hallo {$user['display_name']},\n\nüber diesen Link kannst du ein neues Passwort für CONNEX festlegen (gültig für 1 Stunde):\n\n$link\n\nFalls du das nicht warst, ignoriere diese E-Mail einfach.\n\nDein CONNEX-Team";
-        @mail($user['email'], 'CONNEX: Passwort zurücksetzen', $text, "From: CONNEX <$from>\r\nContent-Type: text/plain; charset=UTF-8");
+        send_mail((string) $user['email'], 'CONNEX: Passwort zurücksetzen', $text);
     }
     $sent = true; // same answer either way — don't reveal which accounts exist
 }

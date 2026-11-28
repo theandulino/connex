@@ -16,6 +16,7 @@ require __DIR__ . '/config.php';
 define('DATA_DIR', rtrim((string) config('DATA_DIR', APP_ROOT . '/data'), '/\\'));
 define('UPLOAD_DIR', DATA_DIR . '/uploads');
 require __DIR__ . '/helpers.php';
+require __DIR__ . '/mail.php';
 require __DIR__ . '/db.php';
 require __DIR__ . '/auth.php';
 require __DIR__ . '/icons.php';
