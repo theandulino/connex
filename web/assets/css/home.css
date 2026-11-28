@@ -637,6 +637,13 @@ a.list-item:active {
   display: none;
 }
 
+/* Chips that wrap onto a second line instead of scrolling (choices in forms) */
+.chips.wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+  margin-bottom: 0;
+}
+
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
@@ -733,6 +740,12 @@ a.list-item:active {
 .form {
   display: grid;
   gap: 14px;
+}
+
+/* Grid children may shrink: a wide row (e.g. chips) must never push the form wider than the screen. */
+.form > *,
+.field {
+  min-width: 0;
 }
 
 .form-row {

@@ -41,9 +41,9 @@ layout_start('Feedback', ['narrow' => true, 'back' => url($user ? '/home/app/' :
         <?= csrf_field() ?>
         <div class="field">
             <span class="label">Worum geht es?</span>
-            <div class="chips" role="radiogroup">
+            <div class="chips wrap" role="radiogroup">
                 <?php foreach ($categories as $key => $label): ?>
-                    <label class="segmented" style="padding:0;background:none"><input type="radio" name="category" value="<?= e($key) ?>" <?= $category === $key ? 'checked' : '' ?>><span class="chip"><?= e($label) ?></span></label>
+                    <label class="segmented" style="padding:0;background:none;position:relative"><input type="radio" name="category" value="<?= e($key) ?>" <?= $category === $key ? 'checked' : '' ?>><span class="chip"><?= e($label) ?></span></label>
                 <?php endforeach; ?>
             </div>
         </div>
