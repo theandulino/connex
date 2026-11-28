@@ -31,7 +31,7 @@ layout_start($room['title'], [
          data-name="<?= e($name) ?>"
          data-sig="<?= live_ws_enabled() ? e(live_call_sig($meId, (int) $room['id'], $name)) : '' ?>"
          data-ice="<?= e((string) json_encode(call_ice_servers($meId), JSON_UNESCAPED_SLASHES)) ?>"
-         data-back="<?= e($back) ?>">
+         data-return="<?= e($back) ?>">
     <header class="call-head">
         <div class="grow">
             <h1><?= e($room['title']) ?></h1>

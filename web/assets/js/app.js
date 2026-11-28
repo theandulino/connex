@@ -51,7 +51,7 @@
   }, true);
 
   /* ---------- Back button: behave like a native app ---------- */
-  document.querySelectorAll('[data-back]').forEach((a) => {
+  document.querySelectorAll('a[data-back]').forEach((a) => {   // only real links (the app bar's back arrow)
     a.addEventListener('click', (e) => {
       if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
         e.preventDefault();

@@ -11,7 +11,7 @@
   const room = Number(root.dataset.room);
   const myName = root.dataset.name;
   const sig = root.dataset.sig;
-  const back = root.dataset.back || '/';
+  const back = root.dataset.return || '/';   // not data-back: app.js treats that as a back button
   let iceServers = [];
   try { iceServers = JSON.parse(root.dataset.ice || '[]'); } catch { /* none */ }
   const myId = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`).replace(/[^A-Za-z0-9-]/g, '');
