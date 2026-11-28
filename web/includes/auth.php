@@ -161,7 +161,7 @@ function friend_ids(int $userId): array
 
 function unread_count(int $userId): int
 {
-    return (int) q_val('SELECT COUNT(*) FROM messages WHERE recipient_id = ? AND read_at IS NULL', [$userId]);
+    return (int) q_val('SELECT COUNT(*) FROM messages WHERE recipient_id = ? AND read_at IS NULL', [$userId]) + chat_group_unread($userId);
 }
 
 function pending_requests_count(int $userId): int

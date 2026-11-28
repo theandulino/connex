@@ -5,8 +5,12 @@
  *   POST ?action=read      with               → mark chat read (message came over WebSocket)
  *   POST ?action=push_subscribe / push_unsubscribe   → push notifications
  *   GET  ?action=badges                       → unread messages + friend requests
- *   GET  ?action=messages&with=ID&after=ID    → new chat messages (marks them read)
- *   POST ?action=send      to, body           → send chat message
+ *   GET  ?action=messages&with=ID|g=ID&after=ID → new chat messages (marks them read)
+ *   POST ?action=send      to|g, body         → send chat message
+ *   POST ?action=send_file to|g, kind=image|voice, file, dur, body → photo / voice message
+ *   POST ?action=react     s, id, emoji       → reaction on a message (again = remove)
+ *   POST ?action=unsend    s, id              → delete own message
+ *   GET  ?action=chatfile&s=d|g&id=ID[&t=1]   → photo / voice message (participants only)
  *   POST ?action=like      post               → toggle like
  *   GET  ?action=download&id=ID               → download a learning material file
  */
@@ -16,18 +20,18 @@ $action = $_GET['action'] ?? '';
 $me = require_login();
 $meId = (int) $me['id'];
 
-function message_json(array $m, int $meId): array
+/** Conversation from the request: ['d', friend id] or ['g', group id]. */
+function chat_target(): array
 {
-    $ts = (int) $m['created_at'];
-    $day = date('Y-m-d', $ts);
-    return [
-        'id'        => (int) $m['id'],
-        'mine'      => (int) $m['sender_id'] === $meId,
-        'body'      => $m['body'],
-        'time'      => date('H:i', $ts),
-        'day'       => $day,
-        'day_label' => day_label($ts),
-    ];
+    $g = (int) ($_POST['g'] ?? $_GET['g'] ?? 0);
+    return $g > 0 ? ['g', $g] : ['d', (int) ($_POST['to'] ?? $_GET['with'] ?? $_POST['with'] ?? 0)];
+}
+
+function chat_flood(int $meId): bool
+{
+    $n = (int) q_val('SELECT COUNT(*) FROM messages WHERE sender_id = ? AND created_at > ?', [$meId, time() - 10])
+        + (int) q_val('SELECT COUNT(*) FROM group_messages WHERE sender_id = ? AND created_at > ?', [$meId, time() - 10]);
+    return $n >= 15;
 }
 
 switch ($action) {
@@ -41,8 +45,18 @@ switch ($action) {
         if (!is_post()) {
             json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
         }
-        q_exec('UPDATE messages SET read_at = ? WHERE recipient_id = ? AND sender_id = ? AND read_at IS NULL', [time(), $meId, input_int('with')]);
-        live_scope([$meId]);
+        [$scope, $target] = chat_target();
+        if ($scope === 'g') {
+            if (chat_member($target, $meId)) {
+                chat_group_mark_read($target, $meId);
+            }
+        } elseif (q_exec('UPDATE messages SET read_at = ? WHERE recipient_id = ? AND sender_id = ? AND read_at IS NULL', [time(), $meId, $target])) {
+            // The sender sees the blue ticks right away.
+            live_scope([$meId, $target]);
+            live_extra($target, ['read' => ['with' => $meId]]);
+        } else {
+            live_scope([$meId]);
+        }
         json_out(['ok' => true]);
 
     case 'push_subscribe':
@@ -76,52 +90,138 @@ switch ($action) {
         json_out(['ok' => true, 'unread' => unread_count($meId), 'requests' => pending_requests_count($meId)]);
 
     case 'messages':
-        $with = (int) ($_GET['with'] ?? 0);
-        $after = (int) ($_GET['after'] ?? 0);
-        if (!are_friends($meId, $with)) {
-            json_out(['ok' => false, 'error' => 'Ihr seid nicht befreundet.'], 403);
+        [$scope, $target] = chat_target();
+        if ($scope === 'd' ? !are_friends($meId, $target) && !q_val('SELECT 1 FROM messages WHERE sender_id = ? AND recipient_id = ?', [$target, $meId]) : !chat_member($target, $meId)) {
+            json_out(['ok' => false, 'error' => 'Kein Zugriff auf diesen Chat.'], 403);
         }
-        $rows = q_all(
-            'SELECT * FROM messages WHERE id > ? AND ((sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?))
-             ORDER BY id LIMIT 200',
-            [$after, $meId, $with, $with, $meId]
-        );
-        if ($rows) {
-            q_exec('UPDATE messages SET read_at = ? WHERE recipient_id = ? AND sender_id = ? AND read_at IS NULL', [time(), $meId, $with]);
+        $list = chat_history($scope, $target, $meId, (int) ($_GET['after'] ?? 0), 200);
+        if ($list) {
+            if ($scope === 'd') {
+                if (q_exec('UPDATE messages SET read_at = ? WHERE recipient_id = ? AND sender_id = ? AND read_at IS NULL', [time(), $meId, $target])) {
+                    live_scope([$meId, $target]);
+                    live_extra($target, ['read' => ['with' => $meId]]);
+                    live_after_post();
+                }
+            } else {
+                chat_group_mark_read($target, $meId);
+                live_after_post();
+            }
         }
-        json_out(['ok' => true, 'messages' => array_map(fn($m) => message_json($m, $meId), $rows)]);
+        json_out(['ok' => true, 'messages' => $list]);
 
     case 'send':
+    case 'send_file':
         if (!is_post()) {
             json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
         }
-        $to = (int) input('to');
+        [$scope, $target] = chat_target();
         $body = input('body');
-        if (!are_friends($meId, $to)) {
-            json_out(['ok' => false, 'error' => 'Du kannst nur Freund:innen schreiben.'], 403);
+        if (!chat_can_write($scope, $meId, $target)) {
+            json_out(['ok' => false, 'error' => $scope === 'd' ? 'Du kannst nur Freund:innen schreiben.' : 'Du bist nicht in dieser Gruppe.'], 403);
         }
-        if ($body === '' || str_len($body) > 2000) {
+        if (str_len($body) > 2000 || ($action === 'send' && $body === '')) {
             json_out(['ok' => false, 'error' => 'Nachricht muss 1–2000 Zeichen haben.'], 422);
         }
-        $recent = (int) q_val('SELECT COUNT(*) FROM messages WHERE sender_id = ? AND created_at > ?', [$meId, time() - 10]);
-        if ($recent >= 15) {
+        if (chat_flood($meId)) {
             json_out(['ok' => false, 'error' => 'Zu viele Nachrichten – kurz durchatmen. 🙂'], 429);
         }
-        q_exec('INSERT INTO messages (sender_id, recipient_id, body, created_at) VALUES (?, ?, ?, ?)', [$meId, $to, $body, time()]);
-        $msg = q_one('SELECT * FROM messages WHERE id = ?', [db_last_id()]);
-        // Only these two need to see it — the message travels along in the WebSocket message.
-        live_scope([$meId, $to]);
-        live_extra($to, ['msg' => message_json($msg, $to) + ['with' => $meId]]);
-        live_extra($meId, ['msg' => message_json($msg, $meId) + ['with' => $to]]);
-        push_queue([$to], 'chat', [
-            'title' => $me['display_name'],
-            'body' => $body,
-            'url' => url('/home/app/mylbs/friends/chat/', ['u' => $me['username']]),
-            'tag' => 'chat-' . $meId,
-            'urgency' => 'high',
-            'badge' => unread_count($to) + pending_requests_count($to),
-        ]);
-        json_out(['ok' => true, 'message' => message_json($msg, $meId)]);
+        $kind = 'text';
+        $file = null;
+        $meta = null;
+        if ($action === 'send_file') {
+            if (input('kind') === 'voice') {
+                $stored = chat_store_voice($_FILES['file'] ?? []);
+                if (is_string($stored)) {
+                    json_out(['ok' => false, 'error' => $stored], 422);
+                }
+                $kind = 'voice';
+                $file = $stored[0];
+                $meta = json_encode(['d' => max(1, min(CHAT_VOICE_MAX_SECONDS, input_int('dur', 1)))]);
+            } else {
+                $img = store_image($_FILES['file'] ?? [], CHAT_DIR, 1600, false, 480);
+                if (is_string($img)) {
+                    json_out(['ok' => false, 'error' => $img], 422);
+                }
+                $kind = 'image';
+                $file = $img['stored'];
+                $meta = json_encode(['w' => $img['width'], 'h' => $img['height']]);
+            }
+        }
+        if ($scope === 'd') {
+            q_exec('INSERT INTO messages (sender_id, recipient_id, body, kind, file, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [$meId, $target, $body, $kind, $file, $meta, time()]);
+            $row = q_one('SELECT * FROM messages WHERE id = ?', [db_last_id()]);
+        } else {
+            q_exec('INSERT INTO group_messages (group_id, sender_id, body, kind, file, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [$target, $meId, $body, $kind, $file, $meta, time()]);
+            $row = q_one('SELECT * FROM group_messages WHERE id = ?', [db_last_id()]);
+            q_exec('UPDATE chat_members SET last_read = ? WHERE group_id = ? AND user_id = ?', [(int) $row['id'], $target, $meId]);
+        }
+        chat_deliver($scope, $row, $me, $target);
+        $json = chat_json($scope, $row + ['display_name' => $me['display_name'], 'avatar_color' => $me['avatar_color'], 'username' => $me['username']], $meId);
+        json_out(['ok' => true, 'message' => $json]);
+
+    case 'react':
+    case 'unsend':
+        if (!is_post()) {
+            json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
+        }
+        $scope = input('s') === 'g' ? 'g' : 'd';
+        $m = chat_find($scope, input_int('id'));
+        if (!$m || !chat_can_see($scope, $m, $meId)) {
+            json_out(['ok' => false, 'error' => 'Nachricht nicht gefunden.'], 404);
+        }
+        $audience = chat_audience($scope, $m);
+        if ($action === 'unsend') {
+            if ((int) $m['sender_id'] !== $meId) {
+                json_out(['ok' => false, 'error' => 'Du kannst nur eigene Nachrichten löschen.'], 403);
+            }
+            chat_delete_file($m['file'] ?? null);
+            q_exec('UPDATE ' . ($scope === 'd' ? 'messages' : 'group_messages') . " SET body = '', kind = 'deleted', file = NULL, meta = NULL WHERE id = ?", [$m['id']]);
+            q_exec('DELETE FROM msg_reactions WHERE scope = ? AND message_id = ?', [$scope, $m['id']]);
+            live_scope($audience);
+            foreach ($audience as $uid) {
+                live_extra($uid, ['unsend' => ['s' => $scope, 'id' => (int) $m['id']]]);
+            }
+            json_out(['ok' => true]);
+        }
+        $emoji = input('emoji');
+        if (!in_array($emoji, CHAT_REACTIONS, true)) {
+            json_out(['ok' => false, 'error' => 'Diese Reaktion gibt es nicht.'], 422);
+        }
+        $had = q_val('SELECT emoji FROM msg_reactions WHERE scope = ? AND message_id = ? AND user_id = ?', [$scope, $m['id'], $meId]);
+        q_exec('DELETE FROM msg_reactions WHERE scope = ? AND message_id = ? AND user_id = ?', [$scope, $m['id'], $meId]);
+        if ($had !== $emoji) {   // same emoji again = take it back
+            q_exec('INSERT INTO msg_reactions (scope, message_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?, ?)', [$scope, $m['id'], $meId, $emoji, time()]);
+        }
+        live_scope($audience);
+        foreach ($audience as $uid) {
+            live_extra($uid, ['react' => ['s' => $scope, 'id' => (int) $m['id'], 'r' => chat_reactions($scope, [(int) $m['id']], $uid)[(int) $m['id']] ?? []]]);
+        }
+        if ($had !== $emoji && (int) $m['sender_id'] !== $meId) {
+            push_queue([(int) $m['sender_id']], 'chat', [
+                'title' => $me['display_name'],
+                'body' => $emoji . ' auf „' . str_cut(chat_preview($m), 60) . '“',
+                'url' => $scope === 'd' ? url('/home/app/mylbs/friends/chat/', ['u' => $me['username']]) : url('/home/app/mylbs/friends/chat/', ['g' => $m['group_id']]),
+                'tag' => 'react-' . $scope . $m['id'],
+                'urgency' => 'low',
+            ]);
+        }
+        json_out(['ok' => true, 'reactions' => chat_reactions($scope, [(int) $m['id']], $meId)[(int) $m['id']] ?? []]);
+
+    case 'chatfile':
+        $scope = ($_GET['s'] ?? '') === 'g' ? 'g' : 'd';
+        $m = chat_find($scope, (int) ($_GET['id'] ?? 0));
+        if (!$m || empty($m['file']) || !preg_match(CHAT_FILE_RE, $m['file']) || !chat_can_see($scope, $m, $meId)) {
+            serve_not_found();
+        }
+        if ($m['kind'] === 'image') {
+            $name = $m['file'];
+            if (!empty($_GET['t'])) {
+                $thumb = preg_replace('/\.(\w+)$/', '_t.$1', $name);
+                $name = is_file(CHAT_DIR . '/' . $thumb) ? $thumb : $name;
+            }
+            serve_image(CHAT_DIR . '/' . $name);
+        }
+        serve_media(CHAT_DIR . '/' . $m['file']);
 
     case 'like':
         if (!is_post()) {
@@ -208,6 +308,47 @@ function serve_not_found(): never
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
     exit('Nicht gefunden.');
+}
+
+/** Audio with byte ranges (Safari only plays media that supports them). */
+function serve_media(string $path): never
+{
+    if (!is_file($path)) {
+        serve_not_found();
+    }
+    $types = ['webm' => 'audio/webm', 'ogg' => 'audio/ogg', 'm4a' => 'audio/mp4', 'mp3' => 'audio/mpeg', 'aac' => 'audio/aac'];
+    $size = filesize($path);
+    $start = 0;
+    $end = $size - 1;
+    if (preg_match('/^bytes=(\d*)-(\d*)$/', (string) ($_SERVER['HTTP_RANGE'] ?? ''), $r)) {
+        if ($r[1] === '' && $r[2] !== '') {
+            $start = max(0, $size - (int) $r[2]);
+        } else {
+            $start = (int) $r[1];
+            $end = $r[2] !== '' ? min((int) $r[2], $size - 1) : $end;
+        }
+        if ($start > $end || $start >= $size) {
+            http_response_code(416);
+            header("Content-Range: bytes */$size");
+            exit;
+        }
+        http_response_code(206);
+        header("Content-Range: bytes $start-$end/$size");
+    }
+    header('Content-Type: ' . ($types[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? 'application/octet-stream'));
+    header('Accept-Ranges: bytes');
+    header('Content-Length: ' . ($end - $start + 1));
+    header('Cache-Control: private, max-age=31536000, immutable');
+    header("Content-Security-Policy: default-src 'none'; sandbox");
+    $fp = fopen($path, 'rb');
+    fseek($fp, $start);
+    $left = $end - $start + 1;
+    while ($left > 0 && !feof($fp)) {
+        $chunk = (string) fread($fp, min(65536, $left));
+        echo $chunk;
+        $left -= strlen($chunk);
+    }
+    exit;
 }
 
 /** Stored image names are random and never reused → cache "forever" in the browser. */

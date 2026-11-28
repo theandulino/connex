@@ -270,6 +270,43 @@ UNIT
     fi
 }
 
+# ---------- background jobs (reminders, timetable changes) ----------
+setup_jobs() {
+    [ -f "$DIR/bin/connex-jobs.php" ] || return 0
+    step "Hintergrund-Aufgaben einrichten (Erinnerungen, Stundenplan-Änderungen)"
+    cat > /etc/systemd/system/connex-jobs.service <<UNIT
+[Unit]
+Description=CONNEX Hintergrund-Aufgaben (Erinnerungen, Stundenplan-Änderungen)
+After=network.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/php $DIR/bin/connex-jobs.php
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=$DATA
+UNIT
+    cat > /etc/systemd/system/connex-jobs.timer <<'UNIT'
+[Unit]
+Description=CONNEX Hintergrund-Aufgaben alle 5 Minuten
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
+UNIT
+    systemctl daemon-reload
+    systemctl enable --now connex-jobs.timer >/dev/null 2>&1 || true
+    ok "Läuft alle 5 Minuten (Log: journalctl -u connex-jobs)"
+}
+
 # ---------- video call relay (TURN, coturn) ----------
 # Lernhilfe calls go directly between the browsers. Some networks (school Wi-Fi, mobile data)
 # block that — then coturn on this server relays the (still encrypted) media.
@@ -526,6 +563,7 @@ if [ "$MODE" = "update" ]; then
     reload_services
     setup_live
     setup_turn
+    setup_jobs
     [ -f /etc/connex/connex.conf ] && setup_autoupdate
     # Touch the DB once so pending schema migrations run immediately.
     sudo -u www-data php -r "chdir('$WEBROOT'); \$_SERVER['REQUEST_METHOD']='GET'; require 'includes/bootstrap.php'; db(); echo '  DB ok'.PHP_EOL;" 2>/dev/null || warn "DB-Check übersprungen"
@@ -820,6 +858,7 @@ ok "Backups landen täglich in /var/backups/connex (14 Tage)"
 setup_autoupdate
 setup_live
 setup_turn
+setup_jobs
 
 # ---------- smoke test ----------
 step "Funktionstest"

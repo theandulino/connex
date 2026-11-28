@@ -75,6 +75,28 @@
     drop?.addEventListener('animationend', () => drop.classList.remove('moving'));
   }
 
+  /* ---------- Termine: tick off homework without reloading ---------- */
+  document.addEventListener('submit', async (e) => {
+    const form = e.target.closest?.('form[data-event-done]');
+    if (!form) return;
+    e.preventDefault();
+    const btn = form.querySelector('button');
+    const item = form.closest('.event');
+    const on = !btn.classList.contains('on');
+    btn.classList.toggle('on', on);
+    item?.classList.toggle('done', on);
+    btn.setAttribute('aria-pressed', String(on));
+    try {
+      const res = await postJSON(location.href, new FormData(form));
+      btn.classList.toggle('on', !!res.done);
+      item?.classList.toggle('done', !!res.done);
+    } catch (err) {
+      btn.classList.toggle('on', !on);
+      item?.classList.toggle('done', !on);
+      toast(err.message, 'error');
+    }
+  });
+
   /* ---------- Confirm dialogs ---------- */
   document.addEventListener('submit', (e) => {
     const msg = e.target.dataset.confirm;
@@ -396,18 +418,25 @@
   // Coming back from the back/forward cache: the page may be old.
   addEventListener('pageshow', (e) => { if (e.persisted) { lastRefresh = 0; pulse(); connectWS(); } });
 
-  /* ---------- Chat ---------- */
+  /* ---------- Chat (friends + groups): text, photos, voice, reactions, read ticks ---------- */
   const log = document.getElementById('chat-log');
   if (log) {
-    const withId = log.dataset.with;
+    const scope = log.dataset.scope;          // 'd' = friend, 'g' = group
+    const target = log.dataset.target;
+    const isGroup = scope === 'g';
+    const who = isGroup ? { g: target } : { with: target, to: target };
     const form = document.getElementById('chat-form');
-    const input = form.querySelector('textarea');
+    const input = form?.querySelector('textarea');
+    const sendBtn = form?.querySelector('.chat-send');
+    const micBtn = form?.querySelector('[data-chat-mic]');
+    const REACTIONS = (log.dataset.reactions || '').split(' ').filter(Boolean);
     let lastId = Number(log.dataset.last || 0);
     let lastDay = log.dataset.lastDay || '';
     let busy = false;
 
     const scrollDown = () => { log.scrollTop = log.scrollHeight; };
     scrollDown();
+    const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 120;
 
     const linkify = (text) => {
       const frag = document.createDocumentFragment();
@@ -426,46 +455,94 @@
       });
       return frag;
     };
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const svg = (name) => document.querySelector(`#chat-icons [data-i="${name}"]`)?.innerHTML || '';
+
+    function renderReacts(box, list) {
+      box.replaceChildren(...(list || []).map((r) => el('span', `react${r.mine ? ' mine' : ''}`, r.e + (r.n > 1 ? ` ${r.n}` : ''))));
+    }
+
+    function bubble(m) {
+      if (m.kind === 'info') return el('div', 'day-sep info', m.body);
+      const b = el('div', `bubble${m.mine ? ' mine' : ''}${m.kind !== 'text' ? ` kind-${m.kind}` : ''}`);
+      if (isGroup && !m.mine && m.from) {
+        const f = el('div', 'bubble-from', m.from.name);
+        f.style.color = m.from.color;
+        b.appendChild(f);
+      }
+      if (m.kind === 'image') {
+        const a = el('a', 'bubble-photo');
+        a.href = m.file; a.dataset.lightbox = 'chat';
+        const img = el('img');
+        img.src = m.thumb; img.alt = 'Foto'; img.loading = 'lazy';
+        if (m.w && m.h) { img.width = m.w; img.height = m.h; }
+        img.addEventListener('load', () => { if (nearBottom()) scrollDown(); }, { once: true });
+        a.appendChild(img);
+        b.appendChild(a);
+      } else if (m.kind === 'voice') {
+        const v = el('div', 'voice');
+        v.dataset.src = m.file; v.dataset.dur = m.dur;
+        const play = el('button', 'voice-play');
+        play.type = 'button'; play.setAttribute('aria-label', 'Abspielen'); play.innerHTML = svg('play');
+        const bar = el('div', 'voice-bar'); bar.appendChild(el('span'));
+        v.append(play, bar, el('span', 'voice-time', fmt(m.dur || 0)));
+        b.appendChild(v);
+      } else if (m.kind === 'deleted') {
+        b.appendChild(el('em', 'bubble-deleted', 'Nachricht gelöscht'));
+      }
+      if (m.body && m.kind !== 'deleted') {
+        const t = el('div', 'bubble-text');
+        t.appendChild(linkify(m.body));
+        b.appendChild(t);
+      }
+      const time = el('time', '', m.time);
+      if (m.mine && m.kind !== 'deleted') {
+        const ticks = el('span', `ticks${m.read ? ' read' : ''}`, m.read ? '✓✓' : '✓');
+        ticks.setAttribute('aria-label', m.read ? 'Gelesen' : 'Gesendet');
+        time.appendChild(ticks);
+      }
+      b.appendChild(time);
+      const reacts = el('div', 'reacts');
+      renderReacts(reacts, m.reactions);
+      b.appendChild(reacts);
+      return b;
+    }
 
     const render = (m) => {
-      if (document.querySelector(`[data-mid="${m.id}"]`)) return;
+      if (log.querySelector(`[data-mid="${m.id}"]`)) return;
       if (m.day !== lastDay) {
-        const sep = document.createElement('div');
-        sep.className = 'day-sep';
-        sep.textContent = m.day_label;
-        log.appendChild(sep);
+        log.appendChild(el('div', 'day-sep', m.day_label));
         lastDay = m.day;
       }
-      const b = document.createElement('div');
-      b.className = `bubble${m.mine ? ' mine' : ''}`;
+      const b = bubble(m);
       b.dataset.mid = m.id;
-      b.appendChild(linkify(m.body));
-      const t = document.createElement('time');
-      t.textContent = m.time;
-      b.appendChild(t);
+      b.dataset.s = m.s || scope;
       log.appendChild(b);
       lastId = Math.max(lastId, m.id);
     };
+
+    const markRead = () => postJSON(api({ action: 'read' }), who).catch(() => {});
 
     const poll = async () => {
       if (busy || document.hidden) return;
       busy = true;
       try {
-        const res = await fetch(api({ action: 'messages', with: withId, after: lastId }), { credentials: 'same-origin' });
+        const res = await fetch(api({ action: 'messages', ...(isGroup ? { g: target } : { with: target }), after: lastId }), { credentials: 'same-origin' });
         if (res.ok) {
           const data = await res.json();
-          const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
+          const down = nearBottom();
           (data.messages || []).forEach(render);
-          if (data.messages?.length && nearBottom) scrollDown();
+          if (data.messages?.length && down) scrollDown();
         }
       } catch { /* offline */ }
       busy = false;
     };
-    // New messages are announced by the live pulse; a slow poll is the safety net.
     document.addEventListener('connex:changed', poll);
     setInterval(() => { if (!wsUp) poll(); }, 15000);
+    document.addEventListener('visibilitychange', poll);
 
-    // Messages arrive over the WebSocket — no request needed to show them.
+    /* typing (friends only) */
     const typingEl = document.getElementById('typing');
     const otherName = document.querySelector('.chat-head strong')?.textContent || '';
     let typingTimer = null;
@@ -475,67 +552,266 @@
       typingEl.textContent = on ? `${otherName} schreibt …` : '';
       if (on) typingTimer = setTimeout(() => { typingEl.textContent = ''; }, 4000);
     };
-    document.addEventListener('connex:ws', (e) => {
-      const m = e.detail.msg;
-      if (!m || String(m.with) !== String(withId)) return;
-      const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
-      render(m);
-      if (nearBottom || m.mine) scrollDown();
-      if (!m.mine) {
-        showTyping(false);
-        if (document.hidden) unreadWhileHidden = true;
-        else postJSON(api({ action: 'read' }), { with: withId }).catch(() => {});
-      }
-    });
+    document.addEventListener('connex:typing', (e) => { if (!isGroup && String(e.detail.from) === String(target)) showTyping(true); });
+
+    /* everything that arrives over the WebSocket */
     let unreadWhileHidden = false;
+    const mine = (s, id) => log.querySelector(`.bubble[data-s="${s}"][data-mid="${id}"]`);
+    document.addEventListener('connex:ws', (e) => {
+      const d = e.detail;
+      const m = d.msg;
+      const here = m && (isGroup ? String(m.group) === String(target) : String(m.with) === String(target));
+      if (here) {
+        const down = nearBottom();
+        render(m);
+        if (down || m.mine) scrollDown();
+        if (!m.mine) {
+          showTyping(false);
+          if (document.hidden) unreadWhileHidden = true; else markRead();
+        }
+      }
+      // The other side read my messages → blue ticks.
+      if (d.read && !isGroup && String(d.read.with) === String(target)) {
+        log.querySelectorAll('.bubble.mine .ticks').forEach((t) => { t.classList.add('read'); t.textContent = '✓✓'; t.setAttribute('aria-label', 'Gelesen'); });
+      }
+      if (d.gread && isGroup && String(d.gread.g) === String(target)) {
+        log.querySelectorAll('.bubble.mine').forEach((b) => {
+          if (Number(b.dataset.mid) <= Number(d.gread.upto)) {
+            const t = b.querySelector('.ticks');
+            if (t) { t.classList.add('read'); t.textContent = '✓✓'; t.setAttribute('aria-label', 'Gelesen'); }
+          }
+        });
+      }
+      if (d.react) {
+        const b = mine(d.react.s, d.react.id);
+        if (b) renderReacts(b.querySelector('.reacts'), d.react.r);
+      }
+      if (d.unsend) {
+        const b = mine(d.unsend.s, d.unsend.id);
+        if (b) {
+          const n = bubble({ id: d.unsend.id, s: d.unsend.s, mine: b.classList.contains('mine'), kind: 'deleted', body: '', time: b.querySelector('time')?.firstChild?.textContent || '', reactions: [] });
+          n.dataset.mid = d.unsend.id; n.dataset.s = d.unsend.s;
+          b.replaceWith(n);
+        }
+      }
+    });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && unreadWhileHidden) {
-        unreadWhileHidden = false;
-        postJSON(api({ action: 'read' }), { with: withId }).catch(() => {});
-      }
-    });
-    document.addEventListener('connex:typing', (e) => { if (String(e.detail.from) === String(withId)) showTyping(true); });
-    let lastTypingSent = 0;
-    input.addEventListener('input', () => {
-      if (!log.dataset.typing || !input.value.trim() || Date.now() - lastTypingSent < 2000) return;
-      lastTypingSent = Date.now();
-      wsSend({ t: 'typing', to: Number(withId), sig: log.dataset.typing });
-    });
-    document.addEventListener('visibilitychange', poll);
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-      const btn = form.querySelector('button');
-      btn.disabled = true;
-      try {
-        const res = await postJSON(api({ action: 'send' }), { to: withId, body: text });
-        input.value = '';
-        grow(input);
-        render(res.message);
-        scrollDown();
-      } catch (err) {
-        toast(err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        input.focus();
-      }
+      if (!document.hidden && unreadWhileHidden) { unreadWhileHidden = false; markRead(); }
     });
 
-    // Enter sends on desktop, Shift+Enter = new line. On touch devices Enter is a new line.
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) {
+    /* voice player */
+    let playing = null;
+    log.addEventListener('click', (e) => {
+      const btn = e.target.closest('.voice-play');
+      if (!btn) return;
+      const v = btn.closest('.voice');
+      if (!v.__audio) {
+        const a = new Audio(v.dataset.src);
+        a.preload = 'auto';
+        const bar = v.querySelector('.voice-bar span');
+        const time = v.querySelector('.voice-time');
+        const dur = () => (Number.isFinite(a.duration) && a.duration > 0 ? a.duration : Number(v.dataset.dur) || 1);
+        a.addEventListener('timeupdate', () => { bar.style.width = `${Math.min(100, (a.currentTime / dur()) * 100)}%`; time.textContent = fmt(a.currentTime); });
+        a.addEventListener('ended', () => { btn.innerHTML = svg('play'); bar.style.width = '0'; time.textContent = fmt(Number(v.dataset.dur) || 0); playing = null; });
+        a.addEventListener('pause', () => { btn.innerHTML = svg('play'); });
+        a.addEventListener('play', () => { btn.innerHTML = svg('pause'); });
+        a.addEventListener('error', () => toast('Die Sprachnachricht kann auf diesem Gerät nicht abgespielt werden.', 'error'));
+        v.__audio = a;
+        v.querySelector('.voice-bar').addEventListener('click', (ev) => {
+          const r = ev.currentTarget.getBoundingClientRect();
+          a.currentTime = ((ev.clientX - r.left) / r.width) * dur();
+        });
+      }
+      const a = v.__audio;
+      if (a.paused) {
+        if (playing && playing !== a) playing.pause();
+        playing = a;
+        a.play().catch(() => {});
+      } else a.pause();
+    });
+
+    /* reactions + delete: long press (phone) or right click / double click (computer) */
+    let menu = null;
+    const closeMenu = () => { menu?.remove(); menu = null; log.querySelector('.bubble.picked')?.classList.remove('picked'); };
+    const openMenu = (b) => {
+      closeMenu();
+      if (b.querySelector('.bubble-deleted')) return;
+      b.classList.add('picked');
+      menu = el('div', 'react-menu');
+      menu.setAttribute('role', 'menu');
+      REACTIONS.forEach((emo) => {
+        const btn = el('button', 'react-pick', emo);
+        btn.type = 'button';
+        btn.addEventListener('click', async () => {
+          closeMenu();
+          try {
+            const res = await postJSON(api({ action: 'react' }), { s: b.dataset.s, id: b.dataset.mid, emoji: emo });
+            renderReacts(b.querySelector('.reacts'), res.reactions);
+          } catch (err) { toast(err.message, 'error'); }
+        });
+        menu.appendChild(btn);
+      });
+      if (b.classList.contains('mine')) {
+        const del = el('button', 'react-del');
+        del.type = 'button'; del.innerHTML = svg('trash'); del.setAttribute('aria-label', 'Für alle löschen');
+        del.addEventListener('click', async () => {
+          closeMenu();
+          if (!confirm('Nachricht für alle löschen?')) return;
+          try { await postJSON(api({ action: 'unsend' }), { s: b.dataset.s, id: b.dataset.mid }); } catch (err) { toast(err.message, 'error'); }
+        });
+        menu.appendChild(del);
+      }
+      document.body.appendChild(menu);
+      const r = b.getBoundingClientRect();
+      const w = menu.offsetWidth;
+      menu.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, b.classList.contains('mine') ? r.right - w : r.left))}px`;
+      menu.style.top = `${Math.max(8, r.top - menu.offsetHeight - 8)}px`;
+      navigator.vibrate?.(10);
+    };
+    let pressTimer = null;
+    log.addEventListener('touchstart', (e) => {
+      const b = e.target.closest('.bubble');
+      if (!b || e.target.closest('a, .voice')) return;
+      pressTimer = setTimeout(() => openMenu(b), 450);
+    }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach((t) => log.addEventListener(t, () => clearTimeout(pressTimer), { passive: true }));
+    log.addEventListener('contextmenu', (e) => { const b = e.target.closest('.bubble'); if (b && !e.target.closest('a')) { e.preventDefault(); openMenu(b); } });
+    log.addEventListener('dblclick', (e) => { const b = e.target.closest('.bubble'); if (b) openMenu(b); });
+    document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
+    log.addEventListener('scroll', () => { if (menu) closeMenu(); }, { passive: true });
+
+    if (form) {
+      /* text */
+      let lastTypingSent = 0;
+      const sync = () => {
+        const empty = !input.value.trim();
+        if (micBtn && window.MediaRecorder) { micBtn.hidden = !empty; sendBtn.hidden = empty; }
+      };
+      input.addEventListener('input', () => {
+        sync();
+        if (isGroup || !log.dataset.typing || !input.value.trim() || Date.now() - lastTypingSent < 2000) return;
+        lastTypingSent = Date.now();
+        wsSend({ t: 'typing', to: Number(target), sig: log.dataset.typing });
+      });
+      sync();
+
+      const sending = async (fn) => {
+        sendBtn.disabled = true;
+        try {
+          const res = await fn();
+          render(res.message);
+          scrollDown();
+          return true;
+        } catch (err) {
+          toast(err.message, 'error');
+          return false;
+        } finally {
+          sendBtn.disabled = false;
+        }
+      };
+
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        form.requestSubmit();
-      }
-    });
+        const text = input.value.trim();
+        if (!text) return;
+        if (await sending(() => postJSON(api({ action: 'send' }), { ...who, body: text }))) {
+          input.value = '';
+          grow(input);
+          sync();
+        }
+        input.focus();
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) {
+          e.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      /* photo */
+      const photo = form.querySelector('[data-chat-photo]');
+      photo?.addEventListener('change', async () => {
+        const file = photo.files[0];
+        photo.value = '';
+        if (!file) return;
+        const small = await shrinkImage(file, 1600);
+        const fd = new FormData();
+        Object.entries(who).forEach(([k, v]) => fd.append(k, v));
+        fd.append('kind', 'image');
+        fd.append('file', small, small.name || 'foto.jpg');
+        fd.append('body', input.value.trim());
+        toast('Foto wird gesendet …');
+        if (await sending(() => postJSON(api({ action: 'send_file' }), fd))) { input.value = ''; grow(input); sync(); }
+      });
+
+      /* voice: tap the mic, talk, tap send */
+      const recBox = form.querySelector('[data-chat-rec]');
+      let rec = null;
+      let chunks = [];
+      let recStart = 0;
+      let recTimer = null;
+      let recStream = null;
+      const stopStream = () => { recStream?.getTracks().forEach((t) => t.stop()); recStream = null; };
+      const recUI = (on) => {
+        recBox.hidden = !on;
+        form.classList.toggle('recording', on);
+        clearInterval(recTimer);
+        if (on) {
+          const t = recBox.querySelector('[data-rec-time]');
+          t.textContent = '0:00';
+          recTimer = setInterval(() => {
+            const s = (Date.now() - recStart) / 1000;
+            t.textContent = fmt(s);
+            if (s >= 179) recBox.querySelector('[data-rec-send]').click();
+          }, 250);
+        }
+      };
+      micBtn?.addEventListener('click', async () => {
+        try {
+          recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        } catch (err) {
+          toast(err?.name === 'NotAllowedError' ? 'Mikrofon nicht erlaubt. Erlauben: Schloss-Symbol neben der Adresse → Berechtigungen → Mikrofon.' : 'Kein Mikrofon gefunden.', 'error');
+          return;
+        }
+        const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+        rec = new MediaRecorder(recStream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+        chunks = [];
+        rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+        rec.start(250);
+        recStart = Date.now();
+        recUI(true);
+      });
+      const finish = (send) => new Promise((resolve) => {
+        if (!rec) { resolve(); return; }
+        const r = rec;
+        rec = null;
+        r.onstop = async () => {
+          stopStream();
+          recUI(false);
+          const dur = Math.max(1, Math.round((Date.now() - recStart) / 1000));
+          if (send && chunks.length) {
+            const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
+            const ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+            const fd = new FormData();
+            Object.entries(who).forEach(([k, v]) => fd.append(k, v));
+            fd.append('kind', 'voice');
+            fd.append('dur', dur);
+            fd.append('file', blob, `sprachnachricht.${ext}`);
+            await sending(() => postJSON(api({ action: 'send_file' }), fd));
+          }
+          resolve();
+        };
+        r.stop();
+      });
+      recBox?.querySelector('[data-rec-send]').addEventListener('click', () => finish(true));
+      recBox?.querySelector('[data-rec-cancel]').addEventListener('click', () => finish(false));
+      addEventListener('pagehide', () => { if (rec) finish(false); });
+    }
 
     // Keep the newest message visible when the mobile keyboard opens.
     if (window.visualViewport) {
       visualViewport.addEventListener('resize', () => {
         if (matchMedia('(max-width: 768px)').matches) {
-          // The page shrinks with the keyboard; the chat (flex: 1) takes whatever is left.
           document.body.style.height = `${visualViewport.height}px`;
           scrollDown();
         }

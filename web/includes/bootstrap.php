@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));          // .../web
-define('APP_VERSION', '1.10.1');
+define('APP_VERSION', '1.11.0');
 
 require __DIR__ . '/config.php';
 
@@ -27,6 +27,8 @@ require __DIR__ . '/untis.php';
 require __DIR__ . '/live.php';
 require __DIR__ . '/push.php';
 require __DIR__ . '/security.php';
+require __DIR__ . '/termine.php';
+require __DIR__ . '/chat.php';
 
 date_default_timezone_set(config('APP_TIMEZONE', 'Europe/Vienna'));
 
@@ -47,7 +49,7 @@ if (is_https()) {
 }
 
 // Sessions
-if (session_status() !== PHP_SESSION_ACTIVE) {
+if (PHP_SAPI !== 'cli' && session_status() !== PHP_SESSION_ACTIVE) {   // background jobs (bin/) need no session
     session_name('connex_sid');
     session_set_cookie_params([
         'lifetime' => 60 * 60 * 24 * 30, // stay signed in for 30 days, like an app

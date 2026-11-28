@@ -193,6 +193,15 @@ function delete_user_files(int $userId): void
     foreach (q_all('SELECT id, stored_name FROM materials WHERE user_id = ?', [$userId]) as $m) {
         delete_material_files($m);
     }
+    // Photos and voice messages in chats (the messages themselves go with the account).
+    if (function_exists('chat_delete_file')) {
+        foreach (q_all('SELECT file FROM messages WHERE file IS NOT NULL AND (sender_id = ? OR recipient_id = ?)', [$userId, $userId]) as $m) {
+            chat_delete_file($m['file']);
+        }
+        foreach (q_all('SELECT file FROM group_messages WHERE file IS NOT NULL AND sender_id = ?', [$userId]) as $m) {
+            chat_delete_file($m['file']);
+        }
+    }
 }
 
 function delete_material_files(array $material): void

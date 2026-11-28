@@ -18,6 +18,8 @@ foreach ($today as $l) {
 $newMaterials = q_all(
     'SELECT ' . MATERIAL_LIST_COLUMNS . ' FROM materials m JOIN users u ON u.id = m.user_id ORDER BY m.id DESC LIMIT 4'
 );
+$upcoming = events_for($me, strtotime('today'), strtotime('today') + 86400 * 8);
+$upcoming = array_slice(array_values(array_filter($upcoming, fn($e) => !$e['done'])), 0, 3);
 $openRooms = (int) q_val('SELECT COUNT(*) FROM help_rooms WHERE starts_at IS NULL OR starts_at > ?', [time() - 7200]);
 
 $tiles = [
@@ -25,12 +27,13 @@ $tiles = [
     ['/home/app/books/', 'library', 'Schulbücher', 'Deine digi4school-E-Books mit einem Tipp öffnen.'],
     ['/home/app/lernhilfe/', 'video', 'Lernhilfe', $openRooms ? ($openRooms === 1 ? '1 offener Lernraum' : "$openRooms offene Lernräume") . ' per Videocall.' : 'Gemeinsam per Videocall lernen.'],
     ['/home/app/mylbs/mylessons/', 'calendar', 'Stundenplan', 'Dein Stundenplan – direkt aus WebUntis.'],
+    ['/home/app/termine/', 'bell', 'Termine', 'Hausaufgaben, Tests, Schularbeiten und Schultermine – mit Erinnerung.'],
 ];
 if (is_admin($me)) {
     $tiles[] = ['/home/app/admin/', 'shield', 'Administration', 'Benutzer, Meldungen und Einstellungen.'];
 }
 
-layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help']]);
+layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help', 'events']]);
 ?>
 <div class="page-head"><div><h1>Bereiche</h1><p>Alles, was CONNEX für deinen Schulalltag kann.</p></div></div>
 
@@ -43,6 +46,21 @@ layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books',
         </span>
         <?= icon('chevron', 'chev') ?>
     </a>
+<?php endif; ?>
+
+<?php if ($upcoming): ?>
+    <section class="section">
+        <h2 class="section-title">Demnächst <a href="<?= e(url('/home/app/termine/')) ?>">Alle Termine</a></h2>
+        <div class="list">
+            <?php foreach ($upcoming as $ev): [$label, $emoji] = event_kind($ev['kind']); ?>
+                <a class="list-item event" href="<?= e(url('/home/app/termine/')) ?>#event-<?= (int) $ev['id'] ?>">
+                    <span class="event-emoji" aria-hidden="true"><?= $emoji ?></span>
+                    <div class="grow"><div class="title"><?= e($ev['title']) ?></div><div class="sub"><?= e(event_when($ev)) ?> · <?= e($label) ?></div></div>
+                    <?= icon('chevron', 'chev') ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </section>
 <?php endif; ?>
 
 <section class="section">

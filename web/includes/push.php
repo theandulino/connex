@@ -17,6 +17,8 @@ const PUSH_TYPES = [
     'comments' => 'Kommentare zu deinen Beiträgen',
     'likes' => 'Likes für deine Beiträge',
     'news' => 'Ankündigungen der Schule',
+    'termine' => 'Termine, Hausaufgaben & Erinnerungen',
+    'timetable' => 'Stundenplan-Änderungen (Entfall, Vertretung, Raum)',
 ];
 
 /** Only real push services may be contacted (no requests to arbitrary addresses). */

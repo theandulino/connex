@@ -407,6 +407,102 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '11')");
     }
+    if ($version < 12) {
+        // v12: Termine (school + class dates, homework done-marks) and timetable change alerts
+        $db->run("CREATE TABLE IF NOT EXISTS events (
+            id $pk,
+            class_name VARCHAR(32) NOT NULL DEFAULT '',
+            kind VARCHAR(16) NOT NULL DEFAULT 'other',
+            title VARCHAR(160) NOT NULL,
+            description TEXT NULL,
+            starts_at $ts NOT NULL,
+            all_day $int NOT NULL DEFAULT 1,
+            created_by $int NULL,
+            created_at $ts NOT NULL,
+            reminded $int NOT NULL DEFAULT 0,
+            FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS event_done (
+            event_id $int NOT NULL,
+            user_id $int NOT NULL,
+            PRIMARY KEY (event_id, user_id),
+            FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS untis_alerts (
+            id $pk,
+            class_key VARCHAR(120) NOT NULL,
+            sig VARCHAR(64) NOT NULL,
+            starts_at $ts NOT NULL,
+            created_at $ts NOT NULL
+        )$tail");
+        foreach (['CREATE INDEX idx_events_start ON events (starts_at, class_name)', 'CREATE INDEX idx_untis_alerts ON untis_alerts (class_key, sig)'] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '12')");
+    }
+    if ($version < 13) {
+        // v13: group chats (class groups + own groups), photos/voice messages, reactions
+        $db->run("CREATE TABLE IF NOT EXISTS chat_groups (
+            id $pk,
+            name VARCHAR(64) NOT NULL,
+            class_name VARCHAR(32) NOT NULL DEFAULT '',
+            created_by $int NULL,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS chat_members (
+            group_id $int NOT NULL,
+            user_id $int NOT NULL,
+            role VARCHAR(8) NOT NULL DEFAULT 'member',
+            last_read $int NOT NULL DEFAULT 0,
+            muted $int NOT NULL DEFAULT 0,
+            joined_at $ts NOT NULL,
+            PRIMARY KEY (group_id, user_id),
+            FOREIGN KEY (group_id) REFERENCES chat_groups(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS group_messages (
+            id $pk,
+            group_id $int NOT NULL,
+            sender_id $int NOT NULL,
+            body TEXT NOT NULL,
+            kind VARCHAR(8) NOT NULL DEFAULT 'text',
+            file VARCHAR(80) NULL,
+            meta VARCHAR(120) NULL,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (group_id) REFERENCES chat_groups(id) ON DELETE CASCADE,
+            FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS msg_reactions (
+            scope CHAR(1) NOT NULL,
+            message_id $int NOT NULL,
+            user_id $int NOT NULL,
+            emoji VARCHAR(16) NOT NULL,
+            created_at $ts NOT NULL,
+            PRIMARY KEY (scope, message_id, user_id),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        foreach ([
+            "ALTER TABLE messages ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'text'",
+            'ALTER TABLE messages ADD COLUMN file VARCHAR(80) NULL',
+            'ALTER TABLE messages ADD COLUMN meta VARCHAR(120) NULL',
+            'CREATE INDEX idx_chat_groups_class ON chat_groups (class_name)',
+            'CREATE INDEX idx_group_messages ON group_messages (group_id, id)',
+            'CREATE INDEX idx_chat_members_user ON chat_members (user_id)',
+        ] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '13')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void
