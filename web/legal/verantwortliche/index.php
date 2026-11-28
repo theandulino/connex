@@ -13,7 +13,7 @@ layout_start('Verantwortliche', ['back' => url('/legal/')]);
     <p>
         <strong>Andreas Astner</strong><br>
         Konzept, Design und Entwicklung von CONNEX<br>
-        <a href="https://infinisync.at/" target="_blank" rel="noopener">infinisync.at</a>
+        <a href="https://connex.schule/" target="_blank" rel="noopener">connex.schule</a>
     </p>
 
     <h2>Ansprechperson an der Schule</h2>

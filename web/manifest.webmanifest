@@ -15,10 +15,10 @@
   "categories": ["education", "social", "productivity"],
   "prefer_related_applications": false,
   "related_applications": [
-    { "platform": "webapp", "url": "https://connex.infinisync.at/manifest.webmanifest" }
+    { "platform": "webapp", "url": "https://lbs1-salzburg.connex.schule/manifest.webmanifest" }
   ],
   "scope_extensions": [
-    { "type": "origin", "origin": "https://infinisync.at" }
+    { "type": "origin", "origin": "https://connex.schule" }
   ],
   "launch_handler": {
     "client_mode": ["navigate-existing", "auto"]

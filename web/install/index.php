@@ -6,26 +6,26 @@ $user = current_user();
 
 $platforms = [
     'android' => ['Android (Chrome)', [
-        'Öffne <strong>connex.infinisync.at</strong> in <strong>Chrome</strong>.',
+        'Öffne <strong>lbs1-salzburg.connex.schule</strong> in <strong>Chrome</strong>.',
         'Tippe oben rechts auf die <strong>drei Punkte ⋮</strong>.',
         'Tippe auf <strong>„App installieren“</strong> (manchmal heißt es <strong>„Zum Startbildschirm hinzufügen“</strong>).',
         'Wähle <strong>„Installieren“</strong> – <strong>nicht</strong> „Verknüpfung erstellen“. Nur dann öffnet sich CONNEX ohne Adressleiste und erscheint bei deinen Apps.',
     ]],
     'ios' => ['iPhone / iPad', [
-        'Öffne <strong>connex.infinisync.at</strong> in <strong>Safari</strong>.',
+        'Öffne <strong>lbs1-salzburg.connex.schule</strong> in <strong>Safari</strong>.',
         'Tippe unten auf <strong>Teilen</strong> – das Quadrat mit dem Pfeil nach oben <span aria-hidden="true">⬆️</span>.',
         'Scrolle nach unten und tippe auf <strong>„Zum Home-Bildschirm“</strong>.',
         'Siehst du den Schalter <strong>„Als Web-App öffnen“</strong>, lass ihn <strong>eingeschaltet</strong> – sonst öffnet sich CONNEX in Safari mit Adressleiste.',
         'Tippe oben rechts auf <strong>„Hinzufügen“</strong>. Fertig – CONNEX ist jetzt auf deinem Home-Bildschirm.',
     ]],
     'samsung' => ['Samsung Internet', [
-        'Öffne <strong>connex.infinisync.at</strong> in <strong>Samsung Internet</strong>.',
+        'Öffne <strong>lbs1-salzburg.connex.schule</strong> in <strong>Samsung Internet</strong>.',
         'Tippe unten auf das <strong>Menü ☰</strong>.',
         'Tippe auf <strong>„Seite hinzufügen zu“</strong> → <strong>„Startbildschirm“</strong>.',
         'Bestätige mit <strong>„Hinzufügen“</strong>.',
     ]],
     'desktop' => ['Computer (Chrome / Edge)', [
-        'Öffne <strong>connex.infinisync.at</strong> in <strong>Chrome</strong> oder <strong>Edge</strong>.',
+        'Öffne <strong>lbs1-salzburg.connex.schule</strong> in <strong>Chrome</strong> oder <strong>Edge</strong>.',
         'Klicke rechts in der <strong>Adressleiste</strong> auf das Symbol <strong>„App installieren“</strong> (Bildschirm mit Pfeil).',
         'Kein Symbol? Menü <strong>⋮</strong> bzw. <strong>…</strong> → <strong>„Streamen, speichern und teilen“</strong> / <strong>„Apps“</strong> → <strong>„CONNEX installieren“</strong>.',
         'Klicke auf <strong>„Installieren“</strong>. CONNEX öffnet sich dann in einem eigenen Fenster.',

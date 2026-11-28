@@ -1,7 +1,7 @@
 # CONNEX in den Google Play Store bringen
 
 Schritt-für-Schritt-Anleitung. Die Play-Store-App ist eine **Trusted Web Activity**: Sie zeigt die Website
-`https://connex.infinisync.at` im Vollbild an. Jedes Update der Website ist sofort auch in der App –
+`https://lbs1-salzburg.connex.schule` im Vollbild an. Jedes Update der Website ist sofort auch in der App –
 ein neues App-Paket brauchst du nur, wenn sich Name, Icon oder Farben ändern.
 
 Alles, was du hochladen musst, liegt im Ordner [`store/`](../store):
@@ -32,7 +32,7 @@ sie ändern sich gelegentlich. Plane das ein (siehe Schritt 8).
 
 Google prüft jede App. Weil CONNEX eine Anmeldung braucht, brauchen die Prüfer:innen ein eigenes Konto.
 
-1. Registriere auf <https://connex.infinisync.at/account/register/> ein Konto, z. B. Benutzername `google.review`, Name „Google Review“.
+1. Registriere auf <https://lbs1-salzburg.connex.schule/account/register/> ein Konto, z. B. Benutzername `google.review`, Name „Google Review“.
    Falls ein Schul-Code aktiv ist: kurz eintragen bzw. die Registrierung kurz öffnen.
 2. Wähle ein **eigenes, sicheres Passwort** (nicht dein Admin-Passwort!) und notiere es – du gibst es in Schritt 7 an Google weiter.
 3. Optional: Mach das Konto zur Lehrkraft (Administration → Benutzer), damit Google alle Funktionen sieht.
@@ -41,7 +41,7 @@ Google prüft jede App. Weil CONNEX eine Anmeldung braucht, brauchen die Prüfer
 
 ## 3. App-Paket mit PWABuilder erstellen
 
-1. Öffne <https://www.pwabuilder.com>, gib `https://connex.infinisync.at` ein und klicke auf **Start**.
+1. Öffne <https://www.pwabuilder.com>, gib `https://lbs1-salzburg.connex.schule` ein und klicke auf **Start**.
 2. Klicke auf **„Package For Stores“** → bei **Android** auf **„Generate Package“**.
 3. Trag Folgendes ein (alles andere so lassen):
 
@@ -51,7 +51,7 @@ Google prüft jede App. Weil CONNEX eine Anmeldung braucht, brauchen die Prüfer
 | App name | `CONNEX – LBS1 Salzburg` |
 | Launcher name | `CONNEX` |
 | App version / Version code | `1.0.0` / `1` |
-| Host | `connex.infinisync.at` |
+| Host | `lbs1-salzburg.connex.schule` |
 | Start URL | `/home/?source=app` |
 | Theme color / Background color | `#8F0C2E` |
 | Display mode | Standalone |
@@ -89,9 +89,9 @@ Dann in CONNEX: **Bereiche → Administration → Einstellungen → Android-App 
 - Paketname: `at.infinisync.connex`
 - Beide Fingerabdrücke einfügen (einer pro Zeile) → **Speichern**.
 
-Prüfen: <https://connex.infinisync.at/.well-known/assetlinks.json> muss deine beiden Fingerabdrücke zeigen.
+Prüfen: <https://lbs1-salzburg.connex.schule/.well-known/assetlinks.json> muss deine beiden Fingerabdrücke zeigen.
 Optional zusätzlich mit Googles Tester:
-`https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://connex.infinisync.at&relation=delegate_permission/common.handle_all_urls`
+`https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://lbs1-salzburg.connex.schule&relation=delegate_permission/common.handle_all_urls`
 
 > Siehst du in der installierten App oben trotzdem eine Adressleiste, stimmt meist ein Fingerabdruck nicht.
 
@@ -141,7 +141,7 @@ CONNEX ist ein Schulprojekt und kein offizielles Angebot der LBS1 Salzburg.
 Handy-Screenshots `store/screenshots/play-1-feed.png` bis `play-4-bereiche.png` (in dieser Reihenfolge).
 
 **Store-Einstellungen:** Kategorie **Bildung**, Tags z. B. *Bildung, Soziale Netzwerke, Produktivität*.
-Kontakt-E-Mail: `info@infinisync.at`, Website: `https://connex.infinisync.at`.
+Kontakt-E-Mail: `info@infinisync.at`, Website: `https://lbs1-salzburg.connex.schule`.
 
 ---
 
@@ -151,7 +151,7 @@ Play Console → **Richtlinie → App-Inhalte**. So kannst du antworten:
 
 | Formular | Antwort |
 |---|---|
-| **Datenschutzerklärung** | `https://connex.infinisync.at/legal/datenschutz/` |
+| **Datenschutzerklärung** | `https://lbs1-salzburg.connex.schule/legal/datenschutz/` |
 | **Werbung** | Nein, die App enthält keine Werbung |
 | **App-Zugriff** | „Alle oder einige Funktionen sind eingeschränkt“ → Anleitung: *„Auf der Startseite ‚Anmelden‘ tippen und mit folgendem Konto anmelden.“* + Benutzername und Passwort aus Schritt 2 |
 | **Einstufung des Inhalts** | Kategorie *Soziale Netzwerke / Kommunikation*. Nutzer:innen können miteinander kommunizieren und Inhalte teilen: **Ja**. Standort teilen: **Nein**. Käufe: **Nein**. Gewalt, Sexualität, Glücksspiel usw.: **Nein**. |

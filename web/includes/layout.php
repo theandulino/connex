@@ -167,7 +167,7 @@ function layout_end(): void
             <a href="<?= e(url('/legal/datenschutz/')) ?>">Datenschutz</a>
             <a href="<?= e(url('/help/')) ?>">Hilfe</a>
         </span>
-        <a href="https://infinisync.at/" target="_blank" rel="noopener">made by Andreas Astner</a>
+        <a href="https://connex.schule/" target="_blank" rel="noopener">made by Andreas Astner</a>
     </div>
 </footer>
 

@@ -17,7 +17,7 @@ layout_start('Impressum', ['back' => url('/legal/')]);
     <h2>Kontakt</h2>
     <p>
         E-Mail: info@infinisync.at<br>
-        Web: <a href="https://infinisync.at/" target="_blank" rel="noopener">infinisync.at</a>
+        Web: <a href="https://connex.schule/" target="_blank" rel="noopener">connex.schule</a>
     </p>
 
     <h2>Projekt</h2>
