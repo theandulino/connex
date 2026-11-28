@@ -65,6 +65,13 @@ switch ($action) {
         live_scope([$meId]);
         json_out(['ok' => true]);
 
+    case 'push_log':
+        // Enabling failed on a device: note why (server log), so it can be fixed.
+        if (is_post()) {
+            error_log('[CONNEX push] user ' . $meId . ': ' . str_cut(input('msg'), 300) . ' | ' . str_cut((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 160));
+        }
+        json_out(['ok' => true]);
+
     case 'push_test':
         if (!is_post()) {
             json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);

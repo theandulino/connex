@@ -834,6 +834,11 @@
   const b64uToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
   const bytesToB64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const pushKey = () => document.querySelector('[data-push]')?.dataset.key || document.querySelector('[data-push-on][data-key]')?.dataset.key || '';
+  // A device subscription belongs to the account that switched it on (shared PCs, account switch).
+  const uid = body.dataset.uid || '';
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } return ''; };
+  const pushIsMine = (sub) => !!sub && !!uid && ls('connex-push-owner') === uid;
+  const pushLog = (msg) => postJSON(api({ action: 'push_log' }), { msg: String(msg).slice(0, 300) }).catch(() => {});
 
   function swReady() {
     return Promise.race([
@@ -850,7 +855,8 @@
   async function saveSub(sub) {
     const j = sub.toJSON();
     await postJSON(api({ action: 'push_subscribe' }), { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
-    try { localStorage.setItem('connex-push-sync', new Date().toDateString()); } catch { /* ignore */ }
+    ls('connex-push-sync', new Date().toDateString());
+    ls('connex-push-owner', uid);
   }
 
   async function pushEnable() {
@@ -862,12 +868,27 @@
         ? 'Benachrichtigungen sind für CONNEX blockiert. Erlaube sie in den Einstellungen deines Browsers bzw. Handys.'
         : 'Du hast die Benachrichtigungen nicht erlaubt.');
     }
-    const reg = await swReady();
-    let sub = await reg.pushManager.getSubscription();
-    const subKey = sub?.options?.applicationServerKey;
-    if (sub && subKey && bytesToB64u(subKey) !== key) { await sub.unsubscribe(); sub = null; }
-    sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
-    await saveSub(sub);
+    let sub;
+    try {
+      const reg = await swReady();
+      sub = await reg.pushManager.getSubscription();
+      const subKey = sub?.options?.applicationServerKey;
+      if (sub && subKey && bytesToB64u(subKey) !== key) { await sub.unsubscribe(); sub = null; }
+      sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
+    } catch (err) {
+      pushLog(`${err.name}: ${err.message}`);
+      if (err.name === 'AbortError' || /push service/i.test(err.message)) {
+        throw new Error('Dein Gerät konnte sich nicht beim Push-Dienst anmelden. Häufige Gründe: Energie- oder Datensparmodus, kein Google-Konto/keine Google-Dienste am Handy, oder ein Browser ohne Push. Probier es in Chrome und ohne Sparmodus noch einmal.');
+      }
+      if (err.name === 'NotAllowedError') throw new Error('Benachrichtigungen sind für CONNEX blockiert. Erlaube sie in den Einstellungen deines Browsers bzw. Handys.');
+      throw new Error(`Einschalten hat nicht geklappt (${err.message || err.name}).`);
+    }
+    try {
+      await saveSub(sub);
+    } catch (err) {
+      pushLog(`save: ${err.message}`);
+      throw err;
+    }
   }
 
   async function renderPushBox() {
@@ -889,8 +910,8 @@
       return;
     }
     const sub = await currentSub();
-    if (sub && Notification.permission === 'granted') {
-      set('✓ Auf diesem Gerät eingeschaltet.', 'ok');
+    if (sub && Notification.permission === 'granted' && pushIsMine(sub)) {
+      set('✓ Auf diesem Gerät für dein Konto eingeschaltet.', 'ok');
       show('[data-push-test]', true); show('[data-push-off]', true);
     } else {
       set('Auf diesem Gerät ausgeschaltet.');
@@ -902,8 +923,8 @@
     const cta = document.querySelector('[data-push-cta]');
     if (!cta) return;
     let dismissed = false;
-    try { dismissed = localStorage.getItem('connex-push-cta') === '1'; } catch { /* ignore */ }
-    cta.hidden = !(pushSupported && Notification.permission === 'default' && !dismissed && !(await currentSub()));
+    dismissed = ls('connex-push-cta') === uid;
+    cta.hidden = !(pushSupported && Notification.permission !== 'denied' && !dismissed && !pushIsMine(await currentSub()));
   }
 
   document.addEventListener('click', async (e) => {
@@ -924,12 +945,13 @@
           await postJSON(api({ action: 'push_unsubscribe' }), { endpoint: sub.endpoint }).catch(() => {});
           await sub.unsubscribe();
         }
+        ls('connex-push-owner', null);
         toast('Benachrichtigungen auf diesem Gerät ausgeschaltet.');
       } else if (test) {
         const res = await postJSON(api({ action: 'push_test' }), {});
         toast(res.sent ? 'Test gesendet – gleich sollte eine Benachrichtigung kommen.' : 'Kein Gerät erreicht. Schalte die Benachrichtigungen bitte neu ein.', res.sent ? 'success' : 'error');
       } else if (later) {
-        try { localStorage.setItem('connex-push-cta', '1'); } catch { /* ignore */ }
+        ls('connex-push-cta', uid);
       }
     } catch (err) {
       toast(err.message, 'error');
@@ -943,11 +965,26 @@
   renderPushCta();
 
   // Once a day: tell the server this device's subscription again (it may change or get lost).
-  if (pushSupported && body.classList.contains('has-tabbar') && Notification.permission === 'granted') {
-    let synced = '';
-    try { synced = localStorage.getItem('connex-push-sync') || ''; } catch { /* ignore */ }
-    if (synced !== new Date().toDateString()) currentSub().then((sub) => sub && saveSub(sub)).catch(() => {});
+  if (pushSupported && body.classList.contains('has-tabbar') && Notification.permission === 'granted' && ls('connex-push-sync') !== new Date().toDateString()) {
+    currentSub().then((sub) => pushIsMine(sub) && saveSub(sub)).catch(() => {});
   }
+
+  // Logging out: this device stops receiving this account's notifications (the next person
+  // who signs in here switches them on for themselves — one tap, no new browser prompt).
+  document.addEventListener('submit', async (e) => {
+    const form = e.target;
+    if (!form.action || !form.action.includes('/account/logout/') || form.dataset.pushDone) return;
+    e.preventDefault();
+    form.dataset.pushDone = '1';
+    try {
+      const sub = await Promise.race([currentSub(), new Promise((r) => setTimeout(() => r(null), 1500))]);
+      if (pushIsMine(sub)) {
+        await Promise.race([postJSON(api({ action: 'push_unsubscribe' }), { endpoint: sub.endpoint }), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+      }
+    } catch { /* log out anyway */ }
+    ls('connex-push-owner', null);
+    form.submit();
+  });
 
   // A notification arrived while CONNEX is open and visible: show it inside the app instead.
   if ('serviceWorker' in navigator) {
