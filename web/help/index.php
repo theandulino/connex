@@ -8,7 +8,8 @@ $user = current_user();
 $guides = [
     ['start', 'info', 'Was ist CONNEX?', [
         'CONNEX ist die App deiner Schule: Neuigkeiten, Chat, Lernmaterial, Stundenplan und Schulbücher an einem Ort.',
-        'Unten (am Handy) bzw. oben (am Computer) findest du die 5 Hauptbereiche: <strong>Feed</strong>, <strong>Bereiche</strong>, <strong>Chat</strong>, <strong>Freunde</strong> und <strong>MyLBS</strong> (dein Profil).',
+        'Unten (am Handy) bzw. oben (am Computer) findest du die 4 Hauptbereiche: <strong>Feed</strong>, <strong>Bereiche</strong> (alle Funktionen), <strong>Chat</strong> (mit deinen Freunden) und <strong>MyLBS</strong> (dein Profil).',
+        'Die Navigation am Handy sieht wie Glas aus („Liquid Glass“). Lieber schlicht? <strong>MyLBS → Einstellungen → Navigation am Handy → Normal</strong>.',
         'Alles, was du postest, sehen nur angemeldete Mitglieder deiner Schule.',
     ], ''],
     ['install', 'phone', 'CONNEX als App aufs Handy holen', [
@@ -33,6 +34,51 @@ $guides = [
         'Such nach Namen oder Klasse und tippe auf <strong>„Hinzufügen“</strong>.',
         'Sobald die andere Person annimmt, könnt ihr im <strong>Chat</strong> schreiben. Neue Nachrichten und Freundschaftsanfragen zeigt dir eine rote Zahl; deine Freunde findest du ganz oben im Chat.',
     ], 'Chats sind privat – nur ihr beide könnt sie lesen.'],
+    ['groups', 'group', 'Klassenchat, Gruppen, Fotos und Sprachnachrichten', [
+        'Hast du in den Einstellungen deine <strong>Klasse</strong> eingetragen, bist du automatisch im <strong>Klassenchat</strong> (Chat → „Klasse …“).',
+        'Eigene Gruppe: <strong>Chat → Neue Gruppe</strong>, Namen eingeben, Freund:innen auswählen. Über das <strong>i</strong> oben rechts siehst du die Mitglieder, kannst Leute hinzufügen, die Gruppe stummschalten oder verlassen.',
+        'Im Chat schickst du mit dem <strong>Kamera-Symbol</strong> ein Foto. Ist das Textfeld leer, wird der Senden-Knopf zum <strong>Mikrofon</strong>: antippen, sprechen, auf Senden tippen.',
+        '<strong>Lange auf eine Nachricht drücken</strong> (am Computer: Doppelklick) → mit einem Emoji reagieren oder die eigene Nachricht für alle löschen.',
+        'Zwei Haken <strong>✓✓</strong> heißen: gelesen (in Gruppen: von allen).',
+    ], ''],
+    ['termine', 'bell', 'Termine, Hausaufgaben und Erinnerungen', [
+        'Öffne <strong>Bereiche → Termine</strong>. Dort stehen die Termine deiner Klasse und der ganzen Schule.',
+        'Mit <strong>+</strong> trägst du Hausaufgaben, Tests, Schularbeiten oder Abgaben ein – alle in deiner Klasse sehen sie.',
+        'Erledigt? Tippe auf den <strong>Kreis</strong> rechts – dann wirst du daran nicht mehr erinnert.',
+        'Am Abend vorher bekommst du eine <strong>Erinnerung</strong> aufs Handy. Fällt morgen eine Stunde aus oder ändert sich der Raum, meldet CONNEX das auch (dafür im Stundenplan deine Klasse wählen).',
+    ], 'Schultermine wie Elternsprechtag oder Ausflüge tragen Lehrkräfte und Admins ein.'],
+    ['poll', 'chart', 'Umfrage starten', [
+        'Schreib im <strong>Feed</strong> deine Frage, z. B. „Wann treffen wir uns zum Lernen?“.',
+        'Tippe auf das <strong>Diagramm-Symbol</strong> neben dem Foto-Knopf und trag 2–6 Antworten ein. Wenn mehrere Antworten erlaubt sein sollen, setz das Häkchen.',
+        'Nach dem Abstimmen siehst du das Ergebnis – es ändert sich live, wenn andere abstimmen. Nochmal tippen nimmt deine Stimme zurück.',
+    ], ''],
+    ['brett', 'pin', 'Schwarzes Brett und Fahrgemeinschaften', [
+        'Öffne <strong>Bereiche → Schwarzes Brett</strong>.',
+        'Unten legst du einen Eintrag an: verkaufen, verschenken, suchen, verloren, gefunden oder <strong>Fahrgemeinschaft</strong> (mit Zeit und Strecke) – gern mit Foto.',
+        'Interesse? Schreib eine <strong>Antwort</strong> unter den Eintrag – die Person bekommt eine Benachrichtigung.',
+        'Weg oder erledigt? Tippe in deinem Eintrag auf <strong>„Als erledigt markieren“</strong>.',
+    ], ''],
+    ['speiseplan', 'food', 'Speiseplan', [
+        'Unter <strong>Bereiche → Speiseplan</strong> siehst du, was es in der Kantine und im Internat gibt. Das heutige Mittagessen steht auch direkt auf der Bereiche-Seite.',
+        'Lehrkräfte und Admins tragen den Plan über das <strong>Stift-Symbol</strong> ein.',
+    ], ''],
+    ['karteikarten', 'cards', 'Karteikarten lernen', [
+        'Öffne <strong>Bereiche → Karteikarten</strong> und leg einen Stapel an. Viele Karten auf einmal: eine pro Zeile, „Vorderseite ; Rückseite“ (auch aus Excel kopierbar).',
+        'Tippe auf <strong>„Lernen“</strong>, dreh die Karte um und sag ehrlich: <strong>Nochmal</strong>, <strong>Schwer</strong> oder <strong>Gewusst</strong>.',
+        'Was du kannst, kommt erst nach Tagen wieder; was du nicht kannst, gleich nochmal. So lernst du mit wenig Zeit am meisten.',
+        'Mit „Mit meiner Klasse teilen“ können alle aus deiner Klasse deinen Stapel lernen (jede:r mit eigenem Fortschritt).',
+    ], ''],
+    ['noten', 'grade', 'Notenrechner und Lern-Timer', [
+        '<strong>Bereiche → Notenrechner:</strong> Fach anlegen, Noten eintragen – du siehst sofort den Schnitt. Schularbeiten zählen doppelt. Die Noten bleiben nur auf deinem Gerät.',
+        '<strong>Bereiche → Lern-Timer:</strong> 25 Minuten konzentriert lernen, dann 5 Minuten Pause (nach 4 Runden eine lange Pause). Die Zeiten kannst du ändern.',
+        'Im <strong>Lernhilfe-Call</strong> gibt es den Timer für alle: auf <strong>Timer</strong> tippen und starten – alle sehen dieselbe Zeit.',
+    ], ''],
+    ['arbeitsblaetter', 'sheet', 'Arbeitsblätter ausfüllen (und erstellen)', [
+        'Öffne <strong>Bereiche → Arbeitsblätter</strong>. Blätter deiner Lehrkräfte füllst du direkt auf dem Blatt aus – es wird beim Tippen automatisch gespeichert.',
+        'Fertig? Tippe auf <strong>„Abgeben“</strong>. Danach siehst du – wenn die Lehrkraft es erlaubt – was richtig war, und später die Bewertung.',
+        '<strong>Für Lehrkräfte:</strong> Blatt als Foto oder PDF hochladen, dann mit Finger oder Maus Rechtecke dorthin ziehen, wo die Antworten hinkommen. Hohe Rechtecke werden mehrzeilig, kleine Quadrate zu Kästchen zum Ankreuzen. Bei Lösungen kannst du Alternativen mit | trennen (z. B. „Volt|V“).',
+        '<strong>„Veröffentlichen“</strong> schickt das Blatt an die Klasse; die Abgabefrist erscheint automatisch in Termine. Unter <strong>„Abgaben“</strong> siehst du, wer fertig ist, mit automatischer Punktezahl.',
+    ], ''],
     ['books', 'library', 'Schulbücher (digi4school) verwenden', [
         'Öffne <strong>Bereiche → Schulbücher</strong>. Bücher, die deine Lehrkraft für deine Klasse eingetragen hat, sind schon da – tippe einfach auf <strong>„Öffnen“</strong>.',
         'Beim ersten Mal meldest du dich auf der digi4school-Seite mit deinem <strong>digi4school-Konto</strong> an (nicht mit deinem CONNEX-Passwort).',
