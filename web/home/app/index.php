@@ -28,12 +28,14 @@ $tiles = [
     ['/home/app/lernhilfe/', 'video', 'Lernhilfe', $openRooms ? ($openRooms === 1 ? '1 offener Lernraum' : "$openRooms offene Lernräume") . ' per Videocall.' : 'Gemeinsam per Videocall lernen.'],
     ['/home/app/mylbs/mylessons/', 'calendar', 'Stundenplan', 'Dein Stundenplan – direkt aus WebUntis.'],
     ['/home/app/termine/', 'bell', 'Termine', 'Hausaufgaben, Tests, Schularbeiten und Schultermine – mit Erinnerung.'],
+    ['/home/app/speiseplan/', 'food', 'Speiseplan', ($lunch = menu_today()) ? 'Heute: ' . str_cut(str_replace("\n", ', ', $lunch['text']), 70) : 'Was es diese Woche in Kantine und Internat gibt.'],
+    ['/home/app/brett/', 'pin', 'Schwarzes Brett', 'Bücher & Werkzeug, Fundsachen, Fahrgemeinschaften zum Lehrgang.'],
 ];
 if (is_admin($me)) {
     $tiles[] = ['/home/app/admin/', 'shield', 'Administration', 'Benutzer, Meldungen und Einstellungen.'];
 }
 
-layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help', 'events']]);
+layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help', 'events', 'menu']]);
 ?>
 <div class="page-head"><div><h1>Bereiche</h1><p>Alles, was CONNEX für deinen Schulalltag kann.</p></div></div>
 

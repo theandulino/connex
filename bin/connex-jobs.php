@@ -7,7 +7,7 @@
  *  2. Timetable changes from WebUntis (cancelled lessons, substitutions, room changes)
  *     for today and tomorrow → push to everybody in that class.
  *
- * --force runs everything regardless of the time of day (for testing).
+ * --force runs everything regardless of the time of day, --days=N looks N days ahead (testing).
  */
 declare(strict_types=1);
 
@@ -73,7 +73,13 @@ if ($force || $hm >= 530 && $hm < 2130) {
          WHERE banned = 0 AND untis_class_id IS NOT NULL AND untis_class_id > 0 AND untis_server IS NOT NULL
          GROUP BY untis_server, untis_school, untis_class_id"
     );
-    $until = strtotime('tomorrow') + 86400;   // end of tomorrow
+    $ahead = 2;   // today + tomorrow
+    foreach ($argv as $a) {
+        if (preg_match('/^--days=(\d{1,2})$/', $a, $x)) {
+            $ahead = max(1, (int) $x[1]);
+        }
+    }
+    $until = strtotime('today') + 86400 * $ahead;
     foreach ($classes as $c) {
         $key = $c['untis_server'] . '|' . $c['untis_school'] . '|' . $c['untis_class_id'];
         try {
@@ -108,7 +114,7 @@ if ($force || $hm >= 530 && $hm < 2130) {
             continue;
         }
         $lines = array_map(function ($l) {
-            $day = date('Y-m-d', $l['start_at']) === date('Y-m-d') ? 'Heute' : 'Morgen';
+            $day = event_day_label((int) $l['start_at']);
             $when = $day . ' ' . date('H:i', $l['start_at']) . '–' . date('H:i', $l['end_at']);
             if ($l['cancelled']) {
                 return "$when: {$l['subject']} entfällt";
@@ -130,7 +136,7 @@ if ($force || $hm >= 530 && $hm < 2130) {
         // Their stored timetable is refreshed with the next page visit.
         q_exec('UPDATE users SET untis_synced_at = 0 WHERE untis_server = ? AND untis_school = ? AND untis_class_id = ?', [$c['untis_server'], $c['untis_school'], $c['untis_class_id']]);
         $liveUsers = array_merge($liveUsers, $users);
-        $log("Stundenplan $key: " . count($new) . ' Änderung(en) an ' . count($users) . ' Personen');
+        $log("Stundenplan $key: " . count($new) . ' Änderung(en) an ' . count($users) . ' Personen — ' . implode(' | ', $lines));
     }
     q_exec('DELETE FROM untis_alerts WHERE starts_at < ?', [time() - 3 * 86400]);
 }

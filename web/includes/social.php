@@ -21,6 +21,51 @@ function render_post_images(int $postId): string
     return $html . '</div>';
 }
 
+const POLL_MAX_OPTIONS = 6;
+
+/** Poll of a post (or null): ['multi' => bool, 'options' => [[id, label, votes, mine]], 'total' => voters, 'voted' => bool] */
+function fetch_poll(int $postId, int $meId): ?array
+{
+    $poll = q_one('SELECT * FROM polls WHERE post_id = ?', [$postId]);
+    if (!$poll) {
+        return null;
+    }
+    $options = q_all(
+        'SELECT o.id, o.label, (SELECT COUNT(*) FROM poll_votes v WHERE v.option_id = o.id) AS votes,
+                (SELECT 1 FROM poll_votes v WHERE v.option_id = o.id AND v.user_id = ?) AS mine
+         FROM poll_options o WHERE o.post_id = ? ORDER BY o.sort, o.id',
+        [$meId, $postId]
+    );
+    $total = (int) q_val('SELECT COUNT(DISTINCT user_id) FROM poll_votes WHERE post_id = ?', [$postId]);
+    return ['multi' => (bool) $poll['multi'], 'options' => $options, 'total' => $total, 'voted' => (bool) array_filter(array_column($options, 'mine'))];
+}
+
+/** Counts for live updates: [option id => votes] + voters */
+function poll_counts(int $postId): array
+{
+    $counts = [];
+    foreach (q_all('SELECT o.id, (SELECT COUNT(*) FROM poll_votes v WHERE v.option_id = o.id) AS n FROM poll_options o WHERE o.post_id = ?', [$postId]) as $r) {
+        $counts[(int) $r['id']] = (int) $r['n'];
+    }
+    return ['counts' => $counts, 'total' => (int) q_val('SELECT COUNT(DISTINCT user_id) FROM poll_votes WHERE post_id = ?', [$postId])];
+}
+
+function render_poll(int $postId, array $poll, string $back): string
+{
+    $max = max(1, ...array_map(fn($o) => (int) $o['votes'], $poll['options']));
+    $sum = max(1, array_sum(array_map(fn($o) => (int) $o['votes'], $poll['options'])));
+    $h = '<form class="poll' . ($poll['voted'] ? ' voted' : '') . '" method="post" action="' . e(url('/api/', ['action' => 'vote'])) . '" data-poll="' . $postId . '">'
+        . csrf_field() . '<input type="hidden" name="post" value="' . $postId . '"><input type="hidden" name="back" value="' . e($back) . '#post-' . $postId . '">';
+    foreach ($poll['options'] as $o) {
+        $pct = (int) round((int) $o['votes'] / $sum * 100);
+        $h .= '<button class="poll-opt' . ($o['mine'] ? ' mine' : '') . ((int) $o['votes'] === $max && (int) $o['votes'] > 0 ? ' lead' : '') . '" name="option" value="' . (int) $o['id'] . '" data-opt="' . (int) $o['id'] . '" style="--p:' . $pct . '%">'
+            . '<span class="poll-check">' . icon('check') . '</span><span class="poll-label">' . e($o['label']) . '</span><span class="poll-pct">' . $pct . ' %</span></button>';
+    }
+    $h .= '<div class="poll-meta"><span class="poll-total">' . $poll['total'] . ' ' . ($poll['total'] === 1 ? 'Stimme' : 'Stimmen') . '</span>'
+        . ($poll['multi'] ? ' · mehrere Antworten möglich' : '') . '<span class="poll-hint"> · tippe auf eine Antwort, um das Ergebnis zu sehen</span></div>';
+    return $h . '</form>';
+}
+
 function fetch_posts(string $where = '1=1', array $params = [], int $limit = 20, int $beforeId = 0): array
 {
     $me = user_id();
@@ -74,6 +119,7 @@ function render_post(array $p, bool $allComments = false, string $back = '/home/
         </div>
         <?php if ($p['body'] !== ''): ?><div class="post-body"><?= rich_text($p['body']) ?></div><?php endif; ?>
         <?= render_post_images((int) $p['id']) ?>
+        <?php if ($poll = fetch_poll((int) $p['id'], (int) ($me['id'] ?? 0))): ?><?= render_poll((int) $p['id'], $poll, $back) ?><?php endif; ?>
         <div class="post-actions">
             <form method="post" action="<?= e(url('/api/', ['action' => 'like'])) ?>" class="like-form">
                 <?= csrf_field() ?>

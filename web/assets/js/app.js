@@ -75,6 +75,20 @@
     drop?.addEventListener('animationend', () => drop.classList.remove('moving'));
   }
 
+  /* ---------- Schwarzes Brett: car pools ask "when" instead of a price ---------- */
+  const boardForm = document.querySelector('[data-board-form]');
+  if (boardForm) {
+    const sync = () => {
+      const ride = boardForm.querySelector('input[name=kind]:checked')?.value === 'ride';
+      boardForm.querySelectorAll('[data-ride]').forEach((n) => { n.hidden = !ride; });
+      boardForm.querySelectorAll('[data-not-ride]').forEach((n) => { n.hidden = ride; });
+      const when = boardForm.querySelector('[name=ride_at]');
+      if (when) when.required = ride;
+    };
+    boardForm.addEventListener('change', sync);
+    sync();
+  }
+
   /* ---------- Termine: tick off homework without reloading ---------- */
   document.addEventListener('submit', async (e) => {
     const form = e.target.closest?.('form[data-event-done]');
@@ -188,7 +202,48 @@
     if (patch?.like) {
       document.querySelectorAll(`#post-${Number(patch.like.post)} .like-count`).forEach((el) => { el.textContent = patch.like.count; });
     }
+    if (patch?.poll) document.querySelectorAll(`.poll[data-poll="${Number(patch.poll.post)}"]`).forEach((f) => paintPoll(f, patch.poll));
   }
+  /* Poll results: bars, percentages, my answers */
+  function paintPoll(form, data) {
+    const sum = Math.max(1, Object.values(data.counts || {}).reduce((a, b) => a + b, 0));
+    const max = Math.max(0, ...Object.values(data.counts || {}));
+    form.querySelectorAll('.poll-opt').forEach((b) => {
+      const n = data.counts?.[b.dataset.opt] ?? 0;
+      const pct = Math.round((n / sum) * 100);
+      b.style.setProperty('--p', `${pct}%`);
+      b.querySelector('.poll-pct').textContent = `${pct} %`;
+      b.classList.toggle('lead', n > 0 && n === max);
+      if (data.mine) b.classList.toggle('mine', data.mine.includes(Number(b.dataset.opt)));
+    });
+    if (data.mine) form.classList.toggle('voted', data.mine.length > 0);
+    const t = form.querySelector('.poll-total');
+    if (t) t.textContent = `${data.total} ${data.total === 1 ? 'Stimme' : 'Stimmen'}`;
+  }
+  document.addEventListener('submit', async (e) => {
+    const form = e.target.closest?.('form.poll');
+    if (!form) return;
+    e.preventDefault();
+    const fd = new FormData(form);
+    fd.set('option', e.submitter?.value || '');
+    try {
+      paintPoll(form, await postJSON(form.action, fd));
+    } catch (err) { toast(err.message, 'error'); }
+  });
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-poll-toggle]');
+    if (!t) return;
+    const ed = document.getElementById(t.getAttribute('aria-controls'));
+    ed.open = !ed.open;
+    t.classList.toggle('on', ed.open);
+    if (ed.open) ed.querySelector('input')?.focus();
+    else ed.querySelectorAll('input[type=text]').forEach((i) => { i.value = ''; });
+  });
+  document.addEventListener('input', (e) => {
+    // Next answer field appears once the one before is filled in.
+    const i = e.target.closest?.('.poll-fields input[type=text]');
+    if (i?.value && i.nextElementSibling?.matches('[data-more]')) i.nextElementSibling.classList.add('shown');
+  });
   const live = body.dataset.live === '1';
   let rev = body.dataset.rev || '';
   let lastRefresh = Date.now();

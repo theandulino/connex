@@ -14,7 +14,15 @@ if (is_post()) {
     if ($do === 'post') {
         $body = input('body');
         $photos = uploaded_files('images');
-        if (($body === '' && !$photos) || str_len($body) > POST_MAX) {
+        $pollOptions = array_slice(array_values(array_filter(array_map(
+            fn($o) => is_string($o) ? str_cut(trim($o), 99) : '',
+            (array) ($_POST['poll'] ?? [])
+        ), fn($o) => $o !== '')), 0, POLL_MAX_OPTIONS);
+        if ($pollOptions && count($pollOptions) < 2) {
+            flash('error', 'Eine Umfrage braucht mindestens 2 Antworten.');
+        } elseif ($pollOptions && $body === '') {
+            flash('error', 'Schreib die Frage der Umfrage in den Beitrag.');
+        } elseif (($body === '' && !$photos) || str_len($body) > POST_MAX) {
             flash('error', 'Schreib etwas oder wähle ein Foto (max. ' . POST_MAX . ' Zeichen).');
         } elseif (count($photos) > POST_MAX_IMAGES) {
             flash('error', 'Höchstens ' . POST_MAX_IMAGES . ' Fotos pro Beitrag.');
@@ -37,9 +45,15 @@ if (is_post()) {
                 }
                 flash('error', $error);
             } else {
-                db_tx(function () use ($meId, $body, $saved) {
+                db_tx(function () use ($meId, $body, $saved, $pollOptions) {
                     q_exec('INSERT INTO posts (user_id, body, created_at) VALUES (?, ?, ?)', [$meId, $body, time()]);
                     $postId = db_last_id();
+                    if ($pollOptions) {
+                        q_exec('INSERT INTO polls (post_id, multi) VALUES (?, ?)', [$postId, input('poll_multi') === '1' ? 1 : 0]);
+                        foreach ($pollOptions as $sort => $label) {
+                            q_exec('INSERT INTO poll_options (post_id, label, sort) VALUES (?, ?, ?)', [$postId, $label, $sort]);
+                        }
+                    }
                     foreach ($saved as $sort => $img) {
                         q_exec(
                             'INSERT INTO post_images (post_id, stored_name, width, height, sort) VALUES (?, ?, ?, ?, ?)',
@@ -194,8 +208,18 @@ layout_start('Feed', [
                 <input type="hidden" name="do" value="post">
                 <textarea name="body" id="composer" maxlength="<?= POST_MAX ?>" placeholder="Teile etwas mit deiner Schule…" data-autogrow data-counter="#composer-count"<?= input('compose') === '1' ? ' autofocus data-compose' : '' ?>><?= e(str_cut(input('draft'), POST_MAX - 1)) ?></textarea>
                 <div class="photo-preview" id="post-photos"></div>
+                <details class="poll-editor" id="poll-editor">
+                    <summary class="visually-hidden">Umfrage</summary>
+                    <div class="poll-fields">
+                        <?php for ($i = 1; $i <= POLL_MAX_OPTIONS; $i++): ?>
+                            <input type="text" name="poll[]" maxlength="99" placeholder="Antwort <?= $i ?><?= $i > 2 ? ' (optional)' : '' ?>" autocomplete="off"<?= $i > 3 ? ' data-more' : '' ?>>
+                        <?php endfor; ?>
+                        <label class="poll-multi"><input type="checkbox" name="poll_multi" value="1"> Mehrere Antworten erlauben</label>
+                    </div>
+                </details>
                 <div class="composer-foot">
                     <label class="icon-btn" for="post-images" title="Fotos hinzufügen" style="color:var(--brand)"><?= icon('image') ?></label>
+                    <button type="button" class="icon-btn" data-poll-toggle title="Umfrage hinzufügen" aria-controls="poll-editor" style="color:var(--brand)"><?= icon('chart') ?></button>
                     <input type="file" id="post-images" name="images[]" accept="image/*" multiple data-resize="1600" data-preview="#post-photos" data-max="<?= POST_MAX_IMAGES ?>" class="visually-hidden" aria-label="Fotos hinzufügen">
                     <span id="composer-count" style="flex:1"></span>
                     <button class="btn btn-sm"><?= icon('send') ?> Posten</button>

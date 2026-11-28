@@ -18,6 +18,18 @@ const EVENT_KINDS = [
     'other'     => ['Sonstiges', '📌', 'class'],
 ];
 
+/** Speiseplan: meals per place. */
+const MENU_MEALS = [
+    'kantine' => ['mittag' => 'Mittagessen', 'veggie' => 'Vegetarisch', 'snack' => 'Jause'],
+    'internat' => ['frueh' => 'Frühstück', 'mittag' => 'Mittagessen', 'abend' => 'Abendessen'],
+];
+
+/** Today's canteen lunch (for the Bereiche page), or null. */
+function menu_today(): ?array
+{
+    return q_one("SELECT * FROM menus WHERE place = 'kantine' AND day = ? AND meal = 'mittag'", [date('Y-m-d')]);
+}
+
 /** Classes known to CONNEX (from the profiles), naturally sorted. */
 function known_classes(): array
 {

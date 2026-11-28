@@ -52,6 +52,12 @@ function icon(string $name, string $class = ''): string
         'pause'    => '<path d="M8 5v14M16 5v14" stroke-width="3.2"/>',
         'group'    => '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0"/>',
         'smile'    => '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
+        'food'     => '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3 4-3 7v3h3"/>',
+        'pin'      => '<path d="M9 3h6l-1 6 3 3H7l3-3z"/><path d="M12 12v9"/>',
+        'cards'    => '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v11"/>',
+        'timer'    => '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4M19 5l1.5 1.5"/>',
+        'grade'    => '<path d="M4 20V10M10 20V4M16 20v-7"/><path d="M20 6l-2 2-1-1"/>',
+        'sheet'    => '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M8.5 12h7M8.5 16h4"/>',
         'more'     => '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     ];
     $svg = $paths[$name] ?? $paths['info'];

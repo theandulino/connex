@@ -503,6 +503,78 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '13')");
     }
+    if ($version < 14) {
+        // v14: polls in posts, Schwarzes Brett (board), Speiseplan (menus)
+        $db->run("CREATE TABLE IF NOT EXISTS polls (
+            post_id $int PRIMARY KEY,
+            multi $int NOT NULL DEFAULT 0,
+            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS poll_options (
+            id $pk,
+            post_id $int NOT NULL,
+            label VARCHAR(100) NOT NULL,
+            sort $int NOT NULL DEFAULT 0,
+            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS poll_votes (
+            option_id $int NOT NULL,
+            post_id $int NOT NULL,
+            user_id $int NOT NULL,
+            created_at $ts NOT NULL,
+            PRIMARY KEY (option_id, user_id),
+            FOREIGN KEY (option_id) REFERENCES poll_options(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS board_items (
+            id $pk,
+            user_id $int NOT NULL,
+            kind VARCHAR(8) NOT NULL,
+            title VARCHAR(120) NOT NULL,
+            body TEXT NULL,
+            price VARCHAR(30) NOT NULL DEFAULT '',
+            place VARCHAR(120) NOT NULL DEFAULT '',
+            ride_at $ts NULL,
+            stored_name VARCHAR(80) NULL,
+            width $int NOT NULL DEFAULT 0,
+            height $int NOT NULL DEFAULT 0,
+            done $int NOT NULL DEFAULT 0,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS board_replies (
+            id $pk,
+            item_id $int NOT NULL,
+            user_id $int NOT NULL,
+            body TEXT NOT NULL,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (item_id) REFERENCES board_items(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS menus (
+            place VARCHAR(16) NOT NULL,
+            day VARCHAR(10) NOT NULL,
+            meal VARCHAR(16) NOT NULL,
+            text VARCHAR(400) NOT NULL,
+            price VARCHAR(30) NOT NULL DEFAULT '',
+            updated_by $int NULL,
+            updated_at $ts NOT NULL,
+            PRIMARY KEY (place, day, meal)
+        )$tail");
+        foreach ([
+            'CREATE INDEX idx_poll_options ON poll_options (post_id, sort)',
+            'CREATE INDEX idx_poll_votes_post ON poll_votes (post_id, user_id)',
+            'CREATE INDEX idx_board_kind ON board_items (done, kind, id)',
+            'CREATE INDEX idx_board_replies ON board_replies (item_id, id)',
+        ] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '14')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

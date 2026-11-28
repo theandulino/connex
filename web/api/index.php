@@ -258,6 +258,31 @@ switch ($action) {
         }
         json_out(['ok' => true, 'liked' => $removed === 0, 'count' => $count]);
 
+    case 'vote':
+        if (!is_post()) {
+            json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
+        }
+        $postId = input_int('post');
+        $opt = q_one('SELECT * FROM poll_options WHERE id = ? AND post_id = ?', [input_int('option'), $postId]);
+        $poll = q_one('SELECT * FROM polls WHERE post_id = ?', [$postId]);
+        if (!$opt || !$poll) {
+            json_out(['ok' => false, 'error' => 'Diese Umfrage gibt es nicht mehr.'], 404);
+        }
+        // Tapping your answer again takes it back; with one answer only, a new choice replaces the old one.
+        if (!q_exec('DELETE FROM poll_votes WHERE option_id = ? AND user_id = ?', [$opt['id'], $meId])) {
+            if (!(int) $poll['multi']) {
+                q_exec('DELETE FROM poll_votes WHERE post_id = ? AND user_id = ?', [$postId, $meId]);
+            }
+            q_exec('INSERT INTO poll_votes (option_id, post_id, user_id, created_at) VALUES (?, ?, ?, ?)', [$opt['id'], $postId, $meId, time()]);
+        }
+        $counts = poll_counts($postId);
+        live_patch(['poll' => ['post' => $postId] + $counts]);
+        if (!str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+            redirect(input('back', '/home/'));
+        }
+        $mine = array_map(fn($r) => (int) $r['option_id'], q_all('SELECT option_id FROM poll_votes WHERE post_id = ? AND user_id = ?', [$postId, $meId]));
+        json_out(['ok' => true, 'mine' => $mine] + $counts);
+
     case 'download':
         $file = q_one('SELECT * FROM materials WHERE id = ?', [(int) ($_GET['id'] ?? 0)]);
         $path = $file ? UPLOAD_DIR . '/' . basename($file['stored_name']) : '';
@@ -287,7 +312,11 @@ switch ($action) {
         serve_image(AVATAR_DIR . '/' . $name);
 
     case 'image':
-        $table = ($_GET['kind'] ?? '') === 'post' ? 'post_images' : 'material_images';
+        $table = match ($_GET['kind'] ?? '') {
+            'post' => 'post_images',
+            'board' => 'board_items',
+            default => 'material_images',
+        };
         $img = q_one("SELECT stored_name FROM $table WHERE id = ?", [(int) ($_GET['id'] ?? 0)]);
         if (!$img || !preg_match(IMAGE_NAME_RE, $img['stored_name'])) {
             serve_not_found();
