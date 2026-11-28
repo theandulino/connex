@@ -15,9 +15,15 @@ final class Database
     private ?SQLite3 $lite = null;
     private int $changes = 0;
 
-    public function __construct()
+    /** $path: a specific SQLite file (list of schools, another school's database) instead of this school's. */
+    public function __construct(?string $path = null)
     {
-        $driver = strtolower((string) config('DB_DRIVER', 'sqlite'));
+        // Schools added later (and connex.schule itself) always have their own SQLite file in their folder;
+        // DB_DRIVER / DB_PATH from .env only apply to the first school.
+        if ($path === null && function_exists('school') && (PLATFORM_MODE || school('dir') !== '')) {
+            $path = DATA_DIR . '/connex.sqlite';
+        }
+        $driver = $path !== null ? 'sqlite' : strtolower((string) config('DB_DRIVER', 'sqlite'));
 
         if ($driver === 'mysql') {
             $this->driver = 'mysql';
@@ -36,7 +42,7 @@ final class Database
         }
 
         $this->driver = 'sqlite';
-        $path = (string) config('DB_PATH', DATA_DIR . '/connex.sqlite');
+        $path ??= (string) config('DB_PATH', DATA_DIR . '/connex.sqlite');
         if (!is_dir(dirname($path))) {
             mkdir(dirname($path), 0770, true);
         }

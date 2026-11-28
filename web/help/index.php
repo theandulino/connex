@@ -5,11 +5,12 @@ require dirname(__DIR__) . '/includes/bootstrap.php';
 $user = current_user();
 
 /** [id, icon, title, steps[], tip] */
+$me = e(school('me_label', 'Profil'));
 $guides = [
     ['start', 'info', 'Was ist CONNEX?', [
         'CONNEX ist die App deiner Schule: Neuigkeiten, Chat, Lernmaterial, Stundenplan und Schulbücher an einem Ort.',
-        'Unten (am Handy) bzw. oben (am Computer) findest du die 4 Hauptbereiche: <strong>Feed</strong>, <strong>Bereiche</strong> (alle Funktionen), <strong>Chat</strong> (mit deinen Freunden) und <strong>MyLBS</strong> (dein Profil).',
-        'Die Navigation am Handy sieht wie Glas aus („Liquid Glass“). Lieber schlicht? <strong>MyLBS → Einstellungen → Navigation am Handy → Normal</strong>.',
+        'Unten (am Handy) bzw. oben (am Computer) findest du die 4 Hauptbereiche: <strong>Feed</strong>, <strong>Bereiche</strong> (alle Funktionen), <strong>Chat</strong> (mit deinen Freunden) und <strong>' . $me . '</strong> (dein Profil).',
+        'Die Navigation am Handy sieht wie Glas aus („Liquid Glass“). Lieber schlicht? <strong>' . $me . ' → Einstellungen → Navigation am Handy → Normal</strong>.',
         'Alles, was du postest, sehen nur angemeldete Mitglieder deiner Schule.',
     ], ''],
     ['install', 'phone', 'CONNEX als App aufs Handy holen', [
@@ -19,7 +20,7 @@ $guides = [
         'Fertig! CONNEX hat jetzt ein eigenes Symbol und öffnet sich wie eine normale App – ohne Browser-Leiste.',
     ], 'Du bleibst 30 Tage angemeldet und musst dein Passwort nicht jedes Mal eingeben.'],
     ['profile', 'user', 'Profilbild und Klasse einstellen', [
-        'Tippe unten auf <strong>MyLBS</strong> und dann auf <strong>Einstellungen</strong>.',
+        'Tippe unten auf <strong>' . $me . '</strong> und dann auf <strong>Einstellungen</strong>.',
         'Bei <strong>Profilbild</strong> tippst du auf „Bild auswählen“ – du kannst ein Foto machen oder eines aus der Galerie nehmen. Es wird sofort gespeichert.',
         'Trag weiter unten deine <strong>Klasse</strong> ein (z. B. 2B) und tippe auf „Speichern“. Dann siehst du automatisch die Bücher und Materialien deiner Klasse.',
     ], 'Standortdaten aus deinem Foto werden automatisch entfernt.'],
@@ -107,7 +108,7 @@ $guides = [
         'Teile dein Passwort mit niemandem – auch nicht mit Freund:innen.',
         'Poste keine Fotos von anderen Personen ohne deren Erlaubnis.',
         'Etwas Unangenehmes gesehen? Melde es über <strong>Feedback → „Inhalt melden“</strong>. Admins kümmern sich darum.',
-        'Am Schul-PC: Melde dich am Ende ab (<strong>MyLBS → Abmelden</strong>).',
+        'Am Schul-PC: Melde dich am Ende ab (<strong>' . $me . ' → Abmelden</strong>).',
     ], ''],
 ];
 

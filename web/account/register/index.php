@@ -8,6 +8,22 @@ if (current_user()) {
 $open = setting('registration_open', '1') === '1';
 $needsCode = setting('registration_code') !== '';
 $isFirst = (int) q_val('SELECT COUNT(*) FROM users') === 0;
+
+// A new school's first account becomes its admin — only with the start link from the approval.
+$needsInvite = $isFirst && multi_school() && school('dir') !== '';
+if ($needsInvite && preg_match('/^[0-9a-f]{48}$/', (string) ($_GET['invite'] ?? ''))) {
+    $_SESSION['school_invite'] = (string) $_GET['invite'];
+}
+$inviteOk = false;
+if ($needsInvite && !empty($_SESSION['school_invite'])) {
+    $row = school_by_slug(school_slug());
+    $inviteOk = $row && !empty($row['invite_hash']) && (int) $row['invite_until'] >= time()
+        && hash_equals((string) $row['invite_hash'], hash('sha256', (string) $_SESSION['school_invite']));
+}
+if ($needsInvite && !$inviteOk) {
+    $isFirst = false;   // nobody becomes admin without the link
+    $open = false;
+}
 $errors = [];
 $v = ['username' => '', 'display_name' => '', 'email' => '', 'class_name' => ''];
 
@@ -69,9 +85,13 @@ if (is_post() && ($open || $isFirst) && rate_limited('register', 60, 3600)) {
             ]
         );
         $user = q_one('SELECT * FROM users WHERE id = ?', [db_last_id()]);
+        if ($needsInvite) {
+            platform_db()->run('UPDATE schools SET invite_hash = NULL, invite_until = NULL WHERE slug = ?', [school_slug()]);
+            unset($_SESSION['school_invite']);
+        }
         login_user($user);
         flash('success', $isFirst
-            ? 'Konto erstellt! Als erste Person bist du Admin von CONNEX.'
+            ? 'Konto erstellt! Als erste Person bist du Admin von CONNEX' . ($needsInvite ? ' für die ' . school('name') : '') . '.'
             : 'Willkommen bei CONNEX, ' . $user['display_name'] . '!');
         redirect(url('/home/'));
     }
@@ -84,10 +104,12 @@ layout_start('Registrieren', ['narrow' => true, 'back' => url('/account/login/')
         <div class="auth-head">
             <img class="app-icon" src="<?= e(url('/assets/icons/icon.svg')) ?>" alt="CONNEX" width="64" height="64">
             <h1>Konto erstellen</h1>
-            <p>Werde Teil der LBS1-Community</p>
+            <p>Werde Teil der <?= e(school('short', school('name'))) ?>-Community</p>
         </div>
 
-        <?php if (!$open && !$isFirst): ?>
+        <?php if ($needsInvite && !$inviteOk): ?>
+            <div class="alert">CONNEX für die <?= e(school('name')) ?> wird gerade eingerichtet. Das erste Konto legt die Kontaktperson der Schule mit ihrem Start-Link an – danach kannst du dich hier registrieren.</div>
+        <?php elseif (!$open && !$isFirst): ?>
             <div class="alert">Die Registrierung ist im Moment geschlossen. Bitte wende dich an die Administration.</div>
         <?php else: ?>
             <?php if ($isFirst): ?>

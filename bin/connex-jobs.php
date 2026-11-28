@@ -19,6 +19,23 @@ $_SERVER['HTTP_HOST'] ??= '';
 chdir(dirname(__DIR__) . '/web');
 require dirname(__DIR__) . '/web/includes/bootstrap.php';
 
+// Several schools: run once per school, each with its own data (CONNEX_SCHOOL=<slug>).
+if (multi_school() && !getenv('CONNEX_SCHOOL')) {
+    foreach (schools_active() as $school) {
+        $proc = proc_open(
+            array_merge([PHP_BINARY, __FILE__], array_slice($argv, 1)),
+            [1 => STDOUT, 2 => STDERR],
+            $pipes,
+            null,
+            array_merge(getenv(), ['CONNEX_SCHOOL' => $school['slug']])
+        );
+        if (is_resource($proc)) {
+            proc_close($proc);
+        }
+    }
+    exit(0);
+}
+
 $force = in_array('--force', $argv, true);
 $lock = fopen(DATA_DIR . '/jobs.lock', 'c');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
@@ -27,7 +44,7 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
 
 $hm = (int) date('Gi');   // e.g. 1730
 $liveUsers = [];          // whose open pages should refresh
-$log = fn(string $m) => fwrite(STDOUT, date('H:i:s') . " $m\n");
+$log = fn(string $m) => fwrite(STDOUT, date('H:i:s') . ' [' . school_slug() . "] $m\n");
 
 /* ---------- 1. reminders for tomorrow (from 17:00) ---------- */
 if ($force || $hm >= 1700 && $hm < 2200) {

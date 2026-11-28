@@ -28,10 +28,11 @@ function untis_connected(array $user): bool
 /** The school preset for this CONNEX installation (changeable in .env). */
 function untis_default_school(): array
 {
+    // set per school (admin → Einstellungen → Schule); empty = everyone searches their school
     return [
-        'server' => strtolower((string) config('UNTIS_SERVER', 'lbs1-salzburg.webuntis.com')),
-        'school' => (string) config('UNTIS_SCHOOL', 'lbs1-salzburg'),
-        'name' => (string) config('UNTIS_SCHOOL_NAME', 'LBS 1 Salzburg'),
+        'server' => strtolower(school('untis_server')),
+        'school' => school('untis_school'),
+        'name' => school('untis_name', school('name')),
     ];
 }
 

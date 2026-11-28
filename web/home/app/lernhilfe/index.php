@@ -39,7 +39,7 @@ if (is_post()) {
     } elseif ((int) q_val('SELECT COUNT(*) FROM help_rooms WHERE user_id = ? AND created_at > ?', [$meId, time() - 86400]) >= 10) {
         $error = 'Du hast heute schon viele Einträge erstellt.';
     } else {
-        $slug = 'CONNEX-LBS1-' . bin2hex(random_bytes(6));
+        $slug = 'CONNEX-' . bin2hex(random_bytes(6));
         q_exec(
             'INSERT INTO help_rooms (user_id, kind, subject, title, description, room_slug, starts_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [$meId, $kind, $subject, $title, $desc, $slug, $startsAt, time()]

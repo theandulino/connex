@@ -1127,7 +1127,7 @@
     if (!e.target.closest('[data-dismiss-onboarding]')) return;
     document.querySelectorAll('[data-onboarding]').forEach((box) => { box.hidden = true; });
     try { localStorage.setItem('connex-onboarding-hidden', '1'); } catch { /* ignore */ }
-    toast('Ausgeblendet. Hilfe findest du jederzeit unter MyLBS → Hilfe.');
+    toast('Ausgeblendet. Hilfe findest du jederzeit im Menü unter „Hilfe“.');
   });
 
   /* ---------- "Link einfügen" buttons (clipboard) ---------- */

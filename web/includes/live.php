@@ -115,7 +115,9 @@ function live_secret(): string
     if ($secret !== null) {
         return $secret;
     }
-    $file = DATA_DIR . '/live.key';
+    // One key for the whole installation (the WebSocket service serves every school);
+    // the school is part of every signed message, so nothing is valid at another school.
+    $file = DATA_ROOT . '/live.key';
     if (!is_file($file)) {
         $fp = @fopen($file, 'x');   // only one process may create it
         if ($fp) {
@@ -134,18 +136,23 @@ function live_secret(): string
 /** Token that lets this user's browser open the WebSocket (valid 24 h). */
 function live_token(int $userId): string
 {
-    $payload = $userId . '.' . (time() + 86400);
+    $payload = school_slug() . '.' . $userId . '.' . (time() + 86400);
     return $payload . '.' . substr(hash_hmac('sha256', 'ws|' . $payload, live_secret()), 0, 32);
 }
 
-/** User id from a token, or null if it is forged or expired. */
-function live_token_user(string $token): ?int
+/** [school, user id] from a token, or null if it is forged or expired. */
+function live_token_user(string $token): ?array
 {
-    if (!preg_match('/^(\d{1,10})\.(\d{10})\.([0-9a-f]{32})$/', $token, $m)) {
-        return null;
+    if (preg_match('/^([a-z0-9-]{1,32})\.(\d{1,10})\.(\d{10})\.([0-9a-f]{32})$/', $token, $m)) {
+        $good = substr(hash_hmac('sha256', 'ws|' . $m[1] . '.' . $m[2] . '.' . $m[3], live_secret()), 0, 32);
+        return hash_equals($good, $m[4]) && (int) $m[3] >= time() ? [$m[1], (int) $m[2]] : null;
     }
-    $good = substr(hash_hmac('sha256', 'ws|' . $m[1] . '.' . $m[2], live_secret()), 0, 32);
-    return hash_equals($good, $m[3]) && (int) $m[2] >= time() ? (int) $m[1] : null;
+    // tokens from before several schools (valid for at most a day): the first school
+    if (preg_match('/^(\d{1,10})\.(\d{10})\.([0-9a-f]{32})$/', $token, $m)) {
+        $good = substr(hash_hmac('sha256', 'ws|' . $m[1] . '.' . $m[2], live_secret()), 0, 32);
+        return hash_equals($good, $m[3]) && (int) $m[2] >= time() ? [school_defaults()['slug'], (int) $m[1]] : null;
+    }
+    return null;
 }
 
 /** Address the browser connects to. */
@@ -167,10 +174,11 @@ function live_notify(bool $all, array $users = [], array $topics = ['*'], ?array
     if (!live_ws_enabled() || (!$all && !$users)) {
         return;
     }
-    $body = time() . '|' . b64u((string) json_encode(['all' => $all, 'users' => (object) $users, 'topics' => $topics, 'patch' => $patch], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    $school = school_slug();
+    $body = time() . '|' . b64u((string) json_encode(['school' => $school, 'all' => $all, 'users' => (object) $users, 'topics' => $topics, 'patch' => $patch], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     if (strlen($body) > 60000) {   // UDP limit — send without the extra data then
         $slim = array_map(fn($u) => ['badges' => $u['badges'] ?? null], $users);
-        $body = time() . '|' . b64u((string) json_encode(['all' => $all, 'users' => (object) $slim, 'topics' => $topics]));
+        $body = time() . '|' . b64u((string) json_encode(['school' => $school, 'all' => $all, 'users' => (object) $slim, 'topics' => $topics]));
     }
     $msg = $body . '|' . substr(hash_hmac('sha256', 'notify|' . $body, live_secret()), 0, 32);
     $fp = @stream_socket_client('udp://127.0.0.1:' . (int) config('WS_NOTIFY_PORT', '8091'), $errno, $errstr, 0.2);
@@ -181,17 +189,19 @@ function live_notify(bool $all, array $users = [], array $topics = ['*'], ?array
 }
 
 /** Signature that lets a browser send "typing…" from $from to $to over the WebSocket. */
-function live_typing_sig(int $from, int $to): string
+function live_typing_sig(int $from, int $to, ?string $school = null): string
 {
-    return substr(hash_hmac('sha256', "typing|$from|$to", live_secret()), 0, 32);
+    $school ??= school_slug();
+    return substr(hash_hmac('sha256', "typing|$school|$from|$to", live_secret()), 0, 32);
 }
 
 /* ---------- Video calls (Lernhilfe) ---------- */
 
 /** Signature that lets this user join call $room under $name (checked by the WebSocket service). */
-function live_call_sig(int $userId, int $room, string $name): string
+function live_call_sig(int $userId, int $room, string $name, ?string $school = null): string
 {
-    return substr(hash_hmac('sha256', "call|$userId|$room|$name", live_secret()), 0, 32);
+    $school ??= school_slug();
+    return substr(hash_hmac('sha256', "call|$school|$userId|$room|$name", live_secret()), 0, 32);
 }
 
 /**

@@ -32,6 +32,9 @@ layout_start('Administration', ['active' => 'apps', 'back' => url('/home/app/')]
 <div class="grid grid-2">
     <a class="card" href="<?= e(url('/home/app/admin/overview/')) ?>"><span class="tile-icon"><?= icon('users') ?></span><h3>Benutzer &amp; Moderation</h3><p>Rollen vergeben, Konten sperren, Passwort-Links erstellen, Feedback und Beiträge prüfen.</p><span class="link">Öffnen &rarr;</span></a>
     <a class="card" href="<?= e(url('/home/app/admin/settings/')) ?>"><span class="tile-icon"><?= icon('settings') ?></span><h3>Einstellungen</h3><p>Ankündigung, Registrierung und Schul-Code.</p><span class="link">Öffnen &rarr;</span></a>
+    <?php if (platform_admin()): $pending = (int) (platform_db()->run("SELECT COUNT(*) AS n FROM schools WHERE status = 'pending'")[0]['n'] ?? 0); ?>
+    <a class="card" href="<?= e(url('/home/app/admin/schulen/')) ?>"><span class="tile-icon"><?= icon('home') ?></span><h3>Schulen<?= $pending ? ' <span class="count">' . $pending . '</span>' : '' ?></h3><p>Anfragen von Schulen freigeben, Start-Links senden, Schulen pausieren.</p><span class="link">Öffnen &rarr;</span></a>
+    <?php endif; ?>
 </div>
 
 <div class="panel" style="margin-top:16px">

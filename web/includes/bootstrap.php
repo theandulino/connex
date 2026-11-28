@@ -11,13 +11,12 @@ define('APP_ROOT', dirname(__DIR__));          // .../web
 define('APP_VERSION', '1.15.2');
 
 require __DIR__ . '/config.php';
-
-// SQLite DB + uploads (never web-accessible). Can live outside the web root via DATA_DIR in .env.
-define('DATA_DIR', rtrim((string) config('DATA_DIR', APP_ROOT . '/data'), '/\\'));
-define('UPLOAD_DIR', DATA_DIR . '/uploads');
 require __DIR__ . '/helpers.php';
 require __DIR__ . '/mail.php';
 require __DIR__ . '/db.php';
+// Which school is this? Sets DATA_DIR = that school's folder (database, uploads, keys) — see tenant.php.
+require __DIR__ . '/tenant.php';
+define('UPLOAD_DIR', DATA_DIR . '/uploads');
 require __DIR__ . '/auth.php';
 require __DIR__ . '/icons.php';
 require __DIR__ . '/layout.php';
@@ -63,6 +62,21 @@ if (PHP_SAPI !== 'cli' && session_status() !== PHP_SESSION_ACTIVE) {   // backgr
     ini_set('session.gc_maxlifetime', (string) (60 * 60 * 24 * 30));
     ini_set('session.use_strict_mode', '1');
     session_start();
+    // A session belongs to one school: a cookie copied to another school's address is worthless there.
+    if (isset($_SESSION['_school']) && $_SESSION['_school'] !== school_slug()) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+    }
+    $_SESSION['_school'] = school_slug();
+}
+
+// connex.schule itself only shows the platform pages (schools, request form, legal).
+if (PLATFORM_MODE && PHP_SAPI !== 'cli') {
+    $script = (string) ($_SERVER['SCRIPT_NAME'] ?? '/');
+    if (!preg_match('~^/(index\.php|schule-anmelden/index\.php|legal/[a-z-]*/?index\.php|manifest\.php)$~', $script)) {
+        header('Location: /', true, 303);
+        exit;
+    }
 }
 
 // Every POST must carry a valid CSRF token (form field or X-CSRF-Token header).

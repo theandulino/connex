@@ -110,7 +110,7 @@ function create_reset_link(int $userId): string
 {
     $token = bin2hex(random_bytes(32));
     q_exec('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)', [$userId, hash('sha256', $token), time() + 3600]);
-    $origin = rtrim((string) config('APP_URL', (is_https() ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost')), '/');
+    $origin = app_origin();
     return $origin . url('/account/forgot-password/', ['token' => $token]);
 }
 

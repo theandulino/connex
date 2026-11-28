@@ -40,7 +40,30 @@ function write_assetlinks(string $package, array $fingerprints): bool
     return @file_put_contents(ASSETLINKS_FILE, $json . "\n") !== false;
 }
 
-if (is_post() && input('do') === 'android') {
+// Several schools: the Android link file is shared, only the platform's admins change it.
+$androidAllowed = !multi_school() || platform_admin();
+
+if (is_post() && input('do') === 'school' && multi_school()) {
+    $f = [];
+    foreach (['name' => 120, 'short' => 32, 'city' => 80, 'me_label' => 20, 'untis_server' => 120, 'untis_school' => 120, 'untis_name' => 160] as $k => $max) {
+        $f[$k] = str_cut(input($k), $max);
+    }
+    $f['untis_server'] = strtolower(preg_replace('~^https?://|/.*$~i', '', $f['untis_server']));
+    if (str_len($f['name']) < 3) {
+        flash('error', 'Bitte gib den Namen der Schule an.');
+    } elseif ($f['untis_server'] !== '' && !preg_match('/^[a-z0-9-]+\.webuntis\.com$/', $f['untis_server'])) {
+        flash('error', 'Der WebUntis-Server sieht so aus: schule.webuntis.com');
+    } else {
+        platform_db()->run(
+            'UPDATE schools SET name = ?, short = ?, city = ?, me_label = ?, untis_server = ?, untis_school = ?, untis_name = ? WHERE slug = ?',
+            [$f['name'], $f['short'] !== '' ? $f['short'] : $f['name'], $f['city'], $f['me_label'], $f['untis_server'], $f['untis_school'], $f['untis_name'], school_slug()]
+        );
+        flash('success', 'Angaben zur Schule gespeichert.');
+    }
+    redirect(url('/home/app/admin/settings/') . '#schule');
+}
+
+if (is_post() && input('do') === 'android' && $androidAllowed) {
     $package = input('android_package') ?: ANDROID_DEFAULT_PACKAGE;
     $fps = parse_fingerprints(input('android_sha256'));
     if (!preg_match('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/', $package)) {
@@ -108,10 +131,43 @@ layout_start('Einstellungen', ['active' => 'apps', 'back' => url('/home/app/admi
     <button class="btn">Speichern</button>
 </form>
 
-<?php
+<?php if (multi_school()): ?>
+<form method="post" class="form panel" id="schule" style="margin-top:16px">
+    <?= csrf_field() ?>
+    <input type="hidden" name="do" value="school">
+    <h2>Schule</h2>
+    <p class="muted small">So heißt eure Schule in CONNEX. Adresse: <strong><?= e(school_slug() . '.' . platform_domain()) ?></strong></p>
+    <div class="field">
+        <label for="s_name">Name</label>
+        <input type="text" id="s_name" name="name" value="<?= e(school('name')) ?>" maxlength="120" required>
+    </div>
+    <div class="form-row">
+        <div class="field"><label for="s_short">Kurzform</label><input type="text" id="s_short" name="short" value="<?= e(school('short')) ?>" maxlength="32"></div>
+        <div class="field"><label for="s_city">Ort</label><input type="text" id="s_city" name="city" value="<?= e(school('city')) ?>" maxlength="80"></div>
+    </div>
+    <div class="field">
+        <label for="s_me">Name des Profil-Bereichs</label>
+        <input type="text" id="s_me" name="me_label" value="<?= e(school('me_label')) ?>" maxlength="20" placeholder="Profil">
+        <p class="hint">Steht in der Navigation, z. B. „Profil“ oder „MyLBS“.</p>
+    </div>
+    <h3 style="margin-top:14px">WebUntis (Stundenplan)</h3>
+    <div class="form-row">
+        <div class="field"><label for="s_us">Server</label><input type="text" id="s_us" name="untis_server" value="<?= e(school('untis_server')) ?>" maxlength="120" placeholder="schule.webuntis.com" autocapitalize="none"></div>
+        <div class="field"><label for="s_usc">Schulname in WebUntis</label><input type="text" id="s_usc" name="untis_school" value="<?= e(school('untis_school')) ?>" maxlength="120" autocapitalize="none"></div>
+    </div>
+    <div class="field">
+        <label for="s_un">Anzeigename</label>
+        <input type="text" id="s_un" name="untis_name" value="<?= e(school('untis_name')) ?>" maxlength="160">
+        <p class="hint">„Schulname in WebUntis“ steht im WebUntis-Link eurer Schule nach „school=“. Alles leer lassen, wenn jede:r die Schule selbst sucht. Passwörter werden nie gespeichert.</p>
+    </div>
+    <button class="btn btn-secondary"><?= icon('check') ?> Schule speichern</button>
+</form>
+<?php endif; ?>
+
+<?php if ($androidAllowed):
 $androidFps = setting('android_sha256');
 $assetlinksLive = is_file(ASSETLINKS_FILE);
-$assetlinksUrl = rtrim((string) config('APP_URL', ''), '/') . url('/.well-known/assetlinks.json');
+$assetlinksUrl = app_origin() . url('/.well-known/assetlinks.json');
 ?>
 <form method="post" class="form panel" id="android" style="margin-top:16px">
     <?= csrf_field() ?>
@@ -133,4 +189,5 @@ $assetlinksUrl = rtrim((string) config('APP_URL', ''), '/') . url('/.well-known/
         : '<span class="muted">Noch nicht veröffentlicht – es sind keine Fingerabdrücke gespeichert.</span>' ?></p>
     <button class="btn btn-secondary"><?= icon('check') ?> Android-Verknüpfung speichern</button>
 </form>
+<?php endif; ?>
 <?php layout_end();

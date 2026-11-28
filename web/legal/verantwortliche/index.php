@@ -17,7 +17,7 @@ layout_start('Verantwortliche', ['back' => url('/legal/')]);
     </p>
 
     <h2>Ansprechperson an der Schule</h2>
-    <p><span class="placeholder">[Name der betreuenden Lehrkraft]</span><br>Landesberufsschule 1 Salzburg</p>
+    <p><span class="placeholder">[Name der betreuenden Lehrkraft]</span><br><?= e(school('name', 'Schule')) ?></p>
 
     <h2>Moderation</h2>
     <?php if ($signedIn && $admins): ?>

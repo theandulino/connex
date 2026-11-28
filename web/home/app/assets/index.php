@@ -214,7 +214,7 @@ layout_start('Lernmaterial', [
 ]);
 ?>
 <div class="page-head">
-    <div><h1>Lernmaterial</h1><p>Geteilt von Lehrkräften und Schüler:innen der LBS1.</p></div>
+    <div><h1>Lernmaterial</h1><p>Geteilt von Lehrkräften und Schüler:innen der <?= e(school('short', school('name'))) ?>.</p></div>
     <a class="btn hide-mobile" href="<?= e(url('/home/app/assets/', ['upload' => 1])) ?>#upload"><?= icon('upload') ?> Hochladen</a>
 </div>
 

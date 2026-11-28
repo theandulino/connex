@@ -6,7 +6,7 @@
 require dirname(__DIR__) . '/includes/bootstrap.php';
 
 $announcement = setting('announcement');
-$origin = rtrim((string) config('APP_URL', (is_https() ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost')), '/');
+$origin = app_origin();
 
 json_out([
     'headline' => $announcement !== '' ? 'Ankündigung' : 'Alles im Blick',

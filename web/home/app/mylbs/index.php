@@ -7,7 +7,7 @@ $meId = (int) $me['id'];
 $friendCount = count(friend_ids($meId));
 $requests = pending_requests_count($meId);
 
-layout_start('MyLBS', ['active' => 'me', 'narrow' => true]);
+layout_start(school('me_label', 'Profil'), ['active' => 'me', 'narrow' => true]);
 ?>
 <a class="panel" href="<?= e(profile_url($me)) ?>" style="display:flex;align-items:center;gap:14px">
     <?= avatar($me, 'lg') ?>

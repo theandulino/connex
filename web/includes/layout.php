@@ -51,8 +51,8 @@ function layout_start(string $title, array $o = []): void
     $active = $o['active'] ?? '';
     $theme  = $user['theme'] ?? 'system';
     $navStyle = ($user['nav_style'] ?? 'glass') === 'normal' ? 'normal' : 'glass';
-    $full   = $title === 'CONNEX' ? 'CONNEX @ LBS1 Salzburg' : $title . ' · CONNEX';
-    $desc   = $o['description'] ?? 'CONNEX – Das digitale Netzwerk der LBS1 Salzburg';
+    $full   = $title === 'CONNEX' ? 'CONNEX @ ' . school('name', 'CONNEX') : $title . ' · CONNEX';
+    $desc   = $o['description'] ?? (PLATFORM_MODE ? 'CONNEX – das digitale Netzwerk für Schulen' : 'CONNEX – Das digitale Netzwerk der ' . school('name'));
 
     // Class group chat follows the class in the profile (checked once per session and class).
     if ($user && ($_SESSION['chat_class'] ?? null) !== (string) $user['class_name']) {
@@ -66,7 +66,7 @@ function layout_start(string $title, array $o = []): void
         'feed'    => ['/home/', 'home', 'Feed'],
         'apps'    => ['/home/app/', 'grid', 'Bereiche'],
         'chat'    => ['/home/app/mylbs/friends/chat/', 'chat', 'Chat'],     // chats + friends (like WhatsApp)
-        'me'      => ['/home/app/mylbs/', 'user', 'MyLBS'],
+        'me'      => ['/home/app/mylbs/', 'user', school('me_label', 'Profil')],
     ] : [];
     $badges = ['chat' => $unread + $pending];
     $active = $active === 'friends' ? 'chat' : $active;
@@ -88,7 +88,7 @@ function layout_start(string $title, array $o = []): void
     <meta name="apple-mobile-web-app-title" content="CONNEX">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="format-detection" content="telephone=no">
-    <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>">
+    <link rel="manifest" href="<?= e(url('/manifest.php')) ?>">
     <link rel="icon" href="<?= e(url('/assets/icons/icon.svg')) ?>" type="image/svg+xml">
     <link rel="apple-touch-icon" href="<?= e(url('/assets/icons/apple-touch-icon.png')) ?>">
     <link rel="stylesheet" href="<?= e(url('/assets/css/home.css')) ?>?v=<?= APP_VERSION ?>">
@@ -101,7 +101,7 @@ function layout_start(string $title, array $o = []): void
 
 <header class="topbar">
     <div class="header">
-        <a href="<?= e(url($user ? '/home/' : '/')) ?>" class="logo"><img class="logo-mark" src="<?= e(url('/assets/icons/icon.svg')) ?>" alt="" width="44" height="44"><span class="logo-text">CONNEX<small>LBS1 Salzburg</small></span></a>
+        <a href="<?= e(url($user ? '/home/' : '/')) ?>" class="logo"><img class="logo-mark" src="<?= e(url('/assets/icons/icon.svg')) ?>" alt="" width="44" height="44"><span class="logo-text">CONNEX<small><?= e(PLATFORM_MODE ? 'für Schulen' : school('name')) ?></small></span></a>
         <nav class="topnav" aria-label="Hauptnavigation">
             <?php if ($user): foreach ($nav as $key => [$href, $ic, $label]): ?>
                 <a href="<?= e(url($href)) ?>" class="<?= $active === $key ? 'active' : '' ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>>
@@ -109,11 +109,14 @@ function layout_start(string $title, array $o = []): void
                 </a>
             <?php endforeach; else: ?>
                 <a href="<?= e(url('/')) ?>">Startseite</a>
+                <?php if (PLATFORM_MODE): ?><a href="<?= e(url('/schule-anmelden/')) ?>">Schule anmelden</a><?php endif; ?>
                 <a href="<?= e(url('/legal/')) ?>">Rechtliches</a>
             <?php endif; ?>
         </nav>
         <?php if ($user): ?>
-            <a href="<?= e(url('/home/app/mylbs/')) ?>" class="me-link" title="MyLBS"><?= avatar($user, 'sm') ?><span><?= e($user['display_name']) ?></span></a>
+            <a href="<?= e(url('/home/app/mylbs/')) ?>" class="me-link" title="<?= e(school('me_label', 'Profil')) ?>"><?= avatar($user, 'sm') ?><span><?= e($user['display_name']) ?></span></a>
+        <?php elseif (PLATFORM_MODE): ?>
+            <a href="<?= e(url('/#schulen')) ?>" class="login">Zu meiner Schule</a>
         <?php else: ?>
             <a href="<?= e(url('/account/login/')) ?>" class="login">Anmelden</a>
         <?php endif; ?>
@@ -129,7 +132,7 @@ function layout_start(string $title, array $o = []): void
     <h1 class="appbar-title"><?= e($title === 'CONNEX' ? 'CONNEX' : $title) ?></h1>
     <div class="appbar-actions">
         <?= $o['action'] ?? '' ?>
-        <?php if (!$user && empty($o['action'])): ?>
+        <?php if (!$user && empty($o['action']) && !PLATFORM_MODE): ?>
             <a class="appbar-btn" href="<?= e(url('/account/login/')) ?>" aria-label="Anmelden"><?= icon('user') ?></a>
         <?php endif; ?>
     </div>
@@ -161,11 +164,11 @@ function layout_end(): void
 
 <footer class="site-footer">
     <div class="footer">
-        <span>CONNEX @ LBS1 Salzburg</span>
+        <span><?= e(PLATFORM_MODE ? 'CONNEX · ' . platform_domain() : 'CONNEX @ ' . school('name')) ?></span>
         <span class="footer-links">
             <a href="<?= e(url('/legal/impressum/')) ?>">Impressum</a>
             <a href="<?= e(url('/legal/datenschutz/')) ?>">Datenschutz</a>
-            <a href="<?= e(url('/help/')) ?>">Hilfe</a>
+            <?php if (!PLATFORM_MODE): ?><a href="<?= e(url('/help/')) ?>">Hilfe</a><?php endif; ?>
         </span>
         <a href="https://connex.schule/" target="_blank" rel="noopener">made by Andreas Astner</a>
     </div>

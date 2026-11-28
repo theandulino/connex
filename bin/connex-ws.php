@@ -28,13 +28,30 @@ if (PHP_SAPI !== 'cli') {
 
 define('APP_ROOT', dirname(__DIR__) . '/web');
 require APP_ROOT . '/includes/config.php';
-define('DATA_DIR', rtrim((string) config('DATA_DIR', APP_ROOT . '/data'), '/\\'));
-require APP_ROOT . '/includes/live.php';
-require APP_ROOT . '/includes/push.php';   // b64u helpers
 if (!function_exists('e')) {
     function e(mixed $v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
 }
 require APP_ROOT . '/includes/db.php';     // call presence + deleting finished calls
+require APP_ROOT . '/includes/tenant.php'; // the list of schools (one service serves all of them)
+require APP_ROOT . '/includes/live.php';
+require APP_ROOT . '/includes/push.php';   // b64u helpers
+
+/** Database of one school (call presence, live markers). */
+function school_db(string $slug): ?Database
+{
+    static $dbs = [];
+    if (!array_key_exists($slug, $dbs)) {
+        $s = multi_school() ? school_by_slug($slug) : school_defaults();
+        $dbs[$slug] = $s ? new Database(school_data_dir($s) . '/connex.sqlite') : null;
+    }
+    return $dbs[$slug];
+}
+
+/** Schools this service knows about. */
+function school_slugs(): array
+{
+    return multi_school() ? array_map(fn($s) => $s['slug'], schools_active()) : [school_defaults()['slug']];
+}
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_CLIENTS = 900;          // stream_select() handles at most ~1000 sockets
@@ -71,12 +88,15 @@ $lastPing = time();
 $calls = [];
 
 // After a restart, calls that were running get 30 s for their people to reconnect.
-try {
-    foreach (q_all('SELECT id FROM help_rooms WHERE live_count > 0') as $r) {
-        $calls[(int) $r['id']] = ['peers' => [], 'names' => [], 'uids' => [], 'end' => microtime(true) + 30];
+// Calls are kept per school: "<school>:<room id>".
+foreach (school_slugs() as $slug) {
+    try {
+        foreach (school_db($slug)?->run('SELECT id FROM help_rooms WHERE live_count > 0') ?? [] as $r) {
+            $calls[$slug . ':' . (int) $r['id']] = ['school' => $slug, 'room' => (int) $r['id'], 'peers' => [], 'names' => [], 'uids' => [], 'end' => microtime(true) + 30];
+        }
+    } catch (Throwable $e) {
+        log_line("DB $slug: " . $e->getMessage());
     }
-} catch (Throwable $e) {
-    log_line('DB: ' . $e->getMessage());
 }
 
 function log_line(string $msg): void
@@ -176,8 +196,8 @@ function handshake(int $id): void
         return;
     }
     parse_str((string) parse_url($m[1], PHP_URL_QUERY), $q);
-    $key = $h['sec-websocket-key'] ?? '';
-    if (!str_ends_with($path, '/ws') || strtolower($h['upgrade'] ?? '') !== 'websocket' || strlen(base64_decode($key, true) ?: '') !== 16) {
+    $wsKey = $h['sec-websocket-key'] ?? '';
+    if (!str_ends_with($path, '/ws') || strtolower($h['upgrade'] ?? '') !== 'websocket' || strlen(base64_decode($wsKey, true) ?: '') !== 16) {
         http_reply($id, '400 Bad Request');
         return;
     }
@@ -188,20 +208,24 @@ function handshake(int $id): void
         http_reply($id, '403 Forbidden');
         return;
     }
-    $uid = live_token_user(is_string($q['t'] ?? null) ? $q['t'] : '');
-    if ($uid === null) {
+    $who = live_token_user(is_string($q['t'] ?? null) ? $q['t'] : '');
+    if ($who === null) {
         http_reply($id, '403 Forbidden');
         return;
     }
-    if (count(array_filter($clients, fn($x) => $x['ws'] && $x['uid'] === $uid)) >= MAX_PER_USER) {
+    [$school, $uid] = $who;
+    $key = $school . ':' . $uid;   // user ids repeat between schools — always with the school
+    if (count(array_filter($clients, fn($x) => $x['ws'] && $x['key'] === $key)) >= MAX_PER_USER) {
         http_reply($id, '429 Too Many Requests');
         return;
     }
-    $accept = base64_encode(sha1($key . WS_GUID, true));
+    $accept = base64_encode(sha1($wsKey . WS_GUID, true));
     send($id, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n");
     if (isset($clients[$id])) {
         $clients[$id]['ws'] = true;
         $clients[$id]['uid'] = $uid;
+        $clients[$id]['school'] = $school;
+        $clients[$id]['key'] = $key;
         send($id, frame('{"t":"hello","n":' . online() . '}'));
     }
 }
@@ -288,8 +312,9 @@ function client_message(int $id, string $json): void
         return;
     }
     $from = $clients[$id]['uid'];
+    $school = $clients[$id]['school'];
     $to = (int) ($m['to'] ?? 0);
-    if ($to <= 0 || !is_string($m['sig'] ?? null) || !hash_equals(live_typing_sig($from, $to), $m['sig'])) {
+    if ($to <= 0 || !is_string($m['sig'] ?? null) || !hash_equals(live_typing_sig($from, $to, $school), $m['sig'])) {
         return;
     }
     if (($clients[$id]['typing_at'] ?? 0) > microtime(true) - 1.5) {
@@ -297,8 +322,9 @@ function client_message(int $id, string $json): void
     }
     $clients[$id]['typing_at'] = microtime(true);
     $frame = frame('{"t":"typing","from":' . $from . '}');
+    $toKey = $school . ':' . $to;
     foreach ($clients as $cid => $c) {
-        if ($c['ws'] && $c['uid'] === $to) {
+        if ($c['ws'] && $c['key'] === $toKey) {
             send($cid, $frame);
         }
     }
@@ -322,19 +348,20 @@ function notify(string $msg): void
         return;
     }
     $n = online();
+    $school = is_string($data['school'] ?? null) ? $data['school'] : school_defaults()['slug'];
     $userFrames = [];
     foreach ((array) ($data['users'] ?? []) as $uid => $payload) {
-        $userFrames[(int) $uid] = frame((string) json_encode(['t' => 'user', 'n' => $n] + (array) $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $userFrames[$school . ':' . (int) $uid] = frame((string) json_encode(['t' => 'user', 'n' => $n] + (array) $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
     $change = !empty($data['all'])
         ? frame((string) json_encode(['t' => 'change', 'n' => $n, 'topics' => array_values((array) ($data['topics'] ?? ['*'])), 'patch' => $data['patch'] ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
         : null;
     foreach ($clients as $id => $c) {
-        if (!$c['ws'] || $c['closing']) {
+        if (!$c['ws'] || $c['closing'] || $c['school'] !== $school) {
             continue;
         }
-        if (isset($userFrames[$c['uid']])) {
-            send($id, $userFrames[$c['uid']]);   // implies "change" for this user
+        if (isset($userFrames[$c['key']])) {
+            send($id, $userFrames[$c['key']]);   // implies "change" for this user
         } elseif ($change !== null) {
             send($id, $change);
         }
@@ -348,43 +375,55 @@ function online(): int
     return count(array_filter($clients, fn($c) => $c['ws']));
 }
 
-function broadcast(string $json): void
+function broadcast(string $json, string $school): void
 {
     global $clients;
     $f = frame($json);
     foreach ($clients as $id => $c) {
-        if ($c['ws'] && !$c['closing']) {
+        if ($c['ws'] && !$c['closing'] && $c['school'] === $school) {
             send($id, $f);
         }
     }
 }
 
-/** Tells everyone that the list of calls changed (feed sidebar, Lernhilfe page). */
-function calls_changed(): void
+/** Tells everyone at that school that the list of calls changed (feed sidebar, Lernhilfe page). */
+function calls_changed(string $school): void
 {
     try {
-        live_bump('all');
+        $rev = bin2hex(random_bytes(8));
+        $db = school_db($school);
+        if ($db) {
+            $db->run('UPDATE live_revs SET rev = ? WHERE scope = ?', [$rev, 'all']);
+            if (!$db->changes()) {
+                $db->run('INSERT INTO live_revs (scope, rev) VALUES (?, ?)', ['all', $rev]);
+            }
+        }
     } catch (Throwable) {
     }
-    broadcast((string) json_encode(['t' => 'change', 'n' => online(), 'topics' => ['help'], 'patch' => null]));
+    broadcast((string) json_encode(['t' => 'change', 'n' => online(), 'topics' => ['help'], 'patch' => null]), $school);
 }
 
-function call_save(int $room): void
+function call_save(string $call): void
 {
     global $calls;
-    $count = count($calls[$room]['peers'] ?? []);
+    $c = $calls[$call] ?? null;
+    if (!$c) {
+        return;
+    }
+    $count = count($c['peers']);
     try {
+        $db = school_db($c['school']);
         if ($count > 0) {
-            q_exec('UPDATE help_rooms SET live_count = ?, live_since = COALESCE(live_since, ?) WHERE id = ?', [$count, time(), $room]);
+            $db?->run('UPDATE help_rooms SET live_count = ?, live_since = COALESCE(live_since, ?) WHERE id = ?', [$count, time(), $c['room']]);
         } else {
-            q_exec('UPDATE help_rooms SET live_count = 0 WHERE id = ?', [$room]);
+            $db?->run('UPDATE help_rooms SET live_count = 0 WHERE id = ?', [$c['room']]);
         }
     } catch (Throwable $e) {
         log_line('DB: ' . $e->getMessage());
     }
 }
 
-function call_send(int $room, string $peer, array $msg): void
+function call_send(string $room, string $peer, array $msg): void
 {
     global $calls;
     $cid = $calls[$room]['peers'][$peer] ?? null;
@@ -397,16 +436,18 @@ function call_join(int $id, array $m): void
 {
     global $clients, $calls;
     $uid = $clients[$id]['uid'];
-    $room = (int) ($m['room'] ?? 0);
+    $school = $clients[$id]['school'];
+    $roomId = (int) ($m['room'] ?? 0);
     $peer = (string) ($m['peer'] ?? '');
     $name = mb_substr((string) ($m['name'] ?? ''), 0, 80);
-    if ($room <= 0 || !preg_match('/^[A-Za-z0-9-]{8,64}$/', $peer) || !is_string($m['sig'] ?? null)
-        || !hash_equals(live_call_sig($uid, $room, $name), $m['sig'])) {
+    if ($roomId <= 0 || !preg_match('/^[A-Za-z0-9-]{8,64}$/', $peer) || !is_string($m['sig'] ?? null)
+        || !hash_equals(live_call_sig($uid, $roomId, $name, $school), $m['sig'])) {
         send($id, frame('{"t":"call_error","error":"Kein Zugang zu diesem Call."}'));
         return;
     }
     call_leave($id);   // one call per connection
-    $calls[$room] ??= ['peers' => [], 'names' => [], 'uids' => [], 'end' => null];
+    $room = $school . ':' . $roomId;
+    $calls[$room] ??= ['school' => $school, 'room' => $roomId, 'peers' => [], 'names' => [], 'uids' => [], 'end' => null];
     $c = &$calls[$room];
     if (isset($c['uids'][$peer]) && $c['uids'][$peer] !== $uid) {
         send($id, frame('{"t":"call_error","error":"Kein Zugang zu diesem Call."}'));
@@ -429,11 +470,11 @@ function call_join(int $id, array $m): void
             call_send($room, $p, ['t' => 'call_peer_join', 'id' => $peer, 'name' => $name, 'uid' => $uid]);
         }
     }
-    send($id, frame((string) json_encode(['t' => 'call_peers', 'room' => $room, 'self' => $peer, 'peers' => $others], JSON_UNESCAPED_UNICODE)));
+    send($id, frame((string) json_encode(['t' => 'call_peers', 'room' => $roomId, 'self' => $peer, 'peers' => $others], JSON_UNESCAPED_UNICODE)));
     unset($c);
     if (!$rejoin) {
         call_save($room);
-        calls_changed();
+        calls_changed($school);
     }
 }
 
@@ -443,8 +484,8 @@ function call_leave(int $id): void
     if (!isset($clients[$id])) {
         return;
     }
-    [$room, $peer] = $clients[$id]['call'] ?? [0, ''];
-    if (!$room || !isset($calls[$room])) {
+    [$room, $peer] = $clients[$id]['call'] ?? ['', ''];
+    if ($room === '' || !isset($calls[$room])) {
         return;
     }
     $clients[$id]['call'] = null;
@@ -459,15 +500,15 @@ function call_leave(int $id): void
         $calls[$room]['end'] = microtime(true) + CALL_END_AFTER;   // short grace time for reloads
     }
     call_save($room);
-    calls_changed();
+    calls_changed($calls[$room]['school']);
 }
 
 /** Passes WebRTC offers/answers/candidates (and mute state) to one or all others in the same call. */
 function call_relay(int $id, array $m): void
 {
     global $clients, $calls;
-    [$room, $peer] = $clients[$id]['call'] ?? [0, ''];
-    if (!$room || ($calls[$room]['peers'][$peer] ?? null) !== $id) {
+    [$room, $peer] = $clients[$id]['call'] ?? ['', ''];
+    if ($room === '' || ($calls[$room]['peers'][$peer] ?? null) !== $id) {
         return;
     }
     $out = ['t' => $m['t'], 'from' => $peer, 'data' => $m['data'] ?? null];
@@ -494,12 +535,12 @@ function calls_tick(): void
         if (!$c['peers'] && $c['end'] !== null && $c['end'] <= $now) {
             unset($calls[$room]);
             try {
-                q_exec('DELETE FROM help_rooms WHERE id = ? AND live_count = 0', [$room]);
+                school_db($c['school'])?->run('DELETE FROM help_rooms WHERE id = ? AND live_count = 0', [$c['room']]);
             } catch (Throwable $e) {
                 log_line('DB: ' . $e->getMessage());
             }
             log_line("Call $room beendet – Raum gelöscht");
-            calls_changed();
+            calls_changed($c['school']);
         }
     }
 }
@@ -559,11 +600,11 @@ while (true) {
                 continue;
             }
             stream_set_blocking($conn, false);
-            $clients[(int) $conn] = ['sock' => $conn, 'buf' => '', 'out' => '', 'ws' => false, 'uid' => 0, 'seen' => $now, 'since' => $now, 'closing' => false, 'call' => null];
+            $clients[(int) $conn] = ['sock' => $conn, 'buf' => '', 'out' => '', 'ws' => false, 'uid' => 0, 'school' => '', 'key' => '', 'seen' => $now, 'since' => $now, 'closing' => false, 'call' => null];
             continue;
         }
         if ($sock === $udp) {
-            $msg = @stream_socket_recvfrom($udp, 2048);
+            $msg = @stream_socket_recvfrom($udp, 65535);   // a group message carries one copy per member
             if (is_string($msg) && $msg !== '') {
                 notify($msg);
             }

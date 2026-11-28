@@ -8,7 +8,7 @@ layout_start('Nutzungsbedingungen', ['back' => url('/legal/')]);
     <p class="muted small">Stand: <?= e(date('m/Y')) ?></p>
 
     <h2>1. Worum es geht</h2>
-    <p>CONNEX ist die digitale Plattform der Schulgemeinschaft der LBS1 Salzburg. Mit der Registrierung akzeptierst du diese Regeln.</p>
+    <p>CONNEX ist die digitale Plattform der Schulgemeinschaft der <?= e(school('name', 'Schule')) ?>. Mit der Registrierung akzeptierst du diese Regeln.</p>
 
     <h2>2. Dein Konto</h2>
     <ul>

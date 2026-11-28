@@ -164,7 +164,7 @@ layout_start('Feed', [
         <div class="page-head keep">
             <div>
                 <h1><?= e($greeting) ?>, <?= e(explode(' ', $me['display_name'])[0]) ?> 👋</h1>
-                <p class="hide-mobile">Was gibt's Neues an der LBS1?</p>
+                <p class="hide-mobile">Was gibt's Neues an der <?= e(school('short', school('name'))) ?>?</p>
             </div>
         </div>
 

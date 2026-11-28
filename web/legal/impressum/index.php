@@ -22,12 +22,12 @@ layout_start('Impressum', ['back' => url('/legal/')]);
 
     <h2>Projekt</h2>
     <p>
-        CONNEX ist ein Schulprojekt für die Gemeinschaft der Landesberufsschule 1 Salzburg (LBS1).
+        CONNEX ist ein Schulprojekt, hier für die Schulgemeinschaft der <?= e(school('name', 'jeweiligen Schule')) ?>.
         Die Plattform ist kein offizielles Angebot der Schule.
     </p>
 
     <h2>Grundlegende Richtung</h2>
-    <p>Digitale Lern- und Vernetzungsplattform für Schüler:innen und Lehrkräfte der LBS1 Salzburg: Austausch, Lernmaterialien und Organisation des Schulalltags.</p>
+    <p>Digitale Lern- und Vernetzungsplattform für Schüler:innen und Lehrkräfte der <?= e(school('name', 'Schule')) ?>: Austausch, Lernmaterialien und Organisation des Schulalltags.</p>
 
     <h2>Haftung für Inhalte</h2>
     <p>
