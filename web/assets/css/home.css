@@ -5065,3 +5065,52 @@ select.chip {
 .ws-actions .grow {
   min-width: 110px;
 }
+
+
+/* Password field with eye button (show / hide) */
+.pw-wrap {
+  position: relative;
+  display: block;
+}
+
+.pw-wrap input {
+  padding-right: 52px;
+}
+
+.pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pw-toggle:hover,
+.pw-toggle[aria-pressed="true"] {
+  color: var(--brand);
+}
+
+.pw-toggle:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+.pw-toggle .icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* Edge has its own eye; ours replaces it */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}

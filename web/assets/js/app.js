@@ -111,6 +111,43 @@
     }
   });
 
+  /* ---------- Password fields: eye button to show / hide what you typed ---------- */
+  const EYE = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m2 2 20 20"/></svg>';
+  const bindPasswordToggles = () => once('input[type=password]', '__pwToggle', (input) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pw-toggle';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-label', 'Passwort anzeigen');
+    btn.title = 'Passwort anzeigen';
+    btn.innerHTML = EYE;
+    wrap.appendChild(btn);
+    const show = (on) => {
+      input.type = on ? 'text' : 'password';
+      btn.innerHTML = on ? EYE_OFF : EYE;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.setAttribute('aria-label', on ? 'Passwort verbergen' : 'Passwort anzeigen');
+      btn.title = btn.getAttribute('aria-label');
+    };
+    // mousedown: keep the cursor in the field (no keyboard flicker on phones)
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      const pos = input.selectionStart;
+      show(input.type === 'password');
+      if (document.activeElement === input || pos !== null) {
+        input.focus({ preventScroll: true });
+        try { input.setSelectionRange(pos, pos); } catch { /* ignore */ }
+      }
+    });
+    // Hidden again before sending, so password managers save it as a password.
+    input.form?.addEventListener('submit', () => show(false));
+  });
+
   /* ---------- Confirm dialogs ---------- */
   document.addEventListener('submit', (e) => {
     const msg = e.submitter?.dataset.confirm || e.target.dataset.confirm;   // a button can ask on its own (e.g. "Löschen")
@@ -133,6 +170,7 @@
     el[key] = true;
     fn(el);
   });
+  bindPasswordToggles();   // defined above, needs once()
 
   /* ---------- Floating action button ---------- */
   document.addEventListener('click', (e) => {
@@ -1357,6 +1395,7 @@
 
   /* ---------- After a live update: set up elements that are new on the page ---------- */
   function enhance() {
+    bindPasswordToggles();
     bindCounters();
     bindPhotoInputs();
     bindPaste();
