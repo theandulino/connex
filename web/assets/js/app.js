@@ -44,6 +44,11 @@
 
   document.querySelectorAll('.toast').forEach((t) => setTimeout(() => t.remove(), 4500));
 
+  /* ---------- Selects that save right away (admin role picker) ---------- */
+  document.addEventListener('change', (e) => {
+    if (e.target.matches?.('select[data-autosubmit-select]')) e.target.form?.requestSubmit ? e.target.form.requestSubmit() : e.target.form?.submit();
+  });
+
   /* ---------- Confirm dialogs ---------- */
   document.addEventListener('submit', (e) => {
     const msg = e.target.dataset.confirm;

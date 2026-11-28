@@ -11,7 +11,9 @@ $isFirst = (int) q_val('SELECT COUNT(*) FROM users') === 0;
 $errors = [];
 $v = ['username' => '', 'display_name' => '', 'email' => '', 'class_name' => ''];
 
-if (is_post() && ($open || $isFirst)) {
+if (is_post() && ($open || $isFirst) && rate_limited('register', 60, 3600)) {
+    $errors[] = 'Von hier wurden gerade sehr viele Konten erstellt. Bitte versuch es später noch einmal.';
+} elseif (is_post() && ($open || $isFirst)) {
     foreach ($v as $k => $_) {
         $v[$k] = input($k);
     }

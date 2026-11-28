@@ -64,7 +64,9 @@ if ($token !== '') {
     exit;
 }
 
-if (is_post()) {
+if (is_post() && rate_limited('reset', 20, 3600)) {
+    $sent = true;   // same answer as always — but no more e-mails for a while
+} elseif (is_post()) {
     $login = strtolower(input('login'));
     $user = q_one('SELECT * FROM users WHERE (username = ? OR email = ?) AND banned = 0', [$login, $login]);
     if ($user && !empty($user['email'])) {

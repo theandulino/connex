@@ -89,7 +89,7 @@ layout_start('Hilfe', ['back' => url($user ? '/home/app/' : '/'), 'narrow' => tr
     <p class="muted" style="margin-bottom:12px">Schreib uns – wir helfen gern.</p>
     <a class="btn" href="<?= e(url('/account/feedback/')) ?>"><?= icon('feedback') ?> Frage stellen</a>
 </div>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
   // Open the guide that was linked to (e.g. /help/#books)
   const open = () => { const d = location.hash && document.querySelector(location.hash); if (d && d.tagName === 'DETAILS') { d.open = true; d.scrollIntoView({ block: 'start' }); } };
   addEventListener('hashchange', open); open();

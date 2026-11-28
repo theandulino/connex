@@ -18,13 +18,22 @@ function url(string $path = '/', array $query = []): string
     return $url;
 }
 
+/**
+ * Is this a path on our own site? Browsers treat "/\evil.com" and "/<tab>/evil.com" like
+ * "//evil.com" (another site), so backslashes and control characters are never allowed.
+ */
+function is_local_path(string $to): bool
+{
+    return (bool) preg_match('~^/(?![/\\\\])[^\x00-\x1f\x7f\\\\]*$~', $to);
+}
+
 function redirect(string $to): never
 {
-    // Only allow local redirects (prevents open-redirects through ?next=).
-    if (!str_starts_with($to, '/') || str_starts_with($to, '//')) {
+    // Only allow local redirects (prevents open-redirects through ?next= or ?back=).
+    if (!is_local_path($to)) {
         $parts = parse_url($to);
         $to = ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
-        if (!str_starts_with($to, '/') || str_starts_with($to, '//')) {
+        if (!is_local_path($to)) {
             $to = '/';
         }
     }

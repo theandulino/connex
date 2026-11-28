@@ -66,6 +66,7 @@ function layout_start(string $title, array $o = []): void
     $active = $active === 'friends' ? 'chat' : $active;
 
     $bodyClass = trim(($o['body_class'] ?? '') . ($user ? ' has-tabbar' : ' is-guest'));
+    send_csp();
     ?>
 <!DOCTYPE html>
 <html lang="de" data-theme="<?= e($theme) ?>">
@@ -85,7 +86,7 @@ function layout_start(string $title, array $o = []): void
     <link rel="icon" href="<?= e(url('/assets/icons/icon.svg')) ?>" type="image/svg+xml">
     <link rel="apple-touch-icon" href="<?= e(url('/assets/icons/apple-touch-icon.png')) ?>">
     <link rel="stylesheet" href="<?= e(url('/assets/css/home.css')) ?>?v=<?= APP_VERSION ?>">
-    <script>addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});if('serviceWorker' in navigator){navigator.serviceWorker.register('<?= e(url('/sw.js')) ?>',{scope:'<?= e(url('/')) ?>'}).catch(function(){});}</script>
+    <script nonce="<?= e(csp_nonce()) ?>">addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});if('serviceWorker' in navigator){navigator.serviceWorker.register('<?= e(url('/sw.js')) ?>',{scope:'<?= e(url('/')) ?>'}).catch(function(){});}</script>
     <script src="<?= e(url('/assets/js/app.js')) ?>?v=<?= APP_VERSION ?>" defer></script>
 </head>
 <?php $live = $user && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ($o['live'] ?? true); ?>

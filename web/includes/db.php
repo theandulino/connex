@@ -387,6 +387,16 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '9')");
     }
+    if ($version < 10) {
+        // v10: server-side rate limits (login, registration, password reset, feedback)
+        $db->run("CREATE TABLE IF NOT EXISTS rate_hits (id $pk, k VARCHAR(80) NOT NULL, t $ts NOT NULL)$tail");
+        try {
+            $db->run('CREATE INDEX idx_rate_k_t ON rate_hits (k, t)');
+        } catch (Throwable) {
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '10')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

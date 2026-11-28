@@ -7,7 +7,9 @@ $error = '';
 $category = input('category', 'idea');
 $message = '';
 
-if (is_post()) {
+if (is_post() && rate_limited('feedback', 30, 3600)) {
+    $error = 'Du hast gerade sehr viel Feedback geschickt. Bitte versuch es später noch einmal.';
+} elseif (is_post()) {
     $message = input('message');
     $contact = input('contact');
     if (!isset($categories[$category])) {

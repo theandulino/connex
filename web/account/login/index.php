@@ -2,7 +2,7 @@
 require dirname(__DIR__, 2) . '/includes/bootstrap.php';
 
 $next = input('next', '/home/');
-if (!str_starts_with($next, '/') || str_starts_with($next, '//')) {
+if (!is_local_path($next)) {
     $next = '/home/';
 }
 
@@ -17,12 +17,19 @@ if (is_post()) {
     $login = strtolower(input('login'));
     $password = $_POST['password'] ?? '';
     $fails = $_SESSION['login_fails'] ?? ['n' => 0, 't' => 0];
+    // Stored in the database: throwing away the cookie doesn't reset these.
+    $accountKey = rate_key('login-user', $login);
+    $ipKey = rate_key('login-ip', client_ip());
 
-    if ($fails['n'] >= 5 && $fails['t'] > time() - 300) {
-        $error = 'Zu viele Fehlversuche. Bitte warte 5 Minuten.';
+    if (($fails['n'] >= 5 && $fails['t'] > time() - 300) || rate_count($accountKey, 900) >= 8 || rate_count($ipKey, 900) >= 200) {   // a whole school shares one IP
+        $error = 'Zu viele Fehlversuche. Bitte warte 15 Minuten oder setze dein Passwort zurück.';
     } else {
         $user = q_one('SELECT * FROM users WHERE username = ? OR email = ?', [$login, $login]);
-        if ($user && is_string($password) && password_verify($password, $user['password_hash'])) {
+        // Unknown account: check against a dummy hash anyway, so the answer takes just as long.
+        $hash = $user['password_hash'] ?? password_hash('not-a-real-account', PASSWORD_DEFAULT);
+        $ok = is_string($password) && password_verify($password, $hash) && $user;
+        if ($ok) {
+            rate_clear($accountKey);
             if ((int) $user['banned'] === 1) {
                 $error = 'Dieses Konto wurde gesperrt. Wende dich an die Administration.';
             } else {
@@ -36,6 +43,7 @@ if (is_post()) {
         } else {
             usleep(300000);
             $_SESSION['login_fails'] = ['n' => $fails['n'] + 1, 't' => time()];
+            rate_hit($accountKey, $ipKey);
             $error = 'Benutzername oder Passwort ist falsch.';
         }
     }

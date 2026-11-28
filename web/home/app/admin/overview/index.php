@@ -75,7 +75,7 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
                         <?php if ($self): ?><?= role_badge($u) ?: e(ROLE_LABELS[$u['role']]) ?> <span class="muted small">(du)</span>
                         <?php else: ?>
                             <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="role"><input type="hidden" name="user" value="<?= (int) $u['id'] ?>">
-                                <select name="role" onchange="this.form.submit()" aria-label="Rolle">
+                                <select name="role" data-autosubmit-select aria-label="Rolle">
                                     <?php foreach (ROLE_LABELS as $k => $label): ?><option value="<?= $k ?>" <?= $u['role'] === $k ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                                 </select><noscript><button class="btn btn-sm">OK</button></noscript>
                             </form>

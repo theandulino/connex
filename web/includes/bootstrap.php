@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));          // .../web
-define('APP_VERSION', '1.9.7');
+define('APP_VERSION', '1.9.8');
 
 require __DIR__ . '/config.php';
 
@@ -26,6 +26,7 @@ require __DIR__ . '/books.php';
 require __DIR__ . '/untis.php';
 require __DIR__ . '/live.php';
 require __DIR__ . '/push.php';
+require __DIR__ . '/security.php';
 
 date_default_timezone_set(config('APP_TIMEZONE', 'Europe/Vienna'));
 
@@ -41,6 +42,9 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header("Permissions-Policy: camera=(), microphone=(), geolocation=()");
+if (is_https()) {
+    header('Strict-Transport-Security: max-age=31536000');   // browsers only use HTTPS for a year
+}
 
 // Sessions
 if (session_status() !== PHP_SESSION_ACTIVE) {
