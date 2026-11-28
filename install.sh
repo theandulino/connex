@@ -305,6 +305,14 @@ UNIT
     systemctl daemon-reload
     systemctl enable --now connex-jobs.timer >/dev/null 2>&1 || true
     ok "Läuft alle 5 Minuten (Log: journalctl -u connex-jobs)"
+    # Arbeitsblätter: PDFs are turned into page images with pdftoppm.
+    if ! command -v pdftoppm >/dev/null 2>&1; then
+        if apt-get install -y -qq poppler-utils >/dev/null 2>&1; then
+            ok "PDF-Umwandlung für Arbeitsblätter installiert (poppler-utils)"
+        else
+            warn "poppler-utils nicht installiert – Arbeitsblätter gehen dann nur als Bilder, nicht als PDF."
+        fi
+    fi
 }
 
 # ---------- video call relay (TURN, coturn) ----------

@@ -612,6 +612,54 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '15')");
     }
+    if ($version < 16) {
+        // v16: Arbeitsblätter (worksheets with answer fields, answers per student)
+        $db->run("CREATE TABLE IF NOT EXISTS worksheets (
+            id $pk,
+            owner_id $int NOT NULL,
+            title VARCHAR(120) NOT NULL,
+            subject VARCHAR(64) NOT NULL DEFAULT '',
+            class_name VARCHAR(32) NOT NULL DEFAULT '',
+            instructions TEXT NULL,
+            fields TEXT NULL,
+            due_at $ts NULL,
+            published $int NOT NULL DEFAULT 0,
+            show_solutions $int NOT NULL DEFAULT 1,
+            event_id $int NULL,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS worksheet_pages (
+            id $pk,
+            worksheet_id $int NOT NULL,
+            stored_name VARCHAR(80) NOT NULL,
+            width $int NOT NULL DEFAULT 0,
+            height $int NOT NULL DEFAULT 0,
+            sort $int NOT NULL DEFAULT 0,
+            FOREIGN KEY (worksheet_id) REFERENCES worksheets(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS worksheet_answers (
+            worksheet_id $int NOT NULL,
+            user_id $int NOT NULL,
+            answers TEXT NOT NULL,
+            submitted_at $ts NULL,
+            updated_at $ts NOT NULL,
+            score VARCHAR(20) NULL,
+            feedback TEXT NULL,
+            returned $int NOT NULL DEFAULT 0,
+            PRIMARY KEY (worksheet_id, user_id),
+            FOREIGN KEY (worksheet_id) REFERENCES worksheets(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        foreach (['CREATE INDEX idx_worksheets_class ON worksheets (class_name, published)', 'CREATE INDEX idx_worksheet_pages ON worksheet_pages (worksheet_id, sort)'] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '16')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

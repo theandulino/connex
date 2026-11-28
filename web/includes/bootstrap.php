@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));          // .../web
-define('APP_VERSION', '1.13.0');
+define('APP_VERSION', '1.14.0');
 
 require __DIR__ . '/config.php';
 
@@ -29,6 +29,7 @@ require __DIR__ . '/push.php';
 require __DIR__ . '/security.php';
 require __DIR__ . '/termine.php';
 require __DIR__ . '/chat.php';
+require __DIR__ . '/worksheets.php';
 
 date_default_timezone_set(config('APP_TIMEZONE', 'Europe/Vienna'));
 

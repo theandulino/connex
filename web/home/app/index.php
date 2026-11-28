@@ -28,6 +28,11 @@ $dueCards = (int) q_val(
      WHERE (d.user_id = ? OR (d.class_name != '' AND d.class_name = ?)) AND p.due_at IS NOT NULL AND p.due_at <= ?",
     [$meId, $meId, (string) $me['class_name'], time()]
 );
+$openSheets = (string) $me['class_name'] === '' ? 0 : (int) q_val(
+    'SELECT COUNT(*) FROM worksheets w LEFT JOIN worksheet_answers a ON a.worksheet_id = w.id AND a.user_id = ?
+     WHERE w.published = 1 AND w.class_name = ? AND w.owner_id != ? AND (a.submitted_at IS NULL OR a.returned = 1)',
+    [$meId, (string) $me['class_name'], $meId]
+);
 $sections = [
     'Schulalltag' => [
         ['/home/app/mylbs/mylessons/', 'calendar', 'Stundenplan', 'Dein Stundenplan – direkt aus WebUntis.'],
@@ -39,6 +44,7 @@ $sections = [
         ['/home/app/assets/', 'book', 'Lernmaterial', 'Unterlagen, Skripten und Übungen von Lehrkräften und Mitschüler:innen.'],
         ['/home/app/books/', 'library', 'Schulbücher', 'Deine digi4school-E-Books mit einem Tipp öffnen.'],
         ['/home/app/lernhilfe/', 'video', 'Lernhilfe', $openRooms ? ($openRooms === 1 ? '1 offener Lernraum' : "$openRooms offene Lernräume") . ' per Videocall.' : 'Gemeinsam per Videocall lernen.'],
+        ['/home/app/arbeitsblaetter/', 'sheet', 'Arbeitsblätter', $openSheets ? ($openSheets === 1 ? '1 offenes Arbeitsblatt' : "$openSheets offene Arbeitsblätter") . ' – direkt ausfüllen.' : 'Arbeitsblätter im Browser ausfüllen und abgeben.'],
         ['/home/app/karteikarten/', 'cards', 'Karteikarten', $dueCards ? "$dueCards Karten sind heute fällig." : 'Lernen mit Wiederholung im richtigen Abstand – auch mit der Klasse.'],
         ['/home/app/noten/', 'grade', 'Notenrechner', 'Deine Noten und dein Schnitt pro Fach – bleibt auf deinem Gerät.'],
         ['/home/app/timer/', 'timer', 'Lern-Timer', 'Konzentriert lernen mit Pausen (Pomodoro).'],
@@ -48,7 +54,7 @@ if (is_admin($me)) {
     $sections['Verwaltung'] = [['/home/app/admin/', 'shield', 'Administration', 'Benutzer, Meldungen und Einstellungen.']];
 }
 
-layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help', 'events', 'menu', 'cards']]);
+layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help', 'events', 'menu', 'cards', 'worksheets']]);
 ?>
 <div class="page-head"><div><h1>Bereiche</h1><p>Alles, was CONNEX für deinen Schulalltag kann.</p></div></div>
 

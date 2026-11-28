@@ -315,6 +315,7 @@ switch ($action) {
         $table = match ($_GET['kind'] ?? '') {
             'post' => 'post_images',
             'board' => 'board_items',
+            'ws' => 'worksheet_pages',
             default => 'material_images',
         };
         $img = q_one("SELECT stored_name FROM $table WHERE id = ?", [(int) ($_GET['id'] ?? 0)]);
