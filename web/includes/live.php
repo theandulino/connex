@@ -206,9 +206,14 @@ function call_ice_servers(int $userId): array
         return [];   // same network / local tests: direct connections only
     }
     $port = (int) config('TURN_PORT', '3478');
+    $alt = (int) config('TURN_ALT_PORT', '0');   // e.g. 8080 for networks that only allow web ports
     $user = (time() + 12 * 3600) . ':' . $userId;
+    $turn = ["turn:$host:$port?transport=udp", "turn:$host:$port?transport=tcp"];
+    if ($alt > 0) {
+        $turn[] = "turn:$host:$alt?transport=tcp";
+    }
     return [
         ['urls' => ["stun:$host:$port"]],
-        ['urls' => ["turn:$host:$port?transport=udp", "turn:$host:$port?transport=tcp"], 'username' => $user, 'credential' => base64_encode(hash_hmac('sha1', $user, $secret, true))],
+        ['urls' => $turn, 'username' => $user, 'credential' => base64_encode(hash_hmac('sha1', $user, $secret, true))],
     ];
 }
