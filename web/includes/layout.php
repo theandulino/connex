@@ -50,6 +50,7 @@ function layout_start(string $title, array $o = []): void
     $user   = current_user();
     $active = $o['active'] ?? '';
     $theme  = $user['theme'] ?? 'system';
+    $navStyle = ($user['nav_style'] ?? 'glass') === 'normal' ? 'normal' : 'glass';
     $full   = $title === 'CONNEX' ? 'CONNEX @ LBS1 Salzburg' : $title . ' · CONNEX';
     $desc   = $o['description'] ?? 'CONNEX – Das digitale Netzwerk der LBS1 Salzburg';
 
@@ -69,7 +70,7 @@ function layout_start(string $title, array $o = []): void
     send_csp();
     ?>
 <!DOCTYPE html>
-<html lang="de" data-theme="<?= e($theme) ?>">
+<html lang="de" data-theme="<?= e($theme) ?>" data-nav="<?= e($navStyle) ?>" class="enter">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -166,7 +167,9 @@ function layout_end(): void
 </footer>
 
 <?php if (!empty($GLOBALS['__tabbar'])): [$nav, $active, $badges] = $GLOBALS['__tabbar']; ?>
-<nav class="tabbar" aria-label="App-Navigation">
+<?php $tabIndex = array_search($active, array_keys($nav), true); ?>
+<nav class="tabbar" aria-label="App-Navigation" style="--tabs:<?= count($nav) ?><?= $tabIndex !== false ? ';--tab:' . (int) $tabIndex : '' ?>"<?= $tabIndex !== false ? ' data-tab="' . (int) $tabIndex . '"' : '' ?>>
+    <span class="tab-glass" data-live-skip aria-hidden="true"></span>
     <?php foreach ($nav as $key => [$href, $ic, $label]): ?>
         <a href="<?= e(url($href)) ?>" class="<?= $active === $key ? 'active' : '' ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>>
             <span class="tab-icon"><?= icon($ic) ?><span class="tab-badge" data-badge="<?= e($key) ?>"<?= ($badges[$key] ?? 0) > 0 ? '' : ' hidden' ?>><?= (int) ($badges[$key] ?? 0) ?></span></span>

@@ -34,6 +34,7 @@ if (is_post()) {
         $email = strtolower(input('email'));
         $color = input('avatar_color');
         $theme = input('theme');
+        $navStyle = input('nav_style') === 'normal' ? 'normal' : 'glass';
 
         if (str_len($name) < 2 || str_len($name) > 64) {
             $errors[] = 'Der Name muss 2–64 Zeichen lang sein.';
@@ -57,8 +58,8 @@ if (is_post()) {
         }
         if (!$errors) {
             q_exec(
-                'UPDATE users SET display_name = ?, class_name = ?, bio = ?, email = ?, avatar_color = ?, theme = ? WHERE id = ?',
-                [$name, $class, $bio, $email === '' ? null : $email, $color, $theme, $meId]
+                'UPDATE users SET display_name = ?, class_name = ?, bio = ?, email = ?, avatar_color = ?, theme = ?, nav_style = ? WHERE id = ?',
+                [$name, $class, $bio, $email === '' ? null : $email, $color, $theme, $navStyle, $meId]
             );
             flash('success', 'Gespeichert.');
             redirect(url('/home/app/mylbs/settings/'));
@@ -162,6 +163,14 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
             <div class="segmented">
                 <?php foreach (['system' => 'Automatisch', 'light' => 'Hell', 'dark' => 'Dunkel'] as $k => $label): ?>
                     <label><input type="radio" name="theme" value="<?= $k ?>" <?= $me['theme'] === $k ? 'checked' : '' ?>><span><?= $label ?></span></label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <div class="field">
+            <span class="label">Navigation am Handy</span>
+            <div class="segmented">
+                <?php foreach (['glass' => 'Liquid Glass', 'normal' => 'Normal'] as $k => $label): ?>
+                    <label><input type="radio" name="nav_style" value="<?= $k ?>" <?= ($me['nav_style'] ?? 'glass') === $k ? 'checked' : '' ?>><span><?= $label ?></span></label>
                 <?php endforeach; ?>
             </div>
         </div>

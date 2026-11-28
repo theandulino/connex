@@ -397,6 +397,16 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '10')");
     }
+    if ($version < 11) {
+        // v11: look of the phone navigation — 'glass' (Liquid Glass) or 'normal'
+        try {
+            $db->run("ALTER TABLE users ADD COLUMN nav_style VARCHAR(10) NOT NULL DEFAULT 'glass'");
+        } catch (Throwable) {
+            // already applied
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '11')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

@@ -49,6 +49,32 @@
     if (e.target.matches?.('select[data-autosubmit-select]')) e.target.form?.requestSubmit ? e.target.form.requestSubmit() : e.target.form?.submit();
   });
 
+  /* ---------- Page enter animation runs once, never for content added later ---------- */
+  setTimeout(() => document.documentElement.classList.remove('enter'), 900);
+
+  /* ---------- Liquid Glass tab bar: the glass drop glides to the tapped tab ---------- */
+  const tabbar = document.querySelector('.tabbar');
+  if (tabbar) {
+    const drop = tabbar.querySelector('.tab-glass');
+    const here = tabbar.dataset.tab;
+    const from = sessionStorage.getItem('connex-tab');
+    const glide = (toIdx) => {
+      drop.classList.add('moving');
+      tabbar.style.setProperty('--tab', toIdx);
+    };
+    // Came from another tab: start where we were and glide over.
+    if (here !== undefined && from !== null && from !== here && drop) {
+      drop.style.transition = 'none';
+      tabbar.style.setProperty('--tab', from);
+      void drop.offsetWidth;
+      drop.style.transition = '';
+      requestAnimationFrame(() => glide(here));
+    }
+    if (here !== undefined) sessionStorage.setItem('connex-tab', here);
+    else sessionStorage.removeItem('connex-tab');
+    drop?.addEventListener('animationend', () => drop.classList.remove('moving'));
+  }
+
   /* ---------- Confirm dialogs ---------- */
   document.addEventListener('submit', (e) => {
     const msg = e.target.dataset.confirm;
