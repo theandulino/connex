@@ -239,6 +239,26 @@ function ws_render(array $pages, array $fields, array $answers, string $mode, bo
                 continue;
             }
             $style = sprintf('left:%s%%;top:%s%%;width:%s%%;height:%s%%', $f['x'], $f['y'], $f['w'], $f['h']);
+            if ($f['k'] === 'table') {
+                $h .= '<div class="ws-table" style="' . $style . ';grid-template-columns:' . ws_tracks($f['cw'] ?? ws_shares(null, $f['c'])) . ';grid-template-rows:' . ws_tracks($f['rh'] ?? ws_shares(null, $f['r'])) . '">';
+                for ($r = 0; $r < $f['r']; $r++) {
+                    for ($c = 0; $c < $f['c']; $c++) {
+                        if (!ws_cell_open($f, $r, $c)) {
+                            $h .= '<div class="ws-cell head"></div>';
+                            continue;
+                        }
+                        $cv = (string) ($answers[$f['id']][$r][$c] ?? '');
+                        $ok = $mode === 'review' ? ws_check_cell($f, $r, $c, $cv) : null;
+                        $h .= '<div class="ws-cell"><input type="text" class="ws-field' . ($ok === true ? ' ok' : ($ok === false ? ' bad' : '')) . '" name="a[' . e($f['id']) . '][' . $r . '][' . $c . ']" data-fid="' . e($f['id']) . '" data-r="' . $r . '" data-c="' . $c . '" maxlength="500" autocomplete="off" value="' . e($cv) . '"' . ($mode !== 'fill' ? ' readonly disabled' : '') . ' aria-label="Zeile ' . ($r + 1) . ', Spalte ' . ($c + 1) . '">';
+                        if ($ok === false && $solutions) {
+                            $h .= '<span class="ws-cell-sol">' . e(explode('|', (string) $f['s'][$r][$c])[0]) . '</span>';
+                        }
+                        $h .= '</div>';
+                    }
+                }
+                $h .= '</div>';
+                continue;
+            }
             $val = $answers[$f['id']] ?? ($f['k'] === 'check' ? false : '');
             $ok = $mode === 'review' ? ws_check($f, $val) : null;
             $cls = 'ws-field k-' . $f['k'] . ($ok === true ? ' ok' : ($ok === false ? ' bad' : ''));
@@ -279,7 +299,7 @@ if ($ws && $own && input('edit') === '1') {
     </div>
 
     <div class="alert ws-help">
-        <strong>So geht's:</strong> Zieh mit dem Finger oder der Maus ein Rechteck dort auf, wo die Antwort hinkommt. Tippe ein Feld an, um Art, Lösung und Punkte festzulegen; ziehen verschiebt es, die Ecke ändert die Größe. Alles wird automatisch gespeichert.
+        <strong>So geht's:</strong> Zieh mit dem Finger oder der Maus ein Rechteck dort auf, wo die Antwort hinkommt. Tippe ein Feld an, um Art, Lösung und Punkte festzulegen; ziehen verschiebt es, die Ecke ändert die Größe. Für eine Tabelle: Rechteck über die ganze Tabelle ziehen, „Tabelle“ wählen und die Trennlinien an die gedruckten Linien schieben. Alles wird automatisch gespeichert.
     </div>
 
     <div class="ws-editor" id="ws-editor" data-fields="<?= e((string) json_encode($fields, JSON_UNESCAPED_UNICODE)) ?>" data-url="<?= e($wsUrl()) ?>">
@@ -295,8 +315,24 @@ if ($ws && $own && input('edit') === '1') {
                 <label><input type="radio" name="ws-kind" value="text"><span>Textfeld</span></label>
                 <label><input type="radio" name="ws-kind" value="area"><span>Mehrzeilig</span></label>
                 <label><input type="radio" name="ws-kind" value="check"><span>Ankreuzen</span></label>
+                <label><input type="radio" name="ws-kind" value="table"><span>Tabelle</span></label>
             </div>
-            <div class="ws-panel-row">
+            <div class="ws-table-opts" data-table-opts hidden>
+                <div class="ws-panel-row">
+                    <label style="width:84px"><span class="muted small">Zeilen</span><input type="number" data-rows min="1" max="<?= WS_TABLE_MAX_ROWS ?>"></label>
+                    <label style="width:84px"><span class="muted small">Spalten</span><input type="number" data-cols min="1" max="<?= WS_TABLE_MAX_COLS ?>"></label>
+                    <label style="width:76px"><span class="muted small">Punkte/Zelle</span><input type="number" data-tpt min="0" max="100"></label>
+                </div>
+                <div class="ws-panel-row" style="flex-wrap:wrap;gap:4px 14px">
+                    <label class="poll-multi"><input type="checkbox" data-hr> 1. Zeile ist Überschrift</label>
+                    <label class="poll-multi"><input type="checkbox" data-hc> 1. Spalte ist Beschriftung</label>
+                </div>
+                <details class="ws-table-sol-box"><summary class="small text-link">Lösungen pro Zelle eintragen (optional)</summary>
+                    <span class="muted small">Alternativen mit | trennen, z. B. „Volt|V“.</span>
+                    <div class="ws-table-sol" data-table-sol></div>
+                </details>
+            </div>
+            <div class="ws-panel-row" data-sol-row>
                 <label class="grow"><span class="muted small" data-sol-label>Lösung (optional, Alternativen mit | trennen)</span><input type="text" data-sol maxlength="300" placeholder="z. B. Volt|V"></label>
                 <label style="width:76px"><span class="muted small">Punkte</span><input type="number" data-pt min="0" max="100"></label>
             </div>

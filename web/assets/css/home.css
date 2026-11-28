@@ -4824,3 +4824,166 @@ select.chip {
   max-width: 900px;
   margin: 0 auto 12px;
 }
+
+
+/* Arbeitsblätter: tables */
+.ws-table {
+  position: absolute;
+  display: grid;
+  grid-template-rows: repeat(var(--r), 1fr);
+  grid-template-columns: repeat(var(--c), 1fr);
+  border: 1.5px solid rgba(36, 75, 117, .55);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ws-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid rgba(36, 75, 117, .35);
+  border-bottom: 1px solid rgba(36, 75, 117, .35);
+}
+
+.ws-cell.head {
+  background: transparent;
+}
+
+.ws-page .ws-table .ws-field {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.ws-page .ws-table .ws-field.ok {
+  background: rgba(209, 250, 229, .75);
+}
+
+.ws-page .ws-table .ws-field.bad {
+  background: rgba(254, 226, 226, .8);
+}
+
+.ws-cell-sol {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #1f7a5a;
+  color: #fff;
+  font-size: max(9px, 1.2cqw);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.ws-box-grid {
+  display: grid;
+  grid-template-rows: repeat(var(--r), 1fr);
+  grid-template-columns: repeat(var(--c), 1fr);
+  padding: 0;
+}
+
+.ws-box-grid span {
+  border-right: 1px dashed rgba(13, 148, 136, .7);
+  border-bottom: 1px dashed rgba(13, 148, 136, .7);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 3px;
+  display: flex;
+  align-items: center;
+}
+
+.ws-box-grid span.head {
+  background: rgba(13, 148, 136, .14);
+}
+
+.ws-box.k-table {
+  border-color: #0d9488;
+  background: rgba(13, 148, 136, .06);
+}
+
+.ws-table-opts {
+  display: grid;
+  gap: 8px;
+}
+
+.ws-table-sol {
+  display: grid;
+  grid-template-columns: repeat(var(--c), minmax(60px, 1fr));
+  gap: 4px;
+  max-height: 32vh;
+  overflow: auto;
+}
+
+.ws-table-sol input {
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.ws-table-sol input:disabled {
+  opacity: .45;
+}
+
+.ws-panel .segmented {
+  flex-wrap: wrap;
+}
+
+.ws-panel-row label.poll-multi {
+  display: flex;
+}
+
+
+/* table lines the teacher can drag onto the printed lines */
+.ws-div {
+  position: absolute;
+  z-index: 4;
+  touch-action: none;
+}
+
+.ws-div::after {
+  content: "";
+  position: absolute;
+  background: var(--brand);
+  border-radius: 2px;
+}
+
+.ws-div.col {
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  margin-left: -9px;
+  cursor: col-resize;
+}
+
+.ws-div.col::after {
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+
+.ws-div.row {
+  left: 0;
+  right: 0;
+  height: 18px;
+  margin-top: -9px;
+  cursor: row-resize;
+}
+
+.ws-div.row::after {
+  top: 7px;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+.ws-cell-sol {
+  font-size: max(10px, 1.5cqw);
+}
+
+.ws-cell-sol::before {
+  content: "✓ ";
+}

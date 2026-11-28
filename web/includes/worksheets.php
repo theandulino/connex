@@ -2,13 +2,16 @@
 /**
  * Arbeitsblätter: a teacher uploads a worksheet (photos or a PDF), places answer fields on it,
  * students fill it in in the browser and hand it in; answers with a solution are checked automatically.
- * Fields are stored as JSON on the worksheet: [{id, p (page index), x, y, w, h (percent), k (text|area|check), s (solution), pt (points)}]
+ * Fields are stored as JSON on the worksheet: [{id, p (page index), x, y, w, h (percent), k (text|area|check|table), s (solution), pt (points)}]
+ * Tables also have r (rows), c (columns), hr/hc (first row/column is a heading, not filled in) and s = [[cell solution, …], …].
  */
 declare(strict_types=1);
 
 const WS_MAX_PAGES = 20;
 const WS_MAX_FIELDS = 300;
-const WS_KINDS = ['text', 'area', 'check'];
+const WS_KINDS = ['text', 'area', 'check', 'table'];
+const WS_TABLE_MAX_ROWS = 20;
+const WS_TABLE_MAX_COLS = 10;
 
 function ws_find(int $id): ?array
 {
@@ -46,29 +49,77 @@ function ws_clean_fields(mixed $raw, int $pages): array
         $num = fn($v, $min, $max) => round(max($min, min($max, (float) $v)), 2);
         $x = $num($f['x'] ?? 0, 0, 99);
         $y = $num($f['y'] ?? 0, 0, 99);
-        $out[] = [
+        $kind = in_array($f['k'] ?? '', WS_KINDS, true) ? $f['k'] : 'text';
+        $field = [
             'id' => $id,
             'p' => (int) max(0, min($pages - 1, (int) ($f['p'] ?? 0))),
             'x' => $x,
             'y' => $y,
             'w' => $num($f['w'] ?? 10, 1, 100 - $x),
             'h' => $num($f['h'] ?? 3, 0.8, 100 - $y),
-            'k' => in_array($f['k'] ?? '', WS_KINDS, true) ? $f['k'] : 'text',
-            's' => str_cut(trim((string) ($f['s'] ?? '')), 300),
+            'k' => $kind,
+            's' => $kind === 'table' ? '' : str_cut(trim((string) (is_scalar($f['s'] ?? '') ? $f['s'] ?? '' : '')), 300),
             'pt' => (int) max(0, min(100, (int) ($f['pt'] ?? 1))),
         ];
+        if ($kind === 'table') {
+            $rows = (int) max(1, min(WS_TABLE_MAX_ROWS, (int) ($f['r'] ?? 3)));
+            $cols = (int) max(1, min(WS_TABLE_MAX_COLS, (int) ($f['c'] ?? 3)));
+            $sol = [];
+            for ($r = 0; $r < $rows; $r++) {
+                for ($c = 0; $c < $cols; $c++) {
+                    $v = $f['s'][$r][$c] ?? '';
+                    $sol[$r][$c] = str_cut(trim(is_scalar($v) ? (string) $v : ''), 100);
+                }
+            }
+            $field += ['r' => $rows, 'c' => $cols, 'hr' => empty($f['hr']) ? 0 : 1, 'hc' => empty($f['hc']) ? 0 : 1,
+                'cw' => ws_shares($f['cw'] ?? null, $cols), 'rh' => ws_shares($f['rh'] ?? null, $rows)];
+            $field['s'] = $sol;
+        }
+        $out[] = $field;
     }
     return $out;
 }
 
-/** Is an answer right? null = this field has no solution (not graded). */
+/** Column widths / row heights in percent (sum 100, each at least 3); equal if missing or broken. */
+function ws_shares(mixed $raw, int $n): array
+{
+    $v = is_array($raw) && count($raw) === $n ? array_map(fn($x) => max(3.0, (float) $x), array_values($raw)) : array_fill(0, $n, 1.0);
+    $sum = array_sum($v) ?: 1;
+    return array_map(fn($x) => round($x / $sum * 100, 2), $v);
+}
+
+/** CSS grid tracks for a table: "30fr 35fr 35fr" */
+function ws_tracks(array $shares): string
+{
+    return implode(' ', array_map(fn($x) => $x . 'fr', $shares));
+}
+
+/** Can a table cell be filled in? (heading row/column cannot) */
+function ws_cell_open(array $f, int $r, int $c): bool
+{
+    return !(!empty($f['hr']) && $r === 0) && !(!empty($f['hc']) && $c === 0);
+}
+
+/** Is an answer right? null = this field has no solution (not graded). Tables: see ws_check_cell(). */
 function ws_check(array $field, mixed $answer): ?bool
 {
-    $sol = (string) $field['s'];
+    if ($field['k'] === 'table') {
+        return null;
+    }
+    return ws_check_value($field['k'], (string) $field['s'], $answer);
+}
+
+function ws_check_cell(array $field, int $r, int $c, mixed $answer): ?bool
+{
+    return ws_cell_open($field, $r, $c) ? ws_check_value('text', (string) ($field['s'][$r][$c] ?? ''), $answer) : null;
+}
+
+function ws_check_value(string $kind, string $sol, mixed $answer): ?bool
+{
     if ($sol === '') {
         return null;
     }
-    if ($field['k'] === 'check') {
+    if ($kind === 'check') {
         return (bool) $answer === in_array(mb_strtolower($sol), ['1', 'x', 'ja', 'true', '✓'], true);
     }
     $norm = fn(string $s) => preg_replace('/\s+/u', ' ', mb_strtolower(trim(str_replace(',', '.', $s))));
@@ -87,6 +138,19 @@ function ws_score(array $fields, array $answers): array
     $got = 0;
     $max = 0;
     foreach ($fields as $f) {
+        if ($f['k'] === 'table') {
+            // every cell with a solution counts on its own
+            for ($r = 0; $r < $f['r']; $r++) {
+                for ($c = 0; $c < $f['c']; $c++) {
+                    $ok = ws_check_cell($f, $r, $c, $answers[$f['id']][$r][$c] ?? '');
+                    if ($ok !== null) {
+                        $max += $f['pt'];
+                        $got += $ok ? $f['pt'] : 0;
+                    }
+                }
+            }
+            continue;
+        }
         $ok = ws_check($f, $answers[$f['id']] ?? '');
         if ($ok === null) {
             continue;
@@ -118,6 +182,17 @@ function ws_clean_answers(mixed $raw, array $fields): array
             continue;
         }
         $v = $raw[$f['id']];
+        if ($f['k'] === 'table') {
+            $cells = [];
+            for ($r = 0; $r < $f['r']; $r++) {
+                for ($c = 0; $c < $f['c']; $c++) {
+                    $cell = is_array($v) ? ($v[$r][$c] ?? '') : '';
+                    $cells[$r][$c] = ws_cell_open($f, $r, $c) ? str_cut(is_scalar($cell) ? (string) $cell : '', 500) : '';
+                }
+            }
+            $out[$f['id']] = $cells;
+            continue;
+        }
         $out[$f['id']] = $f['k'] === 'check' ? (bool) $v : str_cut((string) (is_scalar($v) ? $v : ''), 2000);
     }
     return $out;
