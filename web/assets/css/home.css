@@ -4987,3 +4987,11 @@ select.chip {
 .ws-cell-sol::before {
   content: "✓ ";
 }
+
+.ws-detect {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}

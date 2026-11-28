@@ -76,7 +76,7 @@ $guides = [
     ['arbeitsblaetter', 'sheet', 'Arbeitsblätter ausfüllen (und erstellen)', [
         'Öffne <strong>Bereiche → Arbeitsblätter</strong>. Blätter deiner Lehrkräfte füllst du direkt auf dem Blatt aus – es wird beim Tippen automatisch gespeichert.',
         'Fertig? Tippe auf <strong>„Abgeben“</strong>. Danach siehst du – wenn die Lehrkraft es erlaubt – was richtig war, und später die Bewertung.',
-        '<strong>Für Lehrkräfte:</strong> Blatt als Foto oder PDF hochladen, dann mit Finger oder Maus Rechtecke dorthin ziehen, wo die Antworten hinkommen. Hohe Rechtecke werden mehrzeilig, kleine Quadrate zu Kästchen zum Ankreuzen. Bei Lösungen kannst du Alternativen mit | trennen (z. B. „Volt|V“).',
+        '<strong>Für Lehrkräfte:</strong> Blatt als Foto oder PDF hochladen. CONNEX erkennt <strong>automatisch</strong> Tabellen, Kästen mit Fragen, Antwortlinien (auch gepunktete), Antwortkreise „o“ und Kästchen – schiefe Fotos werden dabei gerade gerichtet. Danach nur noch prüfen; fehlt etwas, mit Finger oder Maus ein Rechteck dorthin ziehen, wo die Antwort hinkommt. Hohe Rechtecke werden mehrzeilig, kleine Quadrate zu Kästchen zum Ankreuzen. Bei Lösungen kannst du Alternativen mit | trennen (z. B. „Volt|V“).',
         '<strong>Tabellen:</strong> Rechteck über die ganze Tabelle ziehen, als Art „Tabelle“ wählen, Zeilen und Spalten einstellen und die pinken Trennlinien auf die gedruckten Linien schieben. Überschriftenzeile bzw. Beschriftungsspalte bleiben frei; Lösungen trägst du pro Zelle ein.',
         '<strong>„Veröffentlichen“</strong> schickt das Blatt an die Klasse; die Abgabefrist erscheint automatisch in Termine. Unter <strong>„Abgaben“</strong> siehst du, wer fertig ist, mit automatischer Punktezahl.',
     ], ''],

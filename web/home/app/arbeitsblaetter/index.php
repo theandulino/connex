@@ -139,6 +139,24 @@ if (is_post()) {
             }
             redirect($wsUrl(['edit' => 1]));
         }
+        if ($do === 'replace_page') {
+            // A photo straightened in the browser (automatic detection) replaces the tilted page.
+            $old = q_one('SELECT * FROM worksheet_pages WHERE id = ? AND worksheet_id = ?', [input_int('page'), $ws['id']]);
+            $f = $_FILES['file'] ?? null;
+            if (!$old || !$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name']) || (int) $f['size'] > 25 * 1024 * 1024) {
+                json_out(['ok' => false, 'error' => 'Die Seite konnte nicht ersetzt werden.'], 422);
+            }
+            $page = ws_store_page_file($f['tmp_name']);
+            if (is_string($page)) {
+                json_out(['ok' => false, 'error' => $page], 422);
+            }
+            // new row = new address, so no browser shows the old (cached) picture
+            q_exec('INSERT INTO worksheet_pages (worksheet_id, stored_name, width, height, sort) VALUES (?, ?, ?, ?, ?)', [$ws['id'], $page[0], $page[1], $page[2], (int) $old['sort']]);
+            $newId = db_last_id();
+            q_exec('DELETE FROM worksheet_pages WHERE id = ?', [$old['id']]);
+            delete_image_file(IMAGE_DIR, $old['stored_name']);
+            json_out(['ok' => true, 'id' => $newId, 'url' => ws_page_url($newId), 'w' => $page[1], 'h' => $page[2]]);
+        }
         if ($do === 'add_pages') {
             if ($err = ws_add_uploads($ws['id'])) {
                 flash('error', $err);
@@ -299,6 +317,7 @@ if ($ws && $own && input('edit') === '1') {
     </div>
 
     <div class="alert ws-help">
+        <div class="ws-detect"><button type="button" class="btn btn-sm" data-ws-detect>✨ Automatisch erkennen</button><span class="small" data-ws-detect-msg aria-live="polite">Erkennt Tabellen, Kästen mit Fragen, Antwortlinien (auch gepunktet), Antwortkreise „o“ und Kästchen.</span></div>
         <strong>So geht's:</strong> Zieh mit dem Finger oder der Maus ein Rechteck dort auf, wo die Antwort hinkommt. Tippe ein Feld an, um Art, Lösung und Punkte festzulegen; ziehen verschiebt es, die Ecke ändert die Größe. Für eine Tabelle: Rechteck über die ganze Tabelle ziehen, „Tabelle“ wählen und die Trennlinien an die gedruckten Linien schieben. Alles wird automatisch gespeichert.
     </div>
 
@@ -307,7 +326,7 @@ if ($ws && $own && input('edit') === '1') {
             <div class="ws-page-wrap">
                 <div class="ws-page-bar"><span class="muted small">Seite <?= $i + 1 ?> von <?= count($pages) ?></span>
                     <?php if (count($pages) > 1): ?><form method="post" data-confirm="Seite <?= $i + 1 ?> mit ihren Feldern löschen?"><?= csrf_field() ?><input type="hidden" name="do" value="delete_page"><input type="hidden" name="page" value="<?= (int) $p['id'] ?>"><button class="icon-btn" aria-label="Seite löschen"><?= icon('trash') ?></button></form><?php endif; ?></div>
-                <div class="ws-page" data-page="<?= $i ?>" style="aspect-ratio:<?= max(1, (int) $p['width']) ?>/<?= max(1, (int) $p['height']) ?>"><img src="<?= e(ws_page_url((int) $p['id'])) ?>" alt="Seite <?= $i + 1 ?>" draggable="false"></div>
+                <div class="ws-page" data-page="<?= $i ?>" data-page-id="<?= (int) $p['id'] ?>" style="aspect-ratio:<?= max(1, (int) $p['width']) ?>/<?= max(1, (int) $p['height']) ?>"><img src="<?= e(ws_page_url((int) $p['id'])) ?>" alt="Seite <?= $i + 1 ?>" draggable="false"></div>
             </div>
         <?php endforeach; ?>
         <div class="ws-panel" data-ws-panel hidden>
