@@ -190,7 +190,6 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
         <p class="push-status" data-push-status>Prüfe dieses Gerät …</p>
         <div class="push-actions">
             <button type="button" class="btn" data-push-on hidden><?= icon('bell') ?> Auf diesem Gerät einschalten</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-push-test hidden>Test senden</button>
             <button type="button" class="btn btn-ghost btn-sm" data-push-off hidden>Auf diesem Gerät ausschalten</button>
         </div>
     </div>

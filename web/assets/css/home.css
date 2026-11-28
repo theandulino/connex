@@ -3258,3 +3258,137 @@ img.app-icon {
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 
 .badge-live { background: #e0245e; color: #fff; }
+
+/* ---------------------------------------------------------
+   Call on the phone: full screen, videos stacked like WhatsApp
+   --------------------------------------------------------- */
+@media (max-width: 768px) {
+  body.call-page.in-call {
+    overflow: hidden;
+    background: #0b0b0d;
+  }
+
+  body.call-page.in-call .appbar,
+  body.call-page.in-call .tabbar,
+  body.call-page.in-call .site-footer,
+  body.call-page.in-call #live-announcement,
+  body.call-page.in-call .call-note,
+  body.call-page.in-call .toasts:empty {
+    display: none !important;
+  }
+
+  body.call-page.in-call .call-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: #0b0b0d;
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top) 0 0;
+  }
+
+  /* title + number of people as an overlay at the top */
+  body.call-page.in-call .call-head {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    margin: 0;
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 28px;
+    background: linear-gradient(rgba(0, 0, 0, .55), transparent);
+    color: #fff;
+    pointer-events: none;
+  }
+
+  body.call-page.in-call .call-head h1 { font-size: 17px; color: #fff; }
+  body.call-page.in-call .call-head .muted { color: rgba(255, 255, 255, .8); }
+
+  body.call-page.in-call .call-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    gap: 4px;
+    padding: 4px;
+    grid-template-columns: 1fr;
+    grid-auto-rows: 1fr;
+  }
+
+  /* 1 person: full screen · 2–3: stacked · 4: 2×2 · 5–6: 2 columns, 3 rows */
+  body.call-page.in-call .call-grid[data-count="1"] { grid-template-rows: 1fr; }
+  body.call-page.in-call .call-grid[data-count="2"] { grid-template-rows: 1fr 1fr; }
+  body.call-page.in-call .call-grid[data-count="3"] { grid-template-rows: repeat(3, 1fr); }
+  body.call-page.in-call .call-grid[data-count="4"] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  body.call-page.in-call .call-grid[data-count="5"],
+  body.call-page.in-call .call-grid[data-count="6"] { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); }
+
+  body.call-page.in-call .call-tile,
+  body.call-page.in-call .call-grid[data-count="1"] .call-tile,
+  body.call-page.in-call .call-grid[data-count="2"] .call-tile {
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 0;
+    border-radius: 14px;
+  }
+
+  /* you at the bottom, like WhatsApp */
+  body.call-page.in-call .call-tile.self { order: 99; }
+
+  body.call-page.in-call .call-status {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    top: 45%;
+    z-index: 55;
+    color: rgba(255, 255, 255, .85);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  body.call-page.in-call .call-grid:not([data-count="1"]) ~ .call-status { display: none; }
+
+  /* round buttons floating over the videos */
+  body.call-page.in-call .call-controls {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(env(safe-area-inset-bottom) + 18px);
+    z-index: 60;
+    margin: 0;
+    gap: 14px;
+    padding: 10px 16px;
+    background: rgba(28, 28, 32, .82);
+    border: 0;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+  }
+
+  body.call-page.in-call .call-btn {
+    min-width: 0;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+  }
+
+  body.call-page.in-call .call-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  body.call-page.in-call .call-btn .icon { width: 24px; height: 24px; }
+  body.call-page.in-call .call-btn.off { background: #fff; color: #111; }
+  body.call-page.in-call .call-btn.danger { background: #e53935; color: #fff; }
+
+  /* your own tile sits under the buttons → its name goes to the top */
+  body.call-page.in-call .call-tile.self .call-name,
+  body.call-page.in-call .call-tile.self .call-muted { top: 8px; bottom: auto; }
+  body.call-page.in-call .call-grid[data-count="1"] .call-tile.self .call-name { top: auto; bottom: 96px; }
+  /* 4+ people (two columns): tiles end above the buttons, so no name is hidden */
+  body.call-page.in-call .call-grid[data-count="4"],
+  body.call-page.in-call .call-grid[data-count="5"],
+  body.call-page.in-call .call-grid[data-count="6"] { padding-bottom: calc(env(safe-area-inset-bottom) + 92px); }
+  body.call-page.in-call .call-grid[data-count="4"] .call-tile.self .call-name,
+  body.call-page.in-call .call-grid[data-count="5"] .call-tile.self .call-name,
+  body.call-page.in-call .call-grid[data-count="6"] .call-tile.self .call-name { top: auto; bottom: 8px; }
+}

@@ -897,7 +897,7 @@
     const status = box.querySelector('[data-push-status]');
     const show = (sel, on) => { const el = box.querySelector(sel); if (el) el.hidden = !on; };
     const set = (text, cls = '') => { status.textContent = text; status.className = `push-status ${cls}`; };
-    show('[data-push-on]', false); show('[data-push-off]', false); show('[data-push-test]', false);
+    show('[data-push-on]', false); show('[data-push-off]', false);
     if (!pushSupported) {
       const iosBrowser = /iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone;
       set(iosBrowser
@@ -912,7 +912,7 @@
     const sub = await currentSub();
     if (sub && Notification.permission === 'granted' && pushIsMine(sub)) {
       set('✓ Auf diesem Gerät für dein Konto eingeschaltet.', 'ok');
-      show('[data-push-test]', true); show('[data-push-off]', true);
+      show('[data-push-off]', true);
     } else {
       set('Auf diesem Gerät ausgeschaltet.');
       show('[data-push-on]', true);
@@ -930,9 +930,8 @@
   document.addEventListener('click', async (e) => {
     const on = e.target.closest('[data-push-on]');
     const off = e.target.closest('[data-push-off]');
-    const test = e.target.closest('[data-push-test]');
     const later = e.target.closest('[data-push-dismiss]');
-    const btn = on || off || test || later;
+    const btn = on || off || later;
     if (!btn) return;
     btn.disabled = true;
     try {
@@ -947,9 +946,6 @@
         }
         ls('connex-push-owner', null);
         toast('Benachrichtigungen auf diesem Gerät ausgeschaltet.');
-      } else if (test) {
-        const res = await postJSON(api({ action: 'push_test' }), {});
-        toast(res.sent ? 'Test gesendet – gleich sollte eine Benachrichtigung kommen.' : 'Kein Gerät erreicht. Schalte die Benachrichtigungen bitte neu ein.', res.sent ? 'success' : 'error');
       } else if (later) {
         ls('connex-push-cta', uid);
       }

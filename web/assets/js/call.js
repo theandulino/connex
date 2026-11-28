@@ -97,11 +97,14 @@
   }
 
   /* ---------- one connection per other participant ---------- */
-  function addPeer(id, name) {
+  // initiator: who sends the first offer. Those already in the call offer to a newcomer; the
+  // newcomer only answers — two crossing offers can leave a connection stuck at "Verbinde …".
+  function addPeer(id, name, initiator = true) {
     if (peers.has(id)) return peers.get(id);
     const pc = new RTCPeerConnection({ iceServers });
     const { tile, video, muted } = makeTile(name, false);
-    const p = { pc, tile, video, muted, name, polite: myId > id, makingOffer: false, ignoreOffer: false };
+    // pending: ICE candidates that arrived before the matching offer/answer (applied afterwards)
+    const p = { pc, tile, video, muted, name, polite: myId > id, makingOffer: false, ignoreOffer: false, pending: [], watchdog: null, initiator };
     peers.set(id, p);
     grid.appendChild(tile);
 
@@ -120,6 +123,7 @@
     };
     pc.onicecandidate = ({ candidate }) => send({ t: 'call_signal', to: id, data: { candidate } });
     pc.onnegotiationneeded = async () => {
+      if (!p.initiator && !pc.remoteDescription) return;   // wait for the other side's offer
       try {
         p.makingOffer = true;
         await pc.setLocalDescription();
@@ -128,10 +132,20 @@
         p.makingOffer = false;
       }
     };
+    // Not connected after 8 s, or failed: search for a path again (ICE restart).
+    const watch = () => {
+      clearTimeout(p.watchdog);
+      p.watchdog = setTimeout(() => {
+        if (peers.get(id) === p && pc.connectionState !== 'connected' && pc.signalingState !== 'closed') { pc.restartIce?.(); watch(); }
+      }, 8000);
+    };
     pc.onconnectionstatechange = () => {
       tile.classList.toggle('connecting', pc.connectionState === 'connecting' || pc.connectionState === 'new');
-      if (pc.connectionState === 'failed') pc.restartIce?.();
+      if (pc.connectionState === 'connected') clearTimeout(p.watchdog);
+      else if (pc.connectionState === 'failed') { pc.restartIce?.(); watch(); }
+      else if (pc.connectionState === 'disconnected') watch();
     };
+    watch();
     tile.classList.add('connecting');
     updateCount();
     return p;
@@ -140,6 +154,7 @@
   function removePeer(id) {
     const p = peers.get(id);
     if (!p) return;
+    clearTimeout(p.watchdog);
     p.pc.close();
     p.tile.remove();
     peers.delete(id);
@@ -148,7 +163,7 @@
 
   // "Perfect negotiation" (W3C pattern): whoever is polite gives way when both offer at once.
   async function onSignal(from, data) {
-    const p = peers.get(from) || addPeer(from, '…');
+    const p = peers.get(from) || addPeer(from, '…', false);
     const { pc } = p;
     try {
       if (data?.description) {
@@ -157,11 +172,14 @@
         p.ignoreOffer = !p.polite && collision;
         if (p.ignoreOffer) return;
         await pc.setRemoteDescription(d);
+        // Candidates that came too early belong to this description — add them now.
+        for (const c of p.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {});
         if (d.type === 'offer') {
           await pc.setLocalDescription();
           send({ t: 'call_signal', to: from, data: { description: pc.localDescription } });
         }
       } else if (data && 'candidate' in data) {
+        if (!pc.remoteDescription) { p.pending.push(data.candidate || null); return; }
         try { await pc.addIceCandidate(data.candidate || null); } catch (err) { if (!p.ignoreOffer) throw err; }
       }
     } catch { /* a broken negotiation recovers through restartIce / the next offer */ }
@@ -175,7 +193,7 @@
       case 'call_peers':
         m.peers.forEach((q) => {
           const p = peers.get(q.id);
-          if (p) { p.name = q.name; p.tile.querySelector('.call-name').textContent = q.name; } else addPeer(q.id, q.name);
+          if (p) { p.name = q.name; p.tile.querySelector('.call-name').textContent = q.name; } else addPeer(q.id, q.name, false);
         });
         updateCount();
         sendMeta();
@@ -185,7 +203,7 @@
         // Reconnected participant whose media is still flowing: keep the connection.
         if (p && ['connected', 'connecting'].includes(p.pc.connectionState)) break;
         if (p) removePeer(m.id);
-        addPeer(m.id, m.name);
+        addPeer(m.id, m.name, true);
         sendMeta();
         break;
       }
@@ -207,7 +225,7 @@
         status(m.error);
         hint.textContent = m.error;
         joinBtn.disabled = false;
-        if (joined) { joined = false; stopAll(); lobby.hidden = false; stage.hidden = true; }
+        if (joined) { joined = false; stopAll(); lobby.hidden = false; stage.hidden = true; document.body.classList.remove('in-call'); }
         break;
       default:
     }
@@ -291,6 +309,7 @@
     leaving = true;
     if (joined) send({ t: 'call_leave' });
     joined = false;
+    document.body.classList.remove('in-call');
     stopAll();
   }
 
@@ -319,6 +338,7 @@
     stage.hidden = false;
     joined = true;
     leaving = false;
+    document.body.classList.add('in-call');   // phone: full-screen call view (see home.css)
     updateCount();
     sendJoin();   // if the WebSocket is still connecting, 'connex:ws-open' joins
   });

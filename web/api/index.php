@@ -3,7 +3,7 @@
  * CONNEX JSON API
  *   GET  ?action=pulse                        → live-update marker + badge counts
  *   POST ?action=read      with               → mark chat read (message came over WebSocket)
- *   POST ?action=push_subscribe / push_unsubscribe / push_test   → push notifications
+ *   POST ?action=push_subscribe / push_unsubscribe   → push notifications
  *   GET  ?action=badges                       → unread messages + friend requests
  *   GET  ?action=messages&with=ID&after=ID    → new chat messages (marks them read)
  *   POST ?action=send      to, body           → send chat message
@@ -71,15 +71,6 @@ switch ($action) {
             error_log('[CONNEX push] user ' . $meId . ': ' . str_cut(input('msg'), 300) . ' | ' . str_cut((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 160));
         }
         json_out(['ok' => true]);
-
-    case 'push_test':
-        if (!is_post()) {
-            json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
-        }
-        live_scope([$meId]);
-        push_queue([$meId], 'test', ['title' => 'CONNEX', 'body' => 'So sehen deine Benachrichtigungen aus. 👋', 'url' => url('/home/app/mylbs/settings/') . '#push', 'tag' => 'test']);
-        $sent = push_flush();
-        json_out(['ok' => true, 'sent' => $sent]);
 
     case 'badges':
         json_out(['ok' => true, 'unread' => unread_count($meId), 'requests' => pending_requests_count($meId)]);

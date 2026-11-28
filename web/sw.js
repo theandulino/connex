@@ -1,12 +1,12 @@
 /* CONNEX service worker — makes the site installable and lets it open offline. */
-const VERSION = 'connex-v1.9.3';
+const VERSION = 'connex-v1.9.6';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
 const PRECACHE = [
   '/offline.html',
-  '/assets/css/home.css?v=1.9.3',
-  '/assets/js/app.js?v=1.9.3',
+  '/assets/css/home.css?v=1.9.6',
+  '/assets/js/app.js?v=1.9.6',
   '/assets/icons/icon.svg',
   '/assets/icons/icon-192.png',
   '/manifest.webmanifest',
@@ -97,10 +97,12 @@ self.addEventListener('push', (event) => {
     if (typeof d.badge === 'number' && self.navigator.setAppBadge) {
       self.navigator.setAppBadge(d.badge).catch(() => {});
     }
-    // CONNEX is open and in front: it already updates live — just show a small hint inside the app.
+    // Only skip the system notification when that exact page is open in front (e.g. the chat
+    // with this person) — it already updates live there.
+    const path = (u) => { try { const x = new URL(u, self.location.origin); return x.pathname + x.search; } catch { return ''; } };
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const front = wins.find((w) => w.visibilityState === 'visible' && w.focused);
-    if (front) {
+    const front = wins.find((w) => w.visibilityState === 'visible');
+    if (front && d.url && path(front.url) === path(d.url)) {
       front.postMessage({ type: 'push', data: d });
       return;
     }
