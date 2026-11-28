@@ -3534,14 +3534,23 @@ img.app-icon {
     position: fixed;
     left: 16px;
     right: 16px;
-    top: 45%;
+    top: calc(var(--safe-top) + 120px);
     z-index: 55;
     color: rgba(255, 255, 255, .85);
     text-align: center;
     pointer-events: none;
   }
 
-  body.call-page.in-call .call-grid:not([data-count="1"]) ~ .call-status { display: none; }
+  body.call-page.in-call .call-grid:not([data-count="1"]) ~ .call-status:not(.keep) { display: none; }
+
+  body.call-page.in-call .call-status.keep {
+    width: fit-content;
+    max-width: calc(100% - 32px);
+    margin-inline: auto;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, .6);
+  }
 
   /* round buttons floating over the videos */
   body.call-page.in-call .call-controls {

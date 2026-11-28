@@ -40,7 +40,14 @@
   let camOn = true;
 
   const send = (obj) => window.connexWS?.send(obj);
-  const status = (text) => { if (statusEl) statusEl.textContent = text || ''; };
+  let camError = '';      // why there is no camera (shown in the call)
+  // Without a message of its own, the status line keeps saying why the camera is off.
+  const status = (text) => {
+    if (!statusEl) return;
+    const shown = text || camError || '';
+    statusEl.textContent = shown;
+    statusEl.classList.toggle('keep', !!shown && shown === camError);
+  };
   const updateCount = () => {
     const n = peers.size + (joined ? 1 : 0);
     if (countEl) countEl.textContent = n === 0 ? 'noch niemand im Call' : n === 1 ? '1 Person im Call' : `${n} Personen im Call`;
@@ -71,29 +78,72 @@
   }
 
   /* ---------- camera + microphone ---------- */
+  const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+  const VIDEO = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' };
+  const denied = (err) => err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+  let preview = null;     // small camera preview in the lobby
+
+  function cameraMessage(err) {
+    if (denied(err)) return 'Kamera nicht erlaubt. Erlauben: Schloss-Symbol neben der Adresse → Berechtigungen → Kamera.';
+    if (err?.name === 'NotReadableError' || err?.name === 'AbortError') return 'Die Kamera wird gerade von einer anderen App benutzt. Schließ sie und tippe auf das Kamera-Symbol.';
+    if (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError') return 'Keine Kamera gefunden.';
+    return 'Die Kamera konnte nicht gestartet werden. Tippe auf das Kamera-Symbol, um es nochmal zu versuchen.';
+  }
+
+  function stopPreview() {
+    preview?.getTracks().forEach((t) => t.stop());
+    preview = null;
+    const v = $('[data-preview]');
+    if (v) v.srcObject = null;
+  }
+
+  // Phones are picky: try the nice settings first, then simpler ones.
+  async function openCamera(skipFirst = false) {
+    let last;
+    for (const video of (skipFirst ? [] : [VIDEO]).concat([{ facingMode: 'user' }, true])) {
+      try {
+        const track = (await navigator.mediaDevices.getUserMedia({ video })).getVideoTracks()[0];
+        if (track) return track;
+      } catch (err) {
+        last = err;
+        if (denied(err)) break;
+      }
+    }
+    throw last || new Error('no camera');
+  }
+
   async function getMedia() {
     if (!navigator.mediaDevices?.getUserMedia) {
       hint.textContent = 'Dieser Browser kann keine Videocalls. Nimm einen aktuellen Chrome, Edge, Firefox oder Safari.';
       return;
     }
+    // The lobby preview still holds the camera — on Android it can't be opened a second time.
+    stopPreview();
     try {
-      local = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' },
-      });
-    } catch {
+      local = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: VIDEO });
+    } catch (err) {
+      let micDenied = false;
       try {
-        local = await navigator.mediaDevices.getUserMedia({ audio: true });
-        camOn = false;
-        hint.textContent = 'Keine Kamera gefunden oder nicht erlaubt – du bist nur mit Ton dabei.';
-      } catch {
+        local = await navigator.mediaDevices.getUserMedia({ audio: AUDIO });
+      } catch (micErr) {
         local = new MediaStream();
         micOn = false;
-        camOn = false;
-        hint.textContent = 'Kamera und Mikrofon sind nicht erlaubt – du kannst zuhören und zuschauen. (Erlauben: Schloss-Symbol neben der Adresse.)';
+        micDenied = denied(micErr);
       }
+      // Microphone works but the pair was refused → the camera itself is blocked; no need to ask again.
+      if (denied(err) && !micDenied && local.getAudioTracks().length) {
+        camError = cameraMessage(err);
+      } else {
+        try {
+          local.addTrack(await openCamera(true));
+        } catch (camErr) {
+          camError = cameraMessage(camErr);
+        }
+      }
+      if (!local.getTracks().length) hint.textContent = 'Kamera und Mikrofon sind nicht erlaubt – du kannst zuhören und zuschauen. (Erlauben: Schloss-Symbol neben der Adresse.)';
     }
     camTrack = local.getVideoTracks()[0] || null;
+    if (!camTrack) camOn = false;
   }
 
   /* ---------- one connection per other participant ---------- */
@@ -114,8 +164,12 @@
     if (audio) pc.addTrack(audio, local); else pc.addTransceiver('audio', { direction: 'recvonly' });
     if (vid) pc.addTrack(vid, local); else pc.addTransceiver('video', { direction: 'recvonly' });
 
-    pc.ontrack = ({ track, streams }) => {
-      video.srcObject = streams[0] || new MediaStream([track]);
+    pc.ontrack = ({ track }) => {
+      // One stream per person; a camera switched on later is simply added to it.
+      let ms = video.srcObject;
+      if (!(ms instanceof MediaStream)) { ms = new MediaStream(); video.srcObject = ms; }
+      ms.getTracks().filter((t) => t.kind === track.kind && t !== track).forEach((t) => ms.removeTrack(t));
+      if (!ms.getTracks().includes(track)) ms.addTrack(track);
       video.play?.().catch(() => {});
       tile.classList.toggle('has-video', !!video.srcObject.getVideoTracks().length);
       track.onunmute = () => tile.classList.toggle('has-video', !!video.srcObject?.getVideoTracks().some((t) => !t.muted));
@@ -259,8 +313,32 @@
     sendMeta();
   });
 
-  camBtn.addEventListener('click', () => {
-    if (!camTrack) { status('Keine Kamera verfügbar.'); return; }
+  let camStarting = false;
+  camBtn.addEventListener('click', async () => {
+    if (!camTrack) {
+      if (camStarting) return;
+      camStarting = true;
+      status('Kamera wird gestartet …');
+      try {
+        camTrack = await openCamera();
+        local.addTrack(camTrack);
+        camOn = true;
+        camError = '';
+        selfTile.video.srcObject = null;
+        selfTile.video.srcObject = local;
+        selfTile.tile.classList.add('has-video');
+        selfTile.tile.classList.remove('cam-off');
+        setBtn(camBtn, true);
+        if (!screenTrack) await replaceVideo(camTrack);
+        status('');
+        sendMeta();
+      } catch (err) {
+        status(cameraMessage(err));
+      } finally {
+        camStarting = false;
+      }
+      return;
+    }
     camOn = !camOn;
     camTrack.enabled = camOn;
     setBtn(camBtn, camOn);
@@ -270,8 +348,13 @@
 
   async function replaceVideo(track) {
     for (const { pc } of peers.values()) {
-      const sender = pc.getSenders().find((s) => s.track?.kind === 'video') || pc.getTransceivers().find((t) => t.receiver.track.kind === 'video')?.sender;
-      if (sender) await sender.replaceTrack(track).catch(() => {});
+      const tr = pc.getTransceivers().find((t) => t.sender.track?.kind === 'video') || pc.getTransceivers().find((t) => t.receiver.track.kind === 'video');
+      if (!tr) continue;
+      await tr.sender.replaceTrack(track).catch(() => {});
+      if (track) {
+        tr.sender.setStreams?.(local);
+        if (tr.direction === 'recvonly' || tr.direction === 'inactive') tr.direction = 'sendrecv';   // → renegotiates
+      }
     }
   }
 
@@ -340,6 +423,7 @@
     leaving = false;
     document.body.classList.add('in-call');   // phone: full-screen call view (see home.css)
     updateCount();
+    if (camError) status(camError);
     sendJoin();   // if the WebSocket is still connecting, 'connex:ws-open' joins
   });
 
@@ -347,9 +431,10 @@
   navigator.permissions?.query({ name: 'camera' }).then((p) => {
     if (p.state !== 'granted') return;
     navigator.mediaDevices.getUserMedia({ video: true }).then((s) => {
+      if (joined || joinBtn.disabled) { s.getTracks().forEach((t) => t.stop()); return; }
+      preview = s;
       const v = $('[data-preview]');
-      v.srcObject = s;
-      joinBtn.addEventListener('click', () => s.getTracks().forEach((t) => t.stop()), { once: true });
+      if (v) v.srcObject = s;
     }).catch(() => {});
   }).catch(() => {});
 })();
