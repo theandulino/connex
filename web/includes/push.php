@@ -305,39 +305,15 @@ function push_send_all(array $jobs): int
     return $ok;
 }
 
-/** POSTs in parallel (curl) or one after another (streams). Returns [index => HTTP status]. */
+/** POSTs in parallel (curl, 50 at a time) or one after another (streams). Returns [index => HTTP status]. */
 function push_http(array $requests): array
 {
     $result = [];
     if (function_exists('curl_multi_init')) {
-        $mh = curl_multi_init();
-        $handles = [];
-        foreach ($requests as $i => [$s, $body, $headers]) {
-            $ch = curl_init($s['endpoint']);
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => $body,
-                CURLOPT_HTTPHEADER => $headers,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 10,
-                CURLOPT_CONNECTTIMEOUT => 5,
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            ]);
-            curl_multi_add_handle($mh, $ch);
-            $handles[$i] = $ch;
+        // 50 at a time: an announcement to 300+ devices doesn't open hundreds of connections at once.
+        foreach (array_chunk($requests, 50, true) as $batch) {
+            $result += push_http_batch($batch);
         }
-        do {
-            $status = curl_multi_exec($mh, $running);
-            if ($running) {
-                curl_multi_select($mh, 1.0);
-            }
-        } while ($running && $status === CURLM_OK);
-        foreach ($handles as $i => $ch) {
-            $result[$i] = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-            curl_multi_remove_handle($mh, $ch);
-        }
-        curl_multi_close($mh);
         return $result;
     }
     foreach ($requests as $i => [$s, $body, $headers]) {
@@ -346,5 +322,40 @@ function push_http(array $requests): array
         $h = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
         $result[$i] = preg_match('~^HTTP/\S+\s+(\d{3})~', (string) ($h[0] ?? ''), $m) ? (int) $m[1] : 0;
     }
+    return $result;
+}
+
+/** One parallel batch with curl_multi. Returns [index => HTTP status]. */
+function push_http_batch(array $requests): array
+{
+    $result = [];
+    $mh = curl_multi_init();
+    $handles = [];
+    foreach ($requests as $i => [$s, $body, $headers]) {
+        $ch = curl_init($s['endpoint']);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $body,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        ]);
+        curl_multi_add_handle($mh, $ch);
+        $handles[$i] = $ch;
+    }
+    do {
+        $status = curl_multi_exec($mh, $running);
+        if ($running) {
+            curl_multi_select($mh, 1.0);
+        }
+    } while ($running && $status === CURLM_OK);
+    foreach ($handles as $i => $ch) {
+        $result[$i] = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_multi_remove_handle($mh, $ch);
+    }
+    curl_multi_close($mh);
     return $result;
 }

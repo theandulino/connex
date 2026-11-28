@@ -35,7 +35,7 @@ if (is_admin($me)) {
     $tiles[] = ['/home/app/admin/', 'shield', 'Administration', 'Benutzer, Meldungen und Einstellungen.'];
 }
 
-layout_start('Bereiche', ['active' => 'apps']);
+layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help']]);
 ?>
 <div class="page-head"><div><h1>Bereiche</h1><p>Alles, was CONNEX für deinen Schulalltag kann.</p></div></div>
 

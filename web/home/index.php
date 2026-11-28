@@ -7,6 +7,7 @@ $meId = (int) $me['id'];
 
 /* ---------- Actions ---------- */
 if (is_post()) {
+    live_topic('feed');   // posts, comments: only pages showing the feed reload
     $do = input('do');
     $back = input('back', '/home/');
 
@@ -95,7 +96,7 @@ if (is_post()) {
 $single = input_int('post');
 if ($single > 0) {
     $posts = fetch_posts('p.id = ?', [$single], 1);
-    layout_start('Beitrag', ['active' => 'feed', 'back' => url('/home/'), 'narrow' => true]);
+    layout_start('Beitrag', ['active' => 'feed', 'back' => url('/home/'), 'narrow' => true, 'topics' => ['feed']]);
     echo $posts
         ? render_post($posts[0], true, '/home/?post=' . $single)
         : empty_state('info', 'Beitrag nicht gefunden', 'Vielleicht wurde er gelöscht.', '<a class="btn" href="' . e(url('/home/')) . '">Zum Feed</a>');
@@ -131,11 +132,15 @@ $onboarding = [
     ['post', (int) q_val('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$meId]) > 0, 'Ersten Beitrag schreiben', '#composer'],
 ];
 $onboardingDone = count(array_filter(array_column($onboarding, 1)));
+// Lernhilfe calls running right now (newest first) and the ones starting within 30 minutes.
+$liveCalls = q_all('SELECT id, title, subject, live_count, live_since FROM help_rooms WHERE live_count > 0 ORDER BY live_since DESC, id DESC LIMIT 5');
+$soonCalls = q_all('SELECT id, title, subject, starts_at FROM help_rooms WHERE live_count = 0 AND starts_at BETWEEN ? AND ? ORDER BY starts_at LIMIT 3', [time() - 600, time() + 1800]);
 $newMembers = q_all('SELECT username, display_name, avatar_color, avatar, class_name, last_seen, role FROM users WHERE banned = 0 AND id != ? ORDER BY id DESC LIMIT 5', [$meId]);
 $hour = (int) date('G');
 $greeting = $hour < 11 ? 'Guten Morgen' : ($hour < 18 ? 'Hallo' : 'Guten Abend');
 
 layout_start('Feed', [
+    'topics' => ['feed', 'help'],
     'active' => 'feed',
     'action' => '<a class="appbar-btn" href="' . e(url('/home/app/mylbs/friends/add/')) . '" aria-label="Leute finden">' . icon('search') . '</a>',
 ]);
@@ -225,6 +230,24 @@ layout_start('Feed', [
     </div>
 
     <aside class="sidebar-sticky">
+        <?php if ($liveCalls || $soonCalls): ?>
+            <div class="panel live-calls" id="live-calls">
+                <h2 class="section-title">Live-Calls <a href="<?= e(url('/home/app/lernhilfe/')) ?>">Lernhilfe</a></h2>
+                <?php foreach ($liveCalls as $c): ?>
+                    <a class="live-call" id="call-<?= (int) $c['id'] ?>" href="<?= e(url('/home/app/lernhilfe/call/', ['id' => $c['id']])) ?>">
+                        <span class="live-dot" aria-hidden="true"></span>
+                        <span class="grow"><strong class="small"><?= e($c['title']) ?></strong><span class="muted small"><?= e($c['subject']) ?> · <?= (int) $c['live_count'] ?> im Call · seit <?= e(date('H:i', (int) $c['live_since'])) ?></span></span>
+                        <span class="btn btn-sm">Dazu</span>
+                    </a>
+                <?php endforeach; ?>
+                <?php foreach ($soonCalls as $c): ?>
+                    <a class="live-call" id="call-<?= (int) $c['id'] ?>" href="<?= e(url('/home/app/lernhilfe/call/', ['id' => $c['id']])) ?>">
+                        <span class="live-dot soon" aria-hidden="true"></span>
+                        <span class="grow"><strong class="small"><?= e($c['title']) ?></strong><span class="muted small"><?= e($c['subject']) ?> · gleich, <?= e(date('H:i', (int) $c['starts_at'])) ?> Uhr</span></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
         <div class="panel">
             <h2 class="section-title">Heute <a href="<?= e(url('/home/app/mylbs/mylessons/')) ?>">Stundenplan</a></h2>
             <?php if ($todayLessons): foreach ($todayLessons as $l): ?>

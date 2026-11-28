@@ -142,6 +142,8 @@ switch ($action) {
             }
         }
         $count = (int) q_val('SELECT COUNT(*) FROM post_likes WHERE post_id = ?', [$postId]);
+        // Others' pages just update the number — no reload needed.
+        live_patch(['like' => ['post' => $postId, 'count' => $count]]);
         $author = (int) q_val('SELECT user_id FROM posts WHERE id = ?', [$postId]);
         if ($removed === 0 && $author !== $meId) {
             push_queue([$author], 'likes', [

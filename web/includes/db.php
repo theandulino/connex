@@ -375,6 +375,18 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '8')");
     }
+    if ($version < 9) {
+        // v9: own video calls — how many people are in a Lernhilfe call right now, and since when
+        foreach (["ALTER TABLE help_rooms ADD COLUMN live_count $int NOT NULL DEFAULT 0", "ALTER TABLE help_rooms ADD COLUMN live_since $ts NULL"] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+                // already applied
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '9')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

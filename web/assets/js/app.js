@@ -117,8 +117,24 @@
   // If so, it loads itself again in the background and merges only the differences into the
   // page — text people are typing, open sections, photo previews and the scroll position stay.
   const PULSE_MS = 4000;          // "anything new?" check
-  const MIN_REFRESH_MS = 4000;    // at most one background reload per 4 s (bursts of changes)
-  const MAX_AGE_MS = 60000;       // reload at least once a minute (times like "vor 2 Min.", "Jetzt")
+  // The more people are online, the longer the gap between background reloads — so the server
+  // load stays about the same with 30 or 600 open pages (the WebSocket tells us how many: "n").
+  let minRefreshMs = 4000;        // at most one background reload per 4 s (bursts of changes)
+  let maxAgeMs = 60000;           // reload at least once a minute (times like "vor 2 Min.", "Jetzt")
+  const setLoad = (n) => {
+    if (typeof n !== 'number') return;
+    minRefreshMs = Math.min(30000, Math.max(4000, n * 25));
+    maxAgeMs = Math.max(60000, n * 150);
+  };
+  // Which kinds of content this page shows (data-topics on <body>); '*' = everything.
+  const pageTopics = (body.dataset.topics || '*').split(',');
+  const concernsPage = (topics) => !Array.isArray(topics) || topics.includes('*') || pageTopics.includes('*') || topics.some((t) => pageTopics.includes(t));
+  // Small changes the page can apply itself, without reloading.
+  function applyPatch(patch) {
+    if (patch?.like) {
+      document.querySelectorAll(`#post-${Number(patch.like.post)} .like-count`).forEach((el) => { el.textContent = patch.like.count; });
+    }
+  }
   const live = body.dataset.live === '1';
   let rev = body.dataset.rev || '';
   let lastRefresh = Date.now();
@@ -259,14 +275,14 @@
       document.dispatchEvent(new CustomEvent('connex:refreshed'));
     } catch { /* offline */ } finally {
       refreshing = false;
-      if (refreshQueued) { refreshQueued = false; setTimeout(refreshPage, MIN_REFRESH_MS); }
+      if (refreshQueued) { refreshQueued = false; setTimeout(refreshPage, minRefreshMs); }
     }
   }
 
   let refreshTimer = null;
   function scheduleRefresh() {
     if (refreshTimer) return;
-    const wait = Math.max(0, MIN_REFRESH_MS - (Date.now() - lastRefresh)) + Math.random() * 800;
+    const wait = Math.max(0, minRefreshMs - (Date.now() - lastRefresh)) + Math.random() * Math.min(5000, 800 + minRefreshMs / 4);
     refreshTimer = setTimeout(() => { refreshTimer = null; refreshPage(); }, wait);
   }
 
@@ -284,7 +300,7 @@
           rev = data.rev;
           document.dispatchEvent(new CustomEvent('connex:changed'));
           if (live) scheduleRefresh();
-        } else if (live && Date.now() - lastRefresh > MAX_AGE_MS) {
+        } else if (live && Date.now() - lastRefresh > maxAgeMs) {
           scheduleRefresh();
         }
       }
@@ -299,15 +315,18 @@
   let wsRetry = 1000;
   let wsTimer = null;
   function connectWS() {
-    if (!wsUrl || ws || !('WebSocket' in window) || document.hidden || !navigator.onLine) return;
+    // A running video call needs the connection even while the tab is in the background.
+    if (!wsUrl || ws || !('WebSocket' in window) || (document.hidden && !body.classList.contains('call-page')) || !navigator.onLine) return;
     try { ws = new WebSocket(wsUrl); } catch { ws = null; return; }
     // On (re)connect: one check, in case something changed while we were offline.
-    ws.onopen = () => { wsUp = true; wsRetry = 1000; pulse(); };
+    ws.onopen = () => { wsUp = true; wsRetry = 1000; pulse(); document.dispatchEvent(new CustomEvent('connex:ws-open')); };
     ws.onmessage = (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
+      setLoad(m.n);
       if (m.t === 'change') {
-        if (live) scheduleRefresh();
+        applyPatch(m.patch);
+        if (live && concernsPage(m.topics)) scheduleRefresh();
       } else if (m.t === 'user') {
         // Something of mine changed: badge counts (and e.g. the chat message) come right along.
         if (m.badges) setBadges(m.badges);
@@ -316,6 +335,8 @@
       } else if (m.t === 'typing') {
         document.dispatchEvent(new CustomEvent('connex:typing', { detail: m }));
       }
+      // Everything else (e.g. video call signaling) goes to whoever listens (assets/js/call.js).
+      document.dispatchEvent(new CustomEvent('connex:ws-msg', { detail: m }));
     };
     ws.onclose = () => {
       ws = null;
@@ -335,8 +356,9 @@
   // Polling only while the WebSocket is not connected.
   setInterval(() => { if (!wsUp) pulse(); }, PULSE_MS);
   // Relative times ("vor 2 Min.", "Jetzt") still need a fresh copy now and then.
-  setInterval(() => { if (live && !document.hidden && Date.now() - lastRefresh > MAX_AGE_MS) scheduleRefresh(); }, 5000);
-  const wsSend = (obj) => { if (wsUp && ws?.readyState === 1) ws.send(JSON.stringify(obj)); };
+  setInterval(() => { if (live && !document.hidden && Date.now() - lastRefresh > maxAgeMs) scheduleRefresh(); }, 5000);
+  const wsSend = (obj) => { if (wsUp && ws?.readyState === 1) { ws.send(JSON.stringify(obj)); return true; } return false; };
+  window.connexWS = { send: wsSend, up: () => wsUp && ws?.readyState === 1, enabled: () => !!wsUrl };
   document.addEventListener('visibilitychange', () => { pulse(); if (!document.hidden) connectWS(); });
   addEventListener('online', () => { pulse(); connectWS(); });
   // Coming back from the back/forward cache: the page may be old.

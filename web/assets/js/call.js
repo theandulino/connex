@@ -1,0 +1,335 @@
+/* CONNEX video calls (Lernhilfe) — WebRTC mesh: every participant connects directly to every other.
+ * Signaling (who is here, offers/answers/ICE candidates) goes over the CONNEX WebSocket
+ * (bin/connex-ws.php, exposed by app.js as window.connexWS). Audio/video never touch our server,
+ * except through the TURN relay when a network blocks direct connections. */
+(() => {
+  'use strict';
+
+  const root = document.getElementById('call');
+  if (!root || !root.dataset.sig) return;
+
+  const room = Number(root.dataset.room);
+  const myName = root.dataset.name;
+  const sig = root.dataset.sig;
+  const back = root.dataset.back || '/';
+  let iceServers = [];
+  try { iceServers = JSON.parse(root.dataset.ice || '[]'); } catch { /* none */ }
+  const myId = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`).replace(/[^A-Za-z0-9-]/g, '');
+
+  const $ = (sel) => root.querySelector(sel);
+  const lobby = $('[data-call-lobby]');
+  const stage = $('[data-call-stage]');
+  const grid = $('[data-call-grid]');
+  const statusEl = $('[data-call-status]');
+  const countEl = $('[data-call-count]');
+  const hint = $('[data-call-hint]');
+  const joinBtn = $('[data-call-join]');
+  const micBtn = $('[data-call-mic]');
+  const camBtn = $('[data-call-cam]');
+  const screenBtn = $('[data-call-screen]');
+  const leaveBtn = $('[data-call-leave]');
+
+  /** @type {Map<string, {pc: RTCPeerConnection, tile: HTMLElement, video: HTMLVideoElement, name: string, polite: boolean, makingOffer: boolean, ignoreOffer: boolean}>} */
+  const peers = new Map();
+  let local = new MediaStream();
+  let camTrack = null;
+  let screenTrack = null;
+  let joined = false;
+  let leaving = false;
+  let micOn = true;
+  let camOn = true;
+
+  const send = (obj) => window.connexWS?.send(obj);
+  const status = (text) => { if (statusEl) statusEl.textContent = text || ''; };
+  const updateCount = () => {
+    const n = peers.size + (joined ? 1 : 0);
+    if (countEl) countEl.textContent = n === 0 ? 'noch niemand im Call' : n === 1 ? '1 Person im Call' : `${n} Personen im Call`;
+    grid.dataset.count = String(peers.size + 1);
+    if (joined && peers.size === 0) status('Du bist im Call. Sobald jemand beitritt, siehst du ihn hier.');
+    else if (joined) status('');
+  };
+
+  function makeTile(name, self) {
+    const tile = document.createElement('div');
+    tile.className = `call-tile${self ? ' self' : ''}`;
+    const video = document.createElement('video');
+    video.autoplay = true;
+    video.playsInline = true;
+    if (self) video.muted = true;
+    const label = document.createElement('span');
+    label.className = 'call-name';
+    label.textContent = self ? `${name} (du)` : name;
+    const muted = document.createElement('span');
+    muted.className = 'call-muted';
+    muted.textContent = '🔇';
+    muted.hidden = true;
+    const avatar = document.createElement('span');
+    avatar.className = 'call-avatar';
+    avatar.textContent = (name || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+    tile.append(avatar, video, label, muted);
+    return { tile, video, muted };
+  }
+
+  /* ---------- camera + microphone ---------- */
+  async function getMedia() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      hint.textContent = 'Dieser Browser kann keine Videocalls. Nimm einen aktuellen Chrome, Edge, Firefox oder Safari.';
+      return;
+    }
+    try {
+      local = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' },
+      });
+    } catch {
+      try {
+        local = await navigator.mediaDevices.getUserMedia({ audio: true });
+        camOn = false;
+        hint.textContent = 'Keine Kamera gefunden oder nicht erlaubt – du bist nur mit Ton dabei.';
+      } catch {
+        local = new MediaStream();
+        micOn = false;
+        camOn = false;
+        hint.textContent = 'Kamera und Mikrofon sind nicht erlaubt – du kannst zuhören und zuschauen. (Erlauben: Schloss-Symbol neben der Adresse.)';
+      }
+    }
+    camTrack = local.getVideoTracks()[0] || null;
+  }
+
+  /* ---------- one connection per other participant ---------- */
+  function addPeer(id, name) {
+    if (peers.has(id)) return peers.get(id);
+    const pc = new RTCPeerConnection({ iceServers });
+    const { tile, video, muted } = makeTile(name, false);
+    const p = { pc, tile, video, muted, name, polite: myId > id, makingOffer: false, ignoreOffer: false };
+    peers.set(id, p);
+    grid.appendChild(tile);
+
+    // Always offer audio + video, so the other side can receive even if we have no camera.
+    const audio = local.getAudioTracks()[0];
+    const vid = screenTrack || camTrack;
+    if (audio) pc.addTrack(audio, local); else pc.addTransceiver('audio', { direction: 'recvonly' });
+    if (vid) pc.addTrack(vid, local); else pc.addTransceiver('video', { direction: 'recvonly' });
+
+    pc.ontrack = ({ track, streams }) => {
+      video.srcObject = streams[0] || new MediaStream([track]);
+      video.play?.().catch(() => {});
+      tile.classList.toggle('has-video', !!video.srcObject.getVideoTracks().length);
+      track.onunmute = () => tile.classList.toggle('has-video', !!video.srcObject?.getVideoTracks().some((t) => !t.muted));
+      track.onmute = () => tile.classList.toggle('has-video', !!video.srcObject?.getVideoTracks().some((t) => !t.muted));
+    };
+    pc.onicecandidate = ({ candidate }) => send({ t: 'call_signal', to: id, data: { candidate } });
+    pc.onnegotiationneeded = async () => {
+      try {
+        p.makingOffer = true;
+        await pc.setLocalDescription();
+        send({ t: 'call_signal', to: id, data: { description: pc.localDescription } });
+      } catch { /* retried by the next negotiation */ } finally {
+        p.makingOffer = false;
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      tile.classList.toggle('connecting', pc.connectionState === 'connecting' || pc.connectionState === 'new');
+      if (pc.connectionState === 'failed') pc.restartIce?.();
+    };
+    tile.classList.add('connecting');
+    updateCount();
+    return p;
+  }
+
+  function removePeer(id) {
+    const p = peers.get(id);
+    if (!p) return;
+    p.pc.close();
+    p.tile.remove();
+    peers.delete(id);
+    updateCount();
+  }
+
+  // "Perfect negotiation" (W3C pattern): whoever is polite gives way when both offer at once.
+  async function onSignal(from, data) {
+    const p = peers.get(from) || addPeer(from, '…');
+    const { pc } = p;
+    try {
+      if (data?.description) {
+        const d = data.description;
+        const collision = d.type === 'offer' && (p.makingOffer || pc.signalingState !== 'stable');
+        p.ignoreOffer = !p.polite && collision;
+        if (p.ignoreOffer) return;
+        await pc.setRemoteDescription(d);
+        if (d.type === 'offer') {
+          await pc.setLocalDescription();
+          send({ t: 'call_signal', to: from, data: { description: pc.localDescription } });
+        }
+      } else if (data && 'candidate' in data) {
+        try { await pc.addIceCandidate(data.candidate || null); } catch (err) { if (!p.ignoreOffer) throw err; }
+      }
+    } catch { /* a broken negotiation recovers through restartIce / the next offer */ }
+  }
+
+  /* ---------- messages from the WebSocket service ---------- */
+  document.addEventListener('connex:ws-msg', (e) => {
+    const m = e.detail;
+    if (!joined && m.t !== 'call_error') return;
+    switch (m.t) {
+      case 'call_peers':
+        m.peers.forEach((q) => {
+          const p = peers.get(q.id);
+          if (p) { p.name = q.name; p.tile.querySelector('.call-name').textContent = q.name; } else addPeer(q.id, q.name);
+        });
+        updateCount();
+        sendMeta();
+        break;
+      case 'call_peer_join': {
+        const p = peers.get(m.id);
+        // Reconnected participant whose media is still flowing: keep the connection.
+        if (p && ['connected', 'connecting'].includes(p.pc.connectionState)) break;
+        if (p) removePeer(m.id);
+        addPeer(m.id, m.name);
+        sendMeta();
+        break;
+      }
+      case 'call_peer_leave':
+        removePeer(m.id);
+        break;
+      case 'call_signal':
+        onSignal(m.from, m.data);
+        break;
+      case 'call_meta': {
+        const p = peers.get(m.from);
+        if (p && m.data) {
+          p.muted.hidden = m.data.mic !== false;
+          p.tile.classList.toggle('cam-off', m.data.cam === false);
+        }
+        break;
+      }
+      case 'call_error':
+        status(m.error);
+        hint.textContent = m.error;
+        joinBtn.disabled = false;
+        if (joined) { joined = false; stopAll(); lobby.hidden = false; stage.hidden = true; }
+        break;
+      default:
+    }
+  });
+
+  // After a lost connection (e.g. phone switched networks) join again — media keeps flowing meanwhile.
+  document.addEventListener('connex:ws-open', () => { if (joined && !leaving) sendJoin(); });
+
+  function sendJoin() {
+    if (!send({ t: 'call_join', room, peer: myId, name: myName, sig })) {
+      status('Verbinde …');
+      return false;
+    }
+    return true;
+  }
+
+  function sendMeta() {
+    send({ t: 'call_meta', data: { mic: micOn, cam: camOn && !!(camTrack || screenTrack) } });
+  }
+
+  /* ---------- controls ---------- */
+  function setBtn(btn, on) {
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('off', !on);
+  }
+
+  micBtn.addEventListener('click', () => {
+    micOn = !micOn;
+    local.getAudioTracks().forEach((t) => { t.enabled = micOn; });
+    setBtn(micBtn, micOn);
+    sendMeta();
+  });
+
+  camBtn.addEventListener('click', () => {
+    if (!camTrack) { status('Keine Kamera verfügbar.'); return; }
+    camOn = !camOn;
+    camTrack.enabled = camOn;
+    setBtn(camBtn, camOn);
+    selfTile.tile.classList.toggle('cam-off', !camOn);
+    sendMeta();
+  });
+
+  async function replaceVideo(track) {
+    for (const { pc } of peers.values()) {
+      const sender = pc.getSenders().find((s) => s.track?.kind === 'video') || pc.getTransceivers().find((t) => t.receiver.track.kind === 'video')?.sender;
+      if (sender) await sender.replaceTrack(track).catch(() => {});
+    }
+  }
+
+  if (!navigator.mediaDevices?.getDisplayMedia) screenBtn.hidden = true;
+  screenBtn.addEventListener('click', async () => {
+    if (screenTrack) { stopScreen(); return; }
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
+      screenTrack = s.getVideoTracks()[0];
+      screenTrack.onended = stopScreen;
+      await replaceVideo(screenTrack);
+      selfTile.video.srcObject = new MediaStream([screenTrack]);
+      setBtn(screenBtn, true);
+      sendMeta();
+    } catch { /* cancelled */ }
+  });
+  function stopScreen() {
+    if (!screenTrack) return;
+    screenTrack.stop();
+    screenTrack = null;
+    replaceVideo(camTrack);
+    selfTile.video.srcObject = local;
+    setBtn(screenBtn, false);
+    sendMeta();
+  }
+
+  function stopAll() {
+    peers.forEach((_, id) => removePeer(id));
+    local.getTracks().forEach((t) => t.stop());
+    screenTrack?.stop();
+  }
+
+  function leave() {
+    if (leaving) return;
+    leaving = true;
+    if (joined) send({ t: 'call_leave' });
+    joined = false;
+    stopAll();
+  }
+
+  leaveBtn.addEventListener('click', () => { leave(); location.href = back; });
+  addEventListener('pagehide', leave);
+
+  /* ---------- lobby → call ---------- */
+  const selfTile = makeTile(myName, true);
+
+  joinBtn.addEventListener('click', async () => {
+    joinBtn.disabled = true;
+    hint.textContent = 'Kamera und Mikrofon werden vorbereitet …';
+    await getMedia();
+    if (!window.connexWS?.enabled()) {
+      hint.textContent = 'Keine Verbindung zum Live-Dienst. Lade die Seite neu.';
+      joinBtn.disabled = false;
+      return;
+    }
+    selfTile.video.srcObject = local;
+    selfTile.tile.classList.toggle('has-video', !!camTrack);
+    selfTile.tile.classList.toggle('cam-off', !camOn);
+    grid.appendChild(selfTile.tile);
+    setBtn(micBtn, micOn);
+    setBtn(camBtn, camOn && !!camTrack);
+    lobby.hidden = true;
+    stage.hidden = false;
+    joined = true;
+    leaving = false;
+    updateCount();
+    sendJoin();   // if the WebSocket is still connecting, 'connex:ws-open' joins
+  });
+
+  // Small preview in the lobby only if the camera was already allowed (no prompt before the click).
+  navigator.permissions?.query({ name: 'camera' }).then((p) => {
+    if (p.state !== 'granted') return;
+    navigator.mediaDevices.getUserMedia({ video: true }).then((s) => {
+      const v = $('[data-preview]');
+      v.srcObject = s;
+      joinBtn.addEventListener('click', () => s.getTracks().forEach((t) => t.stop()), { once: true });
+    }).catch(() => {});
+  }).catch(() => {});
+})();

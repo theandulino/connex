@@ -10,6 +10,7 @@ $form = ['title' => '', 'description' => '', 'subject' => '', 'class_name' => $m
 
 /* ---------- Actions ---------- */
 if (is_post()) {
+    live_topic('materials');
     if (input('do') === 'delete') {
         $m = q_one('SELECT * FROM materials WHERE id = ?', [input_int('id')]);
         if ($m && ((int) $m['user_id'] === $meId || is_admin($me))) {
@@ -109,7 +110,7 @@ if ($id > 0) {
         'SELECT m.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, u.last_seen FROM materials m JOIN users u ON u.id = m.user_id WHERE m.id = ?',
         [$id]
     );
-    layout_start($m['title'] ?? 'Material', ['active' => 'apps', 'back' => url('/home/app/assets/'), 'narrow' => true]);
+    layout_start($m['title'] ?? 'Material', ['active' => 'apps', 'back' => url('/home/app/assets/'), 'narrow' => true, 'topics' => ['materials']]);
     if (!$m) {
         echo empty_state('file', 'Material nicht gefunden', 'Vielleicht wurde es gelöscht.');
     } else {
@@ -206,6 +207,7 @@ $subjects = array_column(q_all("SELECT DISTINCT subject FROM materials WHERE sub
 $showUpload = $errors || input('upload') === '1';
 
 layout_start('Lernmaterial', [
+    'topics' => ['materials'],
     'active' => 'apps',
     'back' => url('/home/app/'),
     'action' => '<a class="appbar-btn" href="' . e(url('/home/app/assets/', ['upload' => 1])) . '#upload" aria-label="Hochladen">' . icon('upload') . '</a>',

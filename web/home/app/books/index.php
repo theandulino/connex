@@ -10,6 +10,7 @@ $editId = input_int('edit');
 $form = ['title' => '', 'subject' => '', 'publisher' => '', 'd4s_url' => '', 'class_name' => ''];
 
 if (is_post()) {
+    live_topic('books');
     $do = input('do');
 
     if ($do === 'delete') {
@@ -103,6 +104,7 @@ $classLinks = $teacher ? q_all('SELECT * FROM class_links ORDER BY class_name') 
 $showForm = $errors || $editId || input('add') === '1';
 
 layout_start('Schulbücher', [
+    'topics' => ['books'],
     'active' => 'apps',
     'back' => url('/home/app/'),
     'action' => '<a class="appbar-btn" href="' . e(url('/home/app/books/', ['add' => 1])) . '#book-form" aria-label="Buch hinzufügen">' . icon('plus') . '</a>',

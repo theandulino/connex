@@ -1,13 +1,13 @@
 <?php
-/** Lernhilfe — offer or request help; each entry gets its own video room (Jitsi Meet). */
+/** Lernhilfe — offer or request help; each entry gets its own video call inside CONNEX (call/). */
 require dirname(__DIR__, 3) . '/includes/bootstrap.php';
 
 $me = require_login();
 $meId = (int) $me['id'];
 $error = '';
-$jitsi = rtrim((string) config('JITSI_URL', 'https://meet.jit.si'), '/');
 
 if (is_post()) {
+    live_topic('help');
     if (input('do') === 'delete') {
         $room = q_one('SELECT * FROM help_rooms WHERE id = ?', [input_int('id')]);
         if ($room && ((int) $room['user_id'] === $meId || is_admin($me))) {
@@ -50,17 +50,19 @@ if (is_post()) {
 }
 
 // Remove rooms that are long over (scheduled > 1 day ago, or unscheduled > 14 days old).
-q_exec('DELETE FROM help_rooms WHERE (starts_at IS NOT NULL AND starts_at < ?) OR (starts_at IS NULL AND created_at < ?)', [time() - 86400, time() - 86400 * 14]);
+// A running call is never removed here — it is deleted 10 seconds after it ends (bin/connex-ws.php).
+q_exec('DELETE FROM help_rooms WHERE live_count = 0 AND ((starts_at IS NOT NULL AND starts_at < ?) OR (starts_at IS NULL AND created_at < ?))', [time() - 86400, time() - 86400 * 14]);
 
 $filter = input('k');
 $where = in_array($filter, ['offer', 'request'], true) ? 'WHERE h.kind = ?' : '';
 $rooms = q_all(
     "SELECT h.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, u.last_seen FROM help_rooms h JOIN users u ON u.id = h.user_id $where
-     ORDER BY CASE WHEN h.starts_at IS NULL THEN 1 ELSE 0 END, h.starts_at, h.id DESC LIMIT 60",
+     ORDER BY CASE WHEN h.live_count > 0 THEN 0 ELSE 1 END, h.live_since DESC, CASE WHEN h.starts_at IS NULL THEN 1 ELSE 0 END, h.starts_at, h.id DESC LIMIT 60",
     $where ? [$filter] : []
 );
 
 layout_start('Lernhilfe', [
+    'topics' => ['help'],
     'active' => 'apps',
     'back' => url('/home/app/'),
     'action' => '<a class="appbar-btn" href="#new" data-focus="#title" aria-label="Neuer Lernraum">' . icon('plus') . '</a>',
@@ -79,9 +81,11 @@ layout_start('Lernhilfe', [
 <?php else: ?>
     <div class="grid grid-3 grid-1-xs">
         <?php foreach ($rooms as $r):
-            $live = $r['starts_at'] === null || ((int) $r['starts_at'] <= time() + 600 && (int) $r['starts_at'] > time() - 7200); ?>
-            <div class="card" style="display:flex;flex-direction:column;gap:10px">
+            $inCall = (int) $r['live_count'];
+            $live = $inCall > 0 || $r['starts_at'] === null || ((int) $r['starts_at'] <= time() + 600 && (int) $r['starts_at'] > time() - 7200); ?>
+            <div class="card" id="room-<?= (int) $r['id'] ?>" style="display:flex;flex-direction:column;gap:10px">
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    <?php if ($inCall): ?><span class="badge badge-live">🔴 Live · <?= $inCall ?> im Call</span><?php endif; ?>
                     <span class="badge <?= $r['kind'] === 'offer' ? 'badge-teacher' : 'badge-admin' ?>"><?= $r['kind'] === 'offer' ? 'Biete Hilfe' : 'Suche Hilfe' ?></span>
                     <span class="badge"><?= e($r['subject']) ?></span>
                 </div>
@@ -91,7 +95,7 @@ layout_start('Lernhilfe', [
                     <?= $r['starts_at'] === null ? 'Jederzeit' : e(day_label((int) $r['starts_at']) . ', ' . date('H:i', (int) $r['starts_at']) . ' Uhr') ?></p>
                 <a href="<?= e(profile_url($r)) ?>" style="display:flex;gap:8px;align-items:center;font-size:13px"><?= avatar($r, 'sm') ?> <?= e($r['display_name']) ?> <?= role_badge($r) ?></a>
                 <div style="display:flex;gap:8px;margin-top:auto">
-                    <a class="btn btn-sm <?= $live ? '' : 'btn-secondary' ?>" style="flex:1" href="<?= e($jitsi . '/' . rawurlencode($r['room_slug'])) ?>" target="_blank" rel="noopener"><?= icon('video') ?> <?= $live ? 'Beitreten' : 'Raum öffnen' ?></a>
+                    <a class="btn btn-sm <?= $live ? '' : 'btn-secondary' ?>" style="flex:1" href="<?= e(url('/home/app/lernhilfe/call/', ['id' => $r['id']])) ?>"><?= icon('video') ?> <?= $inCall ? 'Dazukommen' : ($live ? 'Call starten' : 'Raum öffnen') ?></a>
                     <?php if ((int) $r['user_id'] === $meId || is_admin($me)): ?>
                         <form method="post" data-confirm="Lernraum löschen?"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
                             <button class="btn btn-sm btn-danger" aria-label="Löschen"><?= icon('trash') ?></button></form>
@@ -118,7 +122,7 @@ layout_start('Lernhilfe', [
         </div>
         <div class="field"><label for="description">Beschreibung</label><textarea id="description" name="description" maxlength="1000" rows="3" placeholder="Was wollt ihr lernen? Was sollen Teilnehmende mitbringen?"></textarea></div>
         <datalist id="subjects"><?php foreach (SUBJECTS as $s): ?><option value="<?= e($s) ?>"><?php endforeach; ?></datalist>
-        <p class="muted small">Videocalls laufen über Jitsi Meet (extern). Teile keine privaten Daten im Call.</p>
+        <p class="muted small">Der Videocall läuft direkt in CONNEX – verschlüsselt zwischen euren Geräten, bis zu 6 Personen. Nach dem Call verschwindet der Raum automatisch.</p>
         <button class="btn"><?= icon('video') ?> Raum erstellen</button>
     </form>
 </div>

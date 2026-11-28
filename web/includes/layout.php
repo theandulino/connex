@@ -43,7 +43,7 @@ function empty_state(string $icon, string $title, string $text = '', string $but
 }
 
 /**
- * @param array{active?:string, back?:string, action?:string, body_class?:string, narrow?:bool, description?:string, live?:bool} $o  live=false: page does not refresh itself
+ * @param array{active?:string, back?:string, action?:string, body_class?:string, narrow?:bool, description?:string, live?:bool, topics?:list<string>} $o  topics: kinds of content this page shows (see live_topic())  live=false: page does not refresh itself
  */
 function layout_start(string $title, array $o = []): void
 {
@@ -89,7 +89,7 @@ function layout_start(string $title, array $o = []): void
     <script src="<?= e(url('/assets/js/app.js')) ?>?v=<?= APP_VERSION ?>" defer></script>
 </head>
 <?php $live = $user && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ($o['live'] ?? true); ?>
-<body class="<?= e($bodyClass) ?>" data-csrf="<?= e(csrf_token()) ?>" data-base="<?= e(rtrim(url('/'), '/')) ?>"<?= $live ? ' data-live="1" data-rev="' . e(live_rev((int) $user['id'])) . '"' : '' ?><?= $user && live_ws_enabled() ? ' data-ws="' . e(live_ws_url((int) $user['id'])) . '"' : '' ?>>
+<body class="<?= e($bodyClass) ?>" data-csrf="<?= e(csrf_token()) ?>" data-base="<?= e(rtrim(url('/'), '/')) ?>"<?= $live ? ' data-live="1" data-rev="' . e(live_rev((int) $user['id'])) . '" data-topics="' . e(implode(',', $o['topics'] ?? ['*'])) . '"' : '' ?><?= $user && live_ws_enabled() ? ' data-ws="' . e(live_ws_url((int) $user['id'])) . '"' : '' ?>>
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
 <header class="topbar">
