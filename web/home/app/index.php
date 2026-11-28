@@ -23,13 +23,8 @@ $openRooms = (int) q_val('SELECT COUNT(*) FROM help_rooms WHERE starts_at IS NUL
 $tiles = [
     ['/home/app/assets/', 'book', 'Lernmaterial', 'Unterlagen, Skripten und Übungen von Lehrkräften und Mitschüler:innen.'],
     ['/home/app/books/', 'library', 'Schulbücher', 'Deine digi4school-E-Books mit einem Tipp öffnen.'],
-    ['/assets/lesson-material/class/', 'users', 'Nach Klasse', 'Alle Materialien für deine Klasse auf einen Blick.'],
     ['/home/app/lernhilfe/', 'video', 'Lernhilfe', $openRooms ? ($openRooms === 1 ? '1 offener Lernraum' : "$openRooms offene Lernräume") . ' per Videocall.' : 'Gemeinsam per Videocall lernen.'],
-    ['/home/app/mylbs/mylessons/', 'calendar', 'Meine Stunden', 'Dein persönlicher Stundenplan.'],
-    ['/home/app/mylbs/friends/chat/', 'chat', 'Chat', 'Schreib mit deinen Freund:innen.'],
-    ['/home/app/mylbs/friends/', 'users', 'Freunde', 'Finde Mitschüler:innen und vernetze dich.'],
-    ['/help/', 'info', 'Hilfe', 'Schritt-für-Schritt-Anleitungen für alles in CONNEX.'],
-    ['/account/feedback/', 'feedback', 'Feedback', 'Ideen und Fehler an das CONNEX-Team.'],
+    ['/home/app/mylbs/mylessons/', 'calendar', 'Stundenplan', 'Dein Stundenplan – direkt aus WebUntis.'],
 ];
 if (is_admin($me)) {
     $tiles[] = ['/home/app/admin/', 'shield', 'Administration', 'Benutzer, Meldungen und Einstellungen.'];

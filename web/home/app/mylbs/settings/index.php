@@ -209,16 +209,6 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
     </form>
 </div>
 
-<div class="panel">
-    <h2>App</h2>
-    <div class="install-card" style="margin-bottom:12px">
-        <div class="tile-icon" style="margin:0"><?= icon('phone') ?></div>
-        <div class="grow"><strong>CONNEX installieren</strong><p class="muted small ios-hint" hidden>Tippe unten auf „Teilen“ und dann „Zum Home-Bildschirm“.</p></div>
-        <button class="btn btn-sm" data-install hidden>Installieren</button>
-        <a class="btn btn-sm" href="<?= e(url('/install/')) ?>" data-install-help>So geht's</a>
-    </div>
-    <p class="muted small">Version <?= e(APP_VERSION) ?></p>
-</div>
 
 <div class="panel">
     <h2 style="color:var(--danger)">Konto löschen</h2>
@@ -230,4 +220,5 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
         <button class="btn btn-danger">Konto endgültig löschen</button>
     </form>
 </div>
+<p class="muted small" style="text-align:center;margin:8px 0 16px">CONNEX Version <?= e(APP_VERSION) ?></p>
 <?php layout_end();

@@ -59,11 +59,11 @@ function layout_start(string $title, array $o = []): void
     $nav = $user ? [
         'feed'    => ['/home/', 'home', 'Feed'],
         'apps'    => ['/home/app/', 'grid', 'Bereiche'],
-        'chat'    => ['/home/app/mylbs/friends/chat/', 'chat', 'Chat'],
-        'friends' => ['/home/app/mylbs/friends/', 'users', 'Freunde'],
+        'chat'    => ['/home/app/mylbs/friends/chat/', 'chat', 'Chat'],     // chats + friends (like WhatsApp)
         'me'      => ['/home/app/mylbs/', 'user', 'MyLBS'],
     ] : [];
-    $badges = ['chat' => $unread, 'friends' => $pending];
+    $badges = ['chat' => $unread + $pending];
+    $active = $active === 'friends' ? 'chat' : $active;
 
     $bodyClass = trim(($o['body_class'] ?? '') . ($user ? ' has-tabbar' : ' is-guest'));
     ?>
@@ -106,7 +106,7 @@ function layout_start(string $title, array $o = []): void
             <?php endif; ?>
         </nav>
         <?php if ($user): ?>
-            <a href="<?= e(url('/account/')) ?>" class="me-link" title="Mein Konto"><?= avatar($user, 'sm') ?><span><?= e($user['display_name']) ?></span></a>
+            <a href="<?= e(url('/home/app/mylbs/')) ?>" class="me-link" title="MyLBS"><?= avatar($user, 'sm') ?><span><?= e($user['display_name']) ?></span></a>
         <?php else: ?>
             <a href="<?= e(url('/account/login/')) ?>" class="login">Anmelden</a>
         <?php endif; ?>
@@ -158,9 +158,7 @@ function layout_end(): void
         <span class="footer-links">
             <a href="<?= e(url('/legal/impressum/')) ?>">Impressum</a>
             <a href="<?= e(url('/legal/datenschutz/')) ?>">Datenschutz</a>
-            <a href="<?= e(url('/legal/terms-of-service/')) ?>">Nutzungsbedingungen</a>
             <a href="<?= e(url('/help/')) ?>">Hilfe</a>
-            <a href="<?= e(url('/account/feedback/')) ?>">Feedback</a>
         </span>
         <a href="https://infinisync.at/" target="_blank" rel="noopener">made by Andreas Astner</a>
     </div>

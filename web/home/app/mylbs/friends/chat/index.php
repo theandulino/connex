@@ -108,13 +108,22 @@ usort($people, function ($a, $b) use ($lastBy) {
     return $tb <=> $ta ?: strcasecmp($a['display_name'], $b['display_name']);
 });
 
+$requests = pending_requests_count($meId);
 layout_start('Chats', [
     'active' => 'chat',
     'narrow' => true,
-    'action' => '<a class="appbar-btn" href="' . e(url('/home/app/mylbs/friends/')) . '" aria-label="Freunde">' . icon('users') . '</a>',
+    'action' => '<a class="appbar-btn" href="' . e(url('/home/app/mylbs/friends/add/')) . '" aria-label="Leute finden">' . icon('user-plus') . '</a>',
 ]);
 ?>
 <div class="page-head"><div><h1>Chats</h1><p>Private Nachrichten mit deinen Freund:innen</p></div></div>
+
+<div class="list">
+    <a class="list-item" href="<?= e(url('/home/app/mylbs/friends/')) ?>">
+        <span class="tile-icon" style="margin:0;width:44px;height:44px"><?= icon('users') ?></span>
+        <div class="grow"><div class="title">Freunde</div><div class="sub"><?= $requests ? $requests . ' neue Anfrage' . ($requests > 1 ? 'n' : '') : 'Freunde ansehen und neue finden' ?></div></div>
+        <?php if ($requests): ?><span class="unread"><?= $requests ?></span><?php endif; ?><?= icon('chevron', 'chev') ?>
+    </a>
+</div>
 
 <?php if (!$people): ?>
     <?= empty_state('chat', 'Noch keine Chats', 'Füge Freund:innen hinzu, um ihnen zu schreiben.', '<a class="btn" href="' . e(url('/home/app/mylbs/friends/add/')) . '">Leute finden</a>') ?>

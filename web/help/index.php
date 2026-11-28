@@ -18,7 +18,7 @@ $guides = [
         'Fertig! CONNEX hat jetzt ein eigenes Symbol und öffnet sich wie eine normale App – ohne Browser-Leiste.',
     ], 'Du bleibst 30 Tage angemeldet und musst dein Passwort nicht jedes Mal eingeben.'],
     ['profile', 'user', 'Profilbild und Klasse einstellen', [
-        'Tippe auf <strong>MyLBS</strong> und dann oben rechts auf das <strong>Einstellungen</strong>-Symbol.',
+        'Tippe unten auf <strong>MyLBS</strong> und dann auf <strong>Einstellungen</strong>.',
         'Bei <strong>Profilbild</strong> tippst du auf „Bild auswählen“ – du kannst ein Foto machen oder eines aus der Galerie nehmen. Es wird sofort gespeichert.',
         'Trag weiter unten deine <strong>Klasse</strong> ein (z. B. 2B) und tippe auf „Speichern“. Dann siehst du automatisch die Bücher und Materialien deiner Klasse.',
     ], 'Standortdaten aus deinem Foto werden automatisch entfernt.'],
@@ -29,9 +29,9 @@ $guides = [
         'Eigene Beiträge löschst du mit dem <strong>Papierkorb</strong> oben rechts im Beitrag.',
     ], ''],
     ['friends', 'users', 'Freunde finden und chatten', [
-        'Tippe auf <strong>Freunde</strong> und dann auf das <strong>Person-mit-Plus</strong>-Symbol.',
+        'Tippe unten auf <strong>Chat</strong> und oben rechts auf das <strong>Person-mit-Plus</strong>-Symbol („Leute finden“).',
         'Such nach Namen oder Klasse und tippe auf <strong>„Hinzufügen“</strong>.',
-        'Sobald die andere Person annimmt, könnt ihr im <strong>Chat</strong> schreiben. Neue Nachrichten zeigt dir eine rote Zahl.',
+        'Sobald die andere Person annimmt, könnt ihr im <strong>Chat</strong> schreiben. Neue Nachrichten und Freundschaftsanfragen zeigt dir eine rote Zahl; deine Freunde findest du ganz oben im Chat.',
     ], 'Chats sind privat – nur ihr beide könnt sie lesen.'],
     ['books', 'library', 'Schulbücher (digi4school) verwenden', [
         'Öffne <strong>Bereiche → Schulbücher</strong>. Bücher, die deine Lehrkraft für deine Klasse eingetragen hat, sind schon da – tippe einfach auf <strong>„Öffnen“</strong>.',
@@ -46,7 +46,7 @@ $guides = [
         'Tippe auf <strong>„Hochladen“</strong> – fertig, deine Klasse kann es jetzt sehen.',
     ], 'Lade nur eigene Sachen hoch – keine eingescannten Schulbücher.'],
     ['timetable', 'calendar', 'Stundenplan aus WebUntis', [
-        'Öffne <strong>MyLBS → Meine Stunden</strong>.',
+        'Öffne <strong>Bereiche → Stundenplan</strong>.',
         'Wähle bei „Deine Klasse“ deine Klasse aus und tippe auf <strong>„Stundenplan laden“</strong> – ganz ohne WebUntis-Login. Entfall und Vertretungen siehst du automatisch.',
         'Lieber selbst eintragen? Unter „Oder Stunden selbst eintragen“ gibst du Fach, Tag, Uhrzeit und Raum ein.',
         'Deine heutigen Stunden siehst du dann auch unter <strong>Bereiche</strong> („Als Nächstes“).',

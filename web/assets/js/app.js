@@ -149,7 +149,7 @@
   document.addEventListener('change', markDirty, true);
 
   function setBadges(data) {
-    for (const [key, count] of Object.entries({ chat: data.unread || 0, friends: data.requests || 0 })) {
+    for (const [key, count] of Object.entries({ chat: (data.unread || 0) + (data.requests || 0), friends: data.requests || 0 })) {
       document.querySelectorAll(`[data-badge="${key}"]`).forEach((el) => {
         el.textContent = count;
         el.hidden = !count;

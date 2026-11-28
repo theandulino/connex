@@ -8,4 +8,4 @@ if (is_post()) {
     flash('success', 'Du wurdest abgemeldet.');
     redirect(url('/account/login/'));
 }
-redirect(url('/account/'));
+redirect(url('/home/app/mylbs/'));
