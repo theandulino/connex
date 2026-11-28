@@ -4594,7 +4594,7 @@ select.chip {
   background: rgba(219, 234, 254, .55);
   color: #0b2545;
   font-family: "Segoe Print", "Comic Sans MS", "Bradley Hand", cursive, sans-serif;
-  font-size: max(11px, 1.9cqw);
+  font-size: var(--fs, 1.9cqw);
   line-height: 1.25;
   min-height: 0;
   box-shadow: none;
@@ -4635,7 +4635,7 @@ select.chip {
 
 .ws-field.k-check span::after {
   content: "";
-  font-size: max(12px, 2.4cqw);
+  font-size: var(--fs, 2.4cqw);
   font-weight: 800;
   color: #0b2545;
 }
@@ -4994,4 +4994,74 @@ select.chip {
   gap: 10px;
   flex-wrap: wrap;
   margin-bottom: 8px;
+}
+
+/* Termine: long titles wrap instead of being cut off */
+.event .title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+
+/* table cells take the size of their table */
+.ws-page .ws-table .ws-field {
+  font-size: inherit;
+}
+
+.ws-table {
+  font-size: var(--fs, 1.6cqw);
+  font-family: "Segoe Print", "Comic Sans MS", "Bradley Hand", cursive, sans-serif;
+}
+
+/* Zoom for small screens: the sheet gets wider and scrolls sideways */
+.ws-zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 900px;
+  margin: 0 auto 8px;
+}
+
+.ws-zoom .chip.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.ws-scroll {
+  display: grid;
+  gap: 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.ws-scroll .ws-page {
+  width: calc(var(--zoom, 1) * 100%);
+}
+
+@media (min-width: 900px) {
+  .ws-zoom {
+    display: none;
+  }
+}
+
+/* Worksheet fields keep their own size on phones (the general 16 px rule is for normal forms) */
+@media (max-width: 768px) {
+  .ws-page .ws-field {
+    font-size: var(--fs, 1.9cqw) !important;
+  }
+
+  .ws-page .ws-table .ws-field {
+    font-size: inherit !important;
+  }
+}
+
+.ws-actions {
+  flex-wrap: wrap;
+}
+
+.ws-actions .grow {
+  min-width: 110px;
 }

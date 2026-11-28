@@ -707,6 +707,21 @@
     paintAll();
   }
 
+  /* ---------- zoom (phones): the sheet gets wider and scrolls sideways ---------- */
+  const zoomBar = document.querySelector('[data-ws-zoom]');
+  const scroller = document.querySelector('[data-ws-scroll]');
+  if (zoomBar && scroller) {
+    const setZoom = (z) => {
+      scroller.style.setProperty('--zoom', z);
+      zoomBar.querySelectorAll('[data-zoom]').forEach((b) => b.classList.toggle('active', b.dataset.zoom === String(z)));
+      try { localStorage.setItem('connex-ws-zoom', z); } catch { /* ignore */ }
+    };
+    zoomBar.addEventListener('click', (e) => { const b = e.target.closest('[data-zoom]'); if (b) setZoom(b.dataset.zoom); });
+    try { const z = localStorage.getItem('connex-ws-zoom'); if (z && matchMedia('(max-width: 899px)').matches) setZoom(z); } catch { /* ignore */ }
+    // A field that gets focus scrolls into view sideways as well.
+    scroller.addEventListener('focusin', (e) => e.target.scrollIntoView?.({ block: 'nearest', inline: 'center' }));
+  }
+
   /* =========================================================
      Filling in: autosave a few seconds after typing
      ========================================================= */

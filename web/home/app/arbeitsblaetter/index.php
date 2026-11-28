@@ -252,11 +252,20 @@ function ws_render(array $pages, array $fields, array $answers, string $mode, bo
     foreach ($pages as $i => $p) {
         $h .= '<div class="ws-page" data-page="' . $i . '" style="aspect-ratio:' . max(1, (int) $p['width']) . '/' . max(1, (int) $p['height']) . '">'
             . '<img src="' . e(ws_page_url((int) $p['id'])) . '" alt="Seite ' . ($i + 1) . '" draggable="false" loading="' . ($i ? 'lazy' : 'eager') . '">';
+        $aspect = max(1, (int) $p['height']) / max(1, (int) $p['width']);
+        // text size follows the height of the field, so the answer fits even on a phone
+        $fs = fn(float $hPct, float $k, float $min, float $max) => round(max($min, min($max, $hPct * $aspect * $k)), 2);
         foreach ($fields as $f) {
             if ($f['p'] !== $i) {
                 continue;
             }
-            $style = sprintf('left:%s%%;top:%s%%;width:%s%%;height:%s%%', $f['x'], $f['y'], $f['w'], $f['h']);
+            $style = sprintf('left:%s%%;top:%s%%;width:%s%%;height:%s%%', $f['x'], $f['y'], $f['w'], $f['h'])
+                . ';--fs:' . match ($f['k']) {
+                    'area' => min(2.0, $fs($f['h'], 0.6, 1.2, 2.0)),
+                    'check' => $fs($f['h'], 0.8, 1.2, 3.2),
+                    'table' => $fs($f['h'] / max(1, $f['r'] ?? 1), 0.55, 1.0, 2.2),
+                    default => $fs($f['h'], 0.58, 1.0, 2.4),
+                } . 'cqw';
             if ($f['k'] === 'table') {
                 $h .= '<div class="ws-table" style="' . $style . ';grid-template-columns:' . ws_tracks($f['cw'] ?? ws_shares(null, $f['c'])) . ';grid-template-rows:' . ws_tracks($f['rh'] ?? ws_shares(null, $f['r'])) . '">';
                 for ($r = 0; $r < $f['r']; $r++) {
@@ -472,9 +481,11 @@ if ($ws) {
     <?php endif; ?>
     <?php if (!empty($row['feedback']) && !$own): ?><div class="panel"><strong>Rückmeldung:</strong><br><?= rich_text($row['feedback']) ?></div><?php endif; ?>
 
+    <div class="ws-zoom" data-ws-zoom><span class="muted small">Blatt</span>
+        <button type="button" class="chip active" data-zoom="1">100 %</button><button type="button" class="chip" data-zoom="1.6">160 %</button><button type="button" class="chip" data-zoom="2.2">220 %</button></div>
     <form method="post" class="ws-sheet ws-fill" id="ws-fill" data-url="<?= e($wsUrl()) ?>"<?= $locked ? ' data-locked' : '' ?>>
         <?= csrf_field() ?>
-        <?= ws_render(ws_pages($ws['id']), $fields, $row['data'], $review ? 'review' : ($locked ? 'readonly' : 'fill'), $review) ?>
+        <div class="ws-scroll" data-ws-scroll><?= ws_render(ws_pages($ws['id']), $fields, $row['data'], $review ? 'review' : ($locked ? 'readonly' : 'fill'), $review) ?></div>
         <?php if (!$locked): ?>
             <div class="ws-actions">
                 <span class="muted small grow" data-ws-saved><?= $row['updated_at'] ? 'Zwischengespeichert ' . e(date('H:i', (int) $row['updated_at'])) : 'Wird beim Tippen automatisch gespeichert' ?></span>
