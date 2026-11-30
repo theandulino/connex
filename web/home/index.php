@@ -147,6 +147,7 @@ $hasMore = count($posts) > $limit;
 $posts = array_slice($posts, 0, $limit);
 
 $todayLessons = schedule_today($me);
+$nowNext = schedule_now_next($todayLessons);
 $requests = pending_requests_count($meId);
 
 // "Erste Schritte" checklist for new members (hidden once everything is done or dismissed).
@@ -204,6 +205,34 @@ layout_start('Feed', [
                 </ul>
                 <p class="small"><a class="text-link" href="<?= e(url('/help/')) ?>">Wie geht das? → Hilfe &amp; Anleitungen</a></p>
             </section>
+        <?php endif; ?>
+
+        <?php if ($nowNext['now'] || $nowNext['next']):
+            $n = $nowNext['now'];
+            $x = $nowNext['next'];
+            $toMin = fn(string $t) => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
+            $nowMin = (int) date('G') * 60 + (int) date('i'); ?>
+            <a class="panel now-next" href="<?= e(url('/home/app/mylbs/mylessons/')) ?>" aria-label="Stundenplan öffnen">
+                <?php if ($n):
+                    $len = max(1, $toMin($n['end_time']) - $toMin($n['start_time']));
+                    $done = min(100, max(0, round(($nowMin - $toMin($n['start_time'])) / $len * 100))); ?>
+                    <div class="nn-now">
+                        <span class="nn-label">Jetzt</span>
+                        <strong><?= e($n['subject']) ?></strong>
+                        <span class="muted small"><?= e(trim(($n['room'] !== '' ? 'Raum ' . $n['room'] . ' · ' : '') . 'bis ' . $n['end_time'])) ?> · noch <?= max(0, $toMin($n['end_time']) - $nowMin) ?> Min.</span>
+                        <span class="nn-bar"><span style="width:<?= $done ?>%"></span></span>
+                    </div>
+                <?php endif; ?>
+                <?php if ($x): ?>
+                    <div class="nn-next">
+                        <span class="nn-label"><?= $n ? 'Als Nächstes' : 'Gleich' ?> · <?= e($x['start_time']) ?></span>
+                        <strong><?= e($x['subject']) ?></strong>
+                        <?php if ($x['room'] !== ''): ?><span class="muted small">Raum <?= e($x['room']) ?></span><?php endif; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="nn-next"><span class="nn-label">Danach</span><span class="muted small">Schluss für heute 🎉</span></div>
+                <?php endif; ?>
+            </a>
         <?php endif; ?>
 
         <div class="panel push-cta" data-push-cta data-live-skip hidden>

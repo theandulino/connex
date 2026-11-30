@@ -34,6 +34,27 @@ function timetable_html(array $days, array $byDay, int $active): string
         $hues[$sub] = TT_HUES[$i % count(TT_HUES)];
     }
     $perWeek = array_count_values(array_map(fn($i) => mb_strtolower($i['subject']), array_filter($all, fn($i) => !$i['cancelled'])));
+    // On which days (date) each subject takes place — for "Termin eintragen": due at the next lesson
+    $subjectDays = [];
+    foreach ($byDay as $num => $list) {
+        foreach ($list as $i) {
+            if (!$i['cancelled']) {
+                $subjectDays[mb_strtolower($i['subject'])][$num] = true;
+            }
+        }
+    }
+    $dayDate = function (int $num) use ($days): int {
+        // a weekday without a date (own entries): its next date from today on
+        return $days[$num]['date'] ?? strtotime(date('N') == $num ? 'today' : 'next ' . ['', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][$num]);
+    };
+    $nextLesson = function (string $key, int $num) use ($subjectDays, $dayDate): string {
+        foreach (array_keys($subjectDays[$key] ?? []) as $n) {
+            if ($n > $num) {
+                return date('Y-m-d', $dayDate($n));
+            }
+        }
+        return date('Y-m-d', $dayDate($num) + 7 * 86400);   // same day next week
+    };
     $subjectsLower = array_map('mb_strtolower', SUBJECTS);
 
     $h = '<div class="tt" data-tt style="--days:' . count($days) . ';--span:' . ($max - $min) . '">';
@@ -102,6 +123,7 @@ function timetable_html(array $days, array $byDay, int $active): string
                 'week' => $n > 1 ? $n . ' Stunden ' . $it['subject'] . ' in dieser Woche' : '',
                 'more' => url('/home/app/assets/', in_array($key, $subjectsLower, true) ? ['subject' => SUBJECTS[array_search($key, $subjectsLower, true)]] : ['q' => $it['subject']]),
                 'termine' => url('/home/app/termine/'),
+                'add' => url('/home/app/termine/', ['kind' => 'homework', 'title' => $it['subject'] . ': ', 'date' => $nextLesson($key, (int) $num)]) . '#new',
             ];
             $h .= '<div class="lesson' . ($it['now'] ? ' now' : '') . ($it['cancelled'] ? ' cancelled' : '') . ($it['em'] - $it['sm'] < 40 ? ' short' : '') . '"'
                 . ' role="button" tabindex="0" aria-haspopup="dialog" data-info="' . e(json_encode($info, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"'

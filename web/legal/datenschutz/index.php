@@ -94,6 +94,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
     <p>
         Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch.
         Eine Einwilligung (z. B. für Benachrichtigungen) kannst du jederzeit widerrufen.
+        Alle deine Daten kannst du jederzeit selbst unter <a href="<?= e(url('/home/app/mylbs/settings/')) ?>#export">Einstellungen → Meine Daten</a> herunterladen.
         Wende dich dafür an die oben genannte Kontaktadresse. Du kannst dich außerdem bei der österreichischen Datenschutzbehörde
         (<a href="https://www.dsb.gv.at" target="_blank" rel="noopener">dsb.gv.at</a>) beschweren.
     </p>

@@ -94,6 +94,30 @@ if (is_post()) {
         }
     }
 
+    if ($do === 'export') {
+        if (rate_limited('export', 5, 3600)) {
+            flash('error', 'Du hast deine Daten gerade schon mehrmals heruntergeladen. Bitte versuch es in einer Stunde wieder.');
+            redirect(url('/home/app/mylbs/settings/') . '#export');
+        }
+        try {
+            $zipFile = user_data_export($me);
+        } catch (Throwable $e) {
+            error_log('[CONNEX export] ' . $e->getMessage());
+            flash('error', 'Der Download konnte nicht erstellt werden. Bitte versuch es später noch einmal.');
+            redirect(url('/home/app/mylbs/settings/') . '#export');
+        }
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="connex-daten-' . $me['username'] . '-' . date('Y-m-d') . '.zip"');
+        header('Content-Length: ' . filesize($zipFile));
+        header('Cache-Control: no-store');
+        readfile($zipFile);
+        @unlink($zipFile);
+        exit;
+    }
+
     if ($do === 'delete') {
         if (!password_verify((string) ($_POST['confirm_password'] ?? ''), $me['password_hash'])) {
             $errors[] = 'Zum Löschen musst du dein Passwort korrekt eingeben.';
@@ -221,6 +245,16 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
     </form>
 </div>
 
+
+<div class="panel" id="export">
+    <h2>Meine Daten</h2>
+    <p class="muted small" style="margin-bottom:12px">Lade alles herunter, was CONNEX über dich gespeichert hat: Konto, Beiträge, Kommentare, Nachrichten, Termine, Stundenplan, Lernmaterial und deine hochgeladenen Fotos und Dateien – als ZIP-Datei.</p>
+    <form method="post">
+        <?= csrf_field() ?>
+        <input type="hidden" name="do" value="export">
+        <button class="btn btn-secondary btn-sm"><?= icon('download') ?> Meine Daten herunterladen</button>
+    </form>
+</div>
 
 <div class="panel">
     <h2 style="color:var(--danger)">Konto löschen</h2>

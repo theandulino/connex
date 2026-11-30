@@ -528,6 +528,29 @@ function untis_events_between(int $userId, int $from, int $to): array
  * Today's lessons in one format, from WebUntis when connected, else from the manual timetable.
  * Each row: start_time, end_time, subject, room, teacher, cancelled.
  */
+/**
+ * The lesson running now and the next one today (cancelled lessons are skipped):
+ * ['now' => lesson|null, 'next' => lesson|null, 'left' => lessons still to come today]
+ */
+function schedule_now_next(array $lessons, ?string $time = null): array
+{
+    $time ??= date('H:i');
+    $now = $next = null;
+    $left = 0;
+    foreach ($lessons as $l) {
+        if (!empty($l['cancelled'])) {
+            continue;
+        }
+        if ($l['start_time'] <= $time && $time < $l['end_time']) {
+            $now ??= $l;
+        } elseif ($l['start_time'] > $time) {
+            $next ??= $l;
+            $left++;
+        }
+    }
+    return ['now' => $now, 'next' => $next, 'left' => $left];
+}
+
 function schedule_today(array $user): array
 {
     if (untis_connected($user)) {

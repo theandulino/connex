@@ -59,6 +59,22 @@ function chat_sync_class(array $user): void
     }
 }
 
+/**
+ * May $user pin a message in this group? Class chats and the teachers' group: teachers and admins;
+ * own groups: the group's admins (and site admins).
+ */
+function chat_can_pin(array $group, array $user): bool
+{
+    if (is_admin($user)) {
+        return true;
+    }
+    if ($group['class_name'] !== '') {
+        return is_teacher($user);
+    }
+    $m = chat_member((int) $group['id'], (int) $user['id']);
+    return $m !== null && $m['role'] === 'admin';
+}
+
 /** Puts a user into an automatic group (by its key), creating the group if needed. */
 function chat_auto_join(int $uid, string $key, string $name): void
 {

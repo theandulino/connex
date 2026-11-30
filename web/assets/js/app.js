@@ -785,6 +785,19 @@
         rep.addEventListener('click', () => { closeMenu(); setReply(b); });
         menu.appendChild(rep);
       }
+      if (log.dataset.canPin === '1') {
+        const pinned = log.dataset.pinned === b.dataset.mid;
+        const pin = el('button', 'react-reply', '📌');
+        pin.type = 'button'; pin.setAttribute('aria-label', pinned ? 'Lösen' : 'Anpinnen'); pin.title = pinned ? 'Lösen' : 'Anpinnen';
+        pin.addEventListener('click', async () => {
+          closeMenu();
+          try {
+            await postJSON(api({ action: 'pin' }), { id: b.dataset.mid });
+            location.reload();
+          } catch (err) { toast(err.message, 'error'); }
+        });
+        menu.appendChild(pin);
+      }
       const own = b.classList.contains('mine');
       if (own || log.dataset.admin === '1') {   // admins may delete any message they can see
         const del = el('button', 'react-del');
@@ -820,6 +833,19 @@
     });
     log.addEventListener('contextmenu', (e) => { const b = e.target.closest('.bubble'); if (b && pressable(e.target)) { e.preventDefault(); openMenu(b); } });
     log.addEventListener('dblclick', (e) => { const b = e.target.closest('.bubble'); if (b && !e.target.closest('.bubble-reply')) openMenu(b); });
+    document.querySelector('.chat-pinned')?.addEventListener('click', async (e) => {
+      const un = e.target.closest('[data-unpin]');
+      if (un) {
+        try { await postJSON(api({ action: 'pin' }), { id: un.dataset.unpin }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+        return;
+      }
+      const j = e.target.closest('[data-jump]');
+      const orig = j && log.querySelector(`.bubble[data-mid="${CSS.escape(j.dataset.jump)}"]`);
+      if (!j) return;
+      if (!orig) { toast('Die Nachricht ist weiter oben – älter als hier geladen.'); return; }
+      orig.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      orig.classList.remove('flash'); void orig.offsetWidth; orig.classList.add('flash');
+    });
     log.addEventListener('click', (e) => {
       const q = e.target.closest('.bubble-reply');
       if (!q) return;
@@ -1782,9 +1808,17 @@
       dlg.append(all);
     }
     if (info.week) dlg.append(el('p', 'muted small tt-sheet-week', info.week));
-    const more = el('a', 'btn btn-secondary btn-block tt-sheet-more', `Lernmaterial zu ${info.s}`);
+    const actions = el('div', 'tt-sheet-actions');
+    if (info.add) {
+      const add = el('a', 'btn btn-block', 'Termin eintragen');
+      add.href = info.add;
+      add.title = 'Hausaufgabe, Test oder Abgabe – Fach und Datum der nächsten Stunde sind schon ausgefüllt';
+      actions.append(add);
+    }
+    const more = el('a', 'btn btn-secondary btn-block', `Lernmaterial zu ${info.s}`);
     more.href = info.more;
-    dlg.append(more);
+    actions.append(more);
+    dlg.append(actions);
 
     dlg.showModal();
     close.focus();

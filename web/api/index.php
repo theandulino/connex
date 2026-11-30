@@ -10,6 +10,7 @@
  *   POST ?action=send_file to|g, kind=image|voice, file, dur, body → photo / voice message
  *   POST ?action=react     s, id, emoji       → reaction on a message (again = remove)
  *   POST ?action=unsend    s, id              → delete own message (admins: any message they can see)
+ *   POST ?action=pin       id                 → pin a group message (again = unpin; see chat_can_pin)
  *   GET  ?action=chatfile&s=d|g&id=ID[&t=1]   → photo / voice message (participants only)
  *   POST ?action=like      post               → toggle like
  *   GET  ?action=download&id=ID               → download a learning material file
@@ -168,6 +169,25 @@ switch ($action) {
         $json = chat_json($scope, $row + ['display_name' => $me['display_name'], 'avatar_color' => $me['avatar_color'], 'username' => $me['username']], $meId);
         json_out(['ok' => true, 'message' => $json]);
 
+    case 'pin':
+        if (!is_post()) {
+            json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
+        }
+        $m = chat_find('g', input_int('id'));
+        $group = $m ? chat_group((int) $m['group_id']) : null;
+        if (!$m || !$group || !chat_can_see('g', $m, $meId) || ($m['kind'] ?? '') === 'deleted') {
+            json_out(['ok' => false, 'error' => 'Nachricht nicht gefunden.'], 404);
+        }
+        if (!chat_can_pin($group, $me)) {
+            json_out(['ok' => false, 'error' => $group['class_name'] !== '' ? 'Im Klassenchat pinnen nur Lehrkräfte und Admins an.' : 'Anpinnen können nur die Admins der Gruppe.'], 403);
+        }
+        $unpin = (int) ($group['pinned_id'] ?? 0) === (int) $m['id'];
+        q_exec('UPDATE chat_groups SET pinned_id = ?, pinned_by = ? WHERE id = ?', [$unpin ? null : (int) $m['id'], $unpin ? null : $meId, $group['id']]);
+        q_exec('INSERT INTO group_messages (group_id, sender_id, body, kind, created_at) VALUES (?, ?, ?, ?, ?)',
+            [$group['id'], $meId, $me['display_name'] . ($unpin ? ' hat die angepinnte Nachricht gelöst.' : ' hat eine Nachricht angepinnt.'), 'info', time()]);
+        live_scope(chat_member_ids((int) $group['id']));
+        json_out(['ok' => true, 'pinned' => !$unpin]);
+
     case 'react':
     case 'unsend':
         if (!is_post()) {
@@ -185,6 +205,9 @@ switch ($action) {
                 json_out(['ok' => false, 'error' => 'Du kannst nur eigene Nachrichten löschen.'], 403);
             }
             chat_delete_file($m['file'] ?? null);
+            if ($scope === 'g') {
+                q_exec('UPDATE chat_groups SET pinned_id = NULL, pinned_by = NULL WHERE pinned_id = ?', [$m['id']]);
+            }
             q_exec('UPDATE ' . ($scope === 'd' ? 'messages' : 'group_messages') . " SET body = '', kind = 'deleted', file = NULL, meta = ? WHERE id = ?",
                 [$byAdmin ? '{"admin":1}' : null, $m['id']]);
             q_exec('DELETE FROM msg_reactions WHERE scope = ? AND message_id = ?', [$scope, $m['id']]);

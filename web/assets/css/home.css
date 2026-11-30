@@ -5565,6 +5565,12 @@ input::-ms-clear {
   margin: 12px 0 0;
 }
 
+.tt-sheet-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 .tt-sheet-more {
   margin-top: 14px;
 }
@@ -5767,4 +5773,102 @@ input::-ms-clear {
   html.kb-open .tabbar {
     display: none;
   }
+}
+
+/* =========================================================
+   "Jetzt / Als Nächstes" (home) and pinned chat message
+   ========================================================= */
+.now-next {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+  margin-bottom: 14px;
+  border-left: 4px solid var(--brand);
+}
+
+.now-next > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.now-next strong {
+  font-size: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nn-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--brand);
+}
+
+.nn-next .nn-label {
+  color: var(--muted);
+}
+
+.nn-bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.nn-bar span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  border-radius: 2px;
+}
+
+.chat-pinned {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--brand) 6%, var(--surface));
+}
+
+.chat-pinned-jump {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-pinned-jump .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.chat-pinned-jump b {
+  color: var(--brand);
+  font-size: 12px;
+}
+
+.chat-pinned-jump .grow span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

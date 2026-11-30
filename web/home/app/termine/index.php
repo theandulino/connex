@@ -189,10 +189,10 @@ layout_start('Termine', [
                 </select>
             </div>
         <?php endif; ?>
-        <div class="field"><label for="ev-title">Titel</label><input type="text" id="ev-title" name="title" maxlength="160" required placeholder="z. B. Mathe S. 42 Nr. 3–7" value="<?= e($error ? input('title') : '') ?>"></div>
+        <div class="field"><label for="ev-title">Titel</label><input type="text" id="ev-title" name="title" maxlength="160" required placeholder="z. B. Mathe S. 42 Nr. 3–7" value="<?= e(is_post() ? input('title') : (input('title') !== '' ? input('title') . ' ' : '')) ?>"<?= !is_post() && input('title') !== '' ? ' autofocus' : '' ?>></div>
         <div class="form-row">
-            <div class="field"><label for="ev-date">Datum</label><input type="date" id="ev-date" name="date" required value="<?= e($error ? input('date') : date('Y-m-d', strtotime('tomorrow'))) ?>"></div>
-            <div class="field"><label for="ev-time">Uhrzeit <span class="muted">(optional)</span></label><input type="time" id="ev-time" name="time" value="<?= e($error ? input('time') : '') ?>"></div>
+            <div class="field"><label for="ev-date">Datum</label><input type="date" id="ev-date" name="date" required value="<?= e(preg_match('/^\d{4}-\d{2}-\d{2}$/', input('date')) ? input('date') : date('Y-m-d', strtotime('tomorrow'))) ?>"></div>
+            <div class="field"><label for="ev-time">Uhrzeit <span class="muted">(optional)</span></label><input type="time" id="ev-time" name="time" value="<?= e(input('time')) ?>"></div>
         </div>
         <div class="field"><label for="ev-desc">Details <span class="muted">(optional)</span></label><textarea id="ev-desc" name="description" rows="2" maxlength="1000" placeholder="Stoff, Seiten, was mitbringen …"><?= e($error ? input('description') : '') ?></textarea></div>
         <p class="muted small"><?= $teacher ? 'Alle Betroffenen bekommen sofort eine Benachrichtigung und am Vortag eine Erinnerung.' : 'Alle in deiner Klasse sehen den Termin und werden am Vortag erinnert.' ?></p>

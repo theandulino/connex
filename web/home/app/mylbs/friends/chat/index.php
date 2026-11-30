@@ -280,7 +280,18 @@ if ($withName !== '' || $groupId) {
             <a class="grow" href="<?= e($headLink) ?>"><strong><?= e($title) ?></strong><div class="sub"><?= e($status) ?></div></a>
         </div>
 
-        <div class="chat-log" id="chat-log" data-live-skip data-scope="<?= $scope ?>" data-target="<?= $target ?>"
+        <?php
+        $pinned = $scope === 'g' && !empty($group['pinned_id']) ? chat_find('g', (int) $group['pinned_id']) : null;
+        $canPin = $scope === 'g' && chat_can_pin($group, $me);
+        if ($pinned && ($pinned['kind'] ?? '') !== 'deleted'):
+            $pinText = str_cut(trim(preg_replace('/\s+/', ' ', chat_preview($pinned))), 120); ?>
+            <div class="chat-pinned">
+                <button type="button" class="chat-pinned-jump" data-jump="<?= (int) $pinned['id'] ?>"><span class="pin-icon" aria-hidden="true">📌</span><span class="grow"><b>Angepinnt</b><span><?= e($pinText) ?></span></span></button>
+                <?php if ($canPin): ?><button type="button" class="icon-btn" data-unpin="<?= (int) $pinned['id'] ?>" aria-label="Lösen" title="Lösen"><?= icon('x') ?></button><?php endif; ?>
+            </div>
+        <?php endif; ?>
+
+        <div class="chat-log" id="chat-log" data-live-skip data-scope="<?= $scope ?>" data-target="<?= $target ?>"<?= !empty($canPin) ? ' data-can-pin="1"' : '' ?> data-pinned="<?= (int) ($pinned['id'] ?? 0) ?>"
              data-reactions="<?= e(implode(' ', CHAT_REACTIONS)) ?>" data-peer="<?= e($title) ?>"<?= is_admin($me) ? ' data-admin="1"' : '' ?>
              <?= $scope === 'd' && $canWrite && live_ws_enabled() ? 'data-typing="' . e(live_typing_sig($meId, $target)) . '"' : '' ?>
              data-last="<?= (int) $lastId ?>" data-last-day="<?= e($lastDay) ?>">

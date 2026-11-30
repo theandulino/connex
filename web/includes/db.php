@@ -679,6 +679,17 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '17')");
     }
+    if ($version < 18) {
+        // v18: one pinned message per group chat
+        foreach (['ALTER TABLE chat_groups ADD COLUMN pinned_id INTEGER NULL', 'ALTER TABLE chat_groups ADD COLUMN pinned_by INTEGER NULL'] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {   // column exists already
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '18')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void
