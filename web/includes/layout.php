@@ -78,7 +78,7 @@ function layout_start(string $title, array $o = []): void
 <html lang="de" data-theme="<?= e($theme) ?>" data-nav="<?= e($navStyle) ?>" class="enter">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title><?= e($full) ?></title>
     <meta name="description" content="<?= e($desc) ?>">
     <meta name="theme-color" content="#8f0c2e" media="(prefers-color-scheme: light)">

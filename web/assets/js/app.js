@@ -511,6 +511,34 @@
   // Coming back from the back/forward cache: the page may be old.
   addEventListener('pageshow', (e) => { if (e.persisted) { lastRefresh = 0; pulse(); connectWS(); } });
 
+  /*
+   * ---------- Mobile keyboard ----------
+   * The keyboard should make the page smaller, not push it (and the app bar) away.
+   * Android does that with "interactive-widget=resizes-content" in the viewport tag; the iPhone
+   * only shrinks the *visible* area, so its size and position go into --vvh / --vvt, and
+   * html.kb-open tells the CSS that the keyboard is up.
+   */
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const root = document.documentElement;
+    const full = {};   // height without keyboard, per orientation
+    const typingNow = () => !!document.activeElement?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]), textarea, select, [contenteditable]');
+    const fit = () => {
+      const o = innerWidth > innerHeight ? 'l' : 'p';
+      if (!typingNow() || !full[o]) full[o] = Math.max(full[o] || 0, vv.height);
+      const kb = typingNow() && full[o] - vv.height > 120;
+      root.classList.toggle('kb-open', kb);
+      root.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+      root.style.setProperty('--vvt', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+    };
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    addEventListener('orientationchange', () => setTimeout(fit, 300));
+    document.addEventListener('focusin', () => setTimeout(fit, 350));
+    document.addEventListener('focusout', () => setTimeout(fit, 150));
+    fit();
+  }
+
   /* ---------- Chat (friends + groups): text, photos, voice, reactions, read ticks ---------- */
   const log = document.getElementById('chat-log');
   if (log) {
@@ -983,13 +1011,11 @@
       addEventListener('pagehide', () => { if (rec) finish(false); });
     }
 
-    // Keep the newest message visible when the mobile keyboard opens.
+    // Keep the newest message visible when the mobile keyboard opens (the page itself
+    // follows the visible area, see "Mobile keyboard" below).
     if (window.visualViewport) {
       visualViewport.addEventListener('resize', () => {
-        if (matchMedia('(max-width: 768px)').matches) {
-          document.body.style.height = `${visualViewport.height}px`;
-          scrollDown();
-        }
+        if (matchMedia('(max-width: 768px)').matches) requestAnimationFrame(scrollDown);
       });
     }
   }
