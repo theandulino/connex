@@ -270,6 +270,21 @@ UNIT
     fi
 }
 
+# ---------- daily backup (database + all uploaded files + keys) ----------
+setup_backup() {
+    [ -f "$DIR/bin/connex-backup.sh" ] || return 0
+    step "Tägliches Backup einrichten"
+    mkdir -p /var/backups/connex
+    chmod 700 /var/backups/connex
+    cat > /etc/cron.daily/connex-backup <<CRON
+#!/bin/sh
+# CONNEX daily backup (installed by install.sh) — see $DIR/bin/connex-backup.sh
+exec /bin/bash $DIR/bin/connex-backup.sh >> /var/log/connex-backup.log 2>&1
+CRON
+    chmod 755 /etc/cron.daily/connex-backup
+    ok "Jede Nacht: Datenbank, alle hochgeladenen Dateien und Schlüssel nach /var/backups/connex (14 Tage, Log: /var/log/connex-backup.log)"
+}
+
 # ---------- background jobs (reminders, timetable changes) ----------
 setup_jobs() {
     [ -f "$DIR/bin/connex-jobs.php" ] || return 0
@@ -572,6 +587,7 @@ if [ "$MODE" = "update" ]; then
     setup_live
     setup_turn
     setup_jobs
+    setup_backup
     [ -f /etc/connex/connex.conf ] && setup_autoupdate
     # Touch the DB once so pending schema migrations run immediately.
     sudo -u www-data php -r "chdir('$WEBROOT'); \$_SERVER['REQUEST_METHOD']='GET'; require 'includes/bootstrap.php'; db(); echo '  DB ok'.PHP_EOL;" 2>/dev/null || warn "DB-Check übersprungen"
@@ -841,26 +857,7 @@ if [ "$SSL" = "yes" ]; then
 fi
 
 # ---------- daily backup ----------
-step "Tägliches Backup einrichten"
-mkdir -p /var/backups/connex
-chmod 700 /var/backups/connex
-cat > /etc/cron.daily/connex-backup <<CRON
-#!/bin/sh
-# CONNEX daily backup — keeps 14 days in /var/backups/connex
-set -e
-STAMP=\$(date +%F)
-OUT=/var/backups/connex
-. $DIR/.env 2>/dev/null || true
-if [ "\${DB_DRIVER:-sqlite}" = "mysql" ]; then
-    mysqldump --single-transaction connex | gzip > "\$OUT/db-\$STAMP.sql.gz"
-else
-    sqlite3 "$DATA/connex.sqlite" ".backup '\$OUT/db-\$STAMP.sqlite'" && gzip -f "\$OUT/db-\$STAMP.sqlite"
-fi
-tar -czf "\$OUT/uploads-\$STAMP.tar.gz" -C "$DATA" uploads
-find "\$OUT" -type f -mtime +14 -delete
-CRON
-chmod 755 /etc/cron.daily/connex-backup
-ok "Backups landen täglich in /var/backups/connex (14 Tage)"
+setup_backup
 
 # ---------- automatic updates + live updates ----------
 setup_autoupdate
