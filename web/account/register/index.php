@@ -8,6 +8,7 @@ if (current_user()) {
 $open = setting('registration_open', '1') === '1';
 $needsCode = setting('registration_code') !== '';
 $isFirst = (int) q_val('SELECT COUNT(*) FROM users') === 0;
+$classes = school_classes();   // set by the admin; empty = free text as before
 $errors = [];
 $v = ['username' => '', 'display_name' => '', 'email' => '', 'class_name' => ''];
 
@@ -37,7 +38,10 @@ if (is_post() && ($open || $isFirst) && rate_limited('register', 60, 3600)) {
             $errors[] = 'Diese E-Mail-Adresse wird schon verwendet.';
         }
     }
-    if (str_len($v['class_name']) > 32) {
+    $class = $classes ? picked_class($v['class_name']) : strtoupper($v['class_name']);
+    if ($class === null) {
+        $errors[] = 'Bitte wähle deine Klasse aus der Liste.';
+    } elseif (str_len($class) > 32) {
         $errors[] = 'Die Klasse darf höchstens 32 Zeichen haben.';
     }
     if (strlen($password) < 8) {
@@ -61,7 +65,7 @@ if (is_post() && ($open || $isFirst) && rate_limited('register', 60, 3600)) {
                 $v['email'] === '' ? null : $v['email'],
                 password_hash($password, PASSWORD_DEFAULT),
                 $v['display_name'],
-                strtoupper($v['class_name']),
+                $class,
                 $isFirst ? 'admin' : 'user',
                 AVATAR_COLORS[random_int(0, count(AVATAR_COLORS) - 1)],
                 time(),
@@ -111,7 +115,11 @@ layout_start('Registrieren', ['narrow' => true, 'back' => url('/account/login/')
                 <div class="form-row">
                     <div class="field">
                         <label for="class_name">Klasse</label>
-                        <input type="text" id="class_name" name="class_name" value="<?= e($v['class_name']) ?>" maxlength="32" placeholder="z. B. 1A">
+                        <?php if ($classes): ?>
+                            <?= class_select('class_name', $v['class_name'], 'class_name') ?>
+                        <?php else: ?>
+                            <input type="text" id="class_name" name="class_name" value="<?= e($v['class_name']) ?>" maxlength="32" placeholder="z. B. 1A">
+                        <?php endif; ?>
                     </div>
                     <div class="field">
                         <label for="email">E-Mail <span class="muted">(optional)</span></label>

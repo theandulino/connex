@@ -25,6 +25,35 @@ if (is_post()) {
             flash('success', 'Konto von ' . $target['display_name'] . ' gelöscht.');
         }
     }
+    if ($target && $do === 'edit_user') {
+        $name = input('display_name');
+        $username = strtolower(input('username'));
+        $email = strtolower(input('email'));
+        $class = school_classes() ? picked_class(input('class_name'), (string) $target['class_name']) : strtoupper(input('class_name'));
+        $err = null;
+        if (str_len($name) < 2 || str_len($name) > 64) {
+            $err = 'Der Name muss 2–64 Zeichen lang sein.';
+        } elseif (!valid_username($username)) {
+            $err = 'Der Benutzername muss 3–24 Zeichen lang sein (nur a–z, 0–9, Punkt, Bindestrich, Unterstrich).';
+        } elseif (q_val('SELECT id FROM users WHERE username = ? AND id != ?', [$username, $target['id']])) {
+            $err = 'Dieser Benutzername ist schon vergeben.';
+        } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $err = 'Die E-Mail-Adresse ist ungültig.';
+        } elseif ($email !== '' && q_val('SELECT id FROM users WHERE email = ? AND id != ?', [$email, $target['id']])) {
+            $err = 'Diese E-Mail-Adresse wird schon verwendet.';
+        } elseif ($class === null) {
+            $err = 'Bitte eine Klasse aus der Liste wählen.';
+        } elseif (str_len($class) > 32) {
+            $err = 'Die Klasse darf höchstens 32 Zeichen haben.';
+        }
+        if ($err) {
+            flash('error', $err);
+            redirect(url('/home/app/admin/overview/', ['tab' => 'users', 'q' => input('q'), 'edit' => $target['id']]));
+        }
+        q_exec('UPDATE users SET display_name = ?, username = ?, email = ?, class_name = ? WHERE id = ?',
+            [$name, $username, $email === '' ? null : $email, $class, $target['id']]);
+        flash('success', 'Daten von ' . $name . ' gespeichert.');
+    }
     if ($target && $do === 'reset') {
         $resetLink = [$target, create_reset_link((int) $target['id'])];
     }
@@ -61,6 +90,26 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
     $users = $q !== ''
         ? q_all("SELECT * FROM users WHERE username LIKE ? ESCAPE '!' OR display_name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!' OR class_name LIKE ? ESCAPE '!' ORDER BY id DESC LIMIT 100", array_fill(0, 4, like_pattern($q)))
         : q_all('SELECT * FROM users ORDER BY id DESC LIMIT 100'); ?>
+    <?php $edit = input_int('edit') ? q_one('SELECT * FROM users WHERE id = ?', [input_int('edit')]) : null; ?>
+    <?php if ($edit): ?>
+        <form method="post" class="panel form" id="edit-user">
+            <?= csrf_field() ?>
+            <input type="hidden" name="do" value="edit_user"><input type="hidden" name="user" value="<?= (int) $edit['id'] ?>"><input type="hidden" name="q" value="<?= e($q) ?>">
+            <h2 style="display:flex;gap:8px;align-items:center"><?= avatar($edit, 'sm') ?> <?= e($edit['display_name']) ?> bearbeiten</h2>
+            <div class="form-row">
+                <div class="field"><label for="eu-name">Name</label><input type="text" id="eu-name" name="display_name" value="<?= e($edit['display_name']) ?>" maxlength="64" required></div>
+                <div class="field"><label for="eu-username">Benutzername</label><input type="text" id="eu-username" name="username" value="<?= e($edit['username']) ?>" maxlength="24" pattern="[a-z0-9._\-]{3,24}" autocapitalize="none" required></div>
+            </div>
+            <div class="form-row">
+                <div class="field"><label for="eu-class">Klasse</label>
+                    <?php if (school_classes()): ?><?= class_select('class_name', $edit['class_name'] !== '' ? $edit['class_name'] : CLASS_NONE, 'eu-class') ?>
+                    <?php else: ?><input type="text" id="eu-class" name="class_name" value="<?= e($edit['class_name']) ?>" maxlength="32"><?php endif; ?></div>
+                <div class="field"><label for="eu-email">E-Mail</label><input type="email" id="eu-email" name="email" value="<?= e((string) $edit['email']) ?>"></div>
+            </div>
+            <p class="hint">Die Rolle änderst du direkt in der Tabelle, das Passwort über den Schlüssel (Link zum Zurücksetzen).</p>
+            <div style="display:flex;gap:8px"><button class="btn"><?= icon('check') ?> Speichern</button><a class="btn btn-secondary" href="<?= e(url('/home/app/admin/overview/', ['tab' => 'users', 'q' => $q])) ?>">Abbrechen</a></div>
+        </form>
+    <?php endif; ?>
     <form class="search-bar" method="get"><input type="hidden" name="tab" value="users"><input type="search" name="q" value="<?= e($q) ?>" placeholder="Name, Benutzername, E-Mail, Klasse"><button class="btn" aria-label="Suchen"><?= icon('search') ?></button></form>
     <div class="table-wrap">
         <table>
@@ -82,6 +131,7 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
                         <?php endif; ?>
                     </td>
                     <td style="white-space:nowrap">
+                        <a class="icon-btn" href="<?= e(url('/home/app/admin/overview/', ['tab' => 'users', 'q' => $q, 'edit' => $u['id']])) ?>#edit-user" title="Bearbeiten" aria-label="Bearbeiten"><?= icon('edit') ?></a>
                         <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="do" value="reset"><input type="hidden" name="user" value="<?= (int) $u['id'] ?>">
                             <button class="icon-btn" title="Passwort-Link erstellen" aria-label="Passwort-Link erstellen"><?= icon('key') ?></button></form>
                         <?php if (!$self): ?>

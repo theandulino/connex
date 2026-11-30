@@ -75,10 +75,14 @@ if (is_post()) {
         set_setting('announcement', $announcement);
         set_setting('registration_open', empty($_POST['registration_open']) ? '0' : '1');
         set_setting('registration_code', $code);
+        set_setting('classes', implode("\n", parse_classes(input('classes'))));
         flash('success', 'Einstellungen gespeichert.');
     }
     redirect(url('/home/app/admin/settings/'));
 }
+
+// Classes people already have, as a hint for filling in the list.
+$classesInUse = parse_classes(implode("\n", array_column(q_all("SELECT DISTINCT class_name FROM users WHERE class_name != '' ORDER BY class_name"), 'class_name')));
 
 layout_start('Einstellungen', ['active' => 'apps', 'back' => url('/home/app/admin/'), 'narrow' => true]);
 ?>
@@ -103,6 +107,15 @@ layout_start('Einstellungen', ['active' => 'apps', 'back' => url('/home/app/admi
                 <input type="text" id="registration_code" name="registration_code" value="<?= e(setting('registration_code')) ?>" maxlength="64" autocomplete="off" placeholder="leer = kein Code nötig">
                 <p class="hint">Nur wer diesen Code kennt, kann sich registrieren – z. B. im Unterricht verteilen.</p>
             </div>
+        </div>
+    </div>
+    <div class="panel">
+        <h2>Klassen</h2>
+        <div class="field">
+            <label for="classes">Klassen zur Auswahl (eine pro Zeile)</label>
+            <textarea id="classes" name="classes" rows="6" placeholder="1A&#10;1B&#10;2A" style="font-family:ui-monospace,monospace"><?= e(setting('classes')) ?></textarea>
+            <p class="hint">Beim Registrieren und im Profil kann man nur diese Klassen wählen (oder „Keine Klasse“, z. B. für Lehrkräfte). Leer lassen = Klasse frei eintippen.</p>
+            <?php if ($classesInUse): ?><p class="hint">Bisher eingetragen: <?= e(implode(', ', array_slice($classesInUse, 0, 60))) ?></p><?php endif; ?>
         </div>
     </div>
     <button class="btn">Speichern</button>

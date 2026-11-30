@@ -201,6 +201,58 @@ const AVATAR_COLORS = ['#8f0c2e', '#244b75', '#1f7a5a', '#b5651d', '#6b3fa0', '#
 
 const ROLE_LABELS = ['user' => 'Schüler:in', 'teacher' => 'Lehrkraft', 'admin' => 'Admin'];
 
+/** Option value for "no class" (teachers etc.) in the class picker. */
+const CLASS_NONE = '-';
+
+/** Normalises a list of classes ("1a, 2B\n3c") → ['1A', '2B', '3C'], unique, in the given order. */
+function parse_classes(string $raw): array
+{
+    $out = [];
+    foreach (preg_split('/[\r\n,;]+/', $raw) as $c) {
+        $c = strtoupper(trim($c));
+        if ($c !== '' && str_len($c) <= 32) {
+            $out[$c] = true;
+        }
+    }
+    return array_slice(array_keys($out), 0, 300);
+}
+
+/** The classes the admin set up (Admin → Einstellungen). Empty = no class is asked for. */
+function school_classes(): array
+{
+    return parse_classes(setting('classes'));
+}
+
+/**
+ * Class chosen in a class picker: '' (no class) or one of the admin's classes.
+ * $keep: the person's current class, accepted even if it is no longer in the list.
+ * Returns null when the choice is not allowed.
+ */
+function picked_class(string $value, string $keep = ''): ?string
+{
+    if ($value === CLASS_NONE) {
+        return '';
+    }
+    $value = strtoupper($value);
+    return in_array($value, school_classes(), true) || ($value !== '' && $value === $keep) ? $value : null;
+}
+
+/** <select> with the admin's classes, plus "keine Klasse" and the current class if it is not in the list. */
+function class_select(string $name, string $current, string $id = '', bool $required = true): string
+{
+    $classes = school_classes();
+    $html = '<select name="' . e($name) . '"' . ($id !== '' ? ' id="' . e($id) . '"' : '') . ($required ? ' required' : '') . '>';
+    $html .= '<option value=""' . ($current === '' && $required ? ' selected' : '') . ' disabled>Klasse wählen …</option>';
+    if ($current !== '' && $current !== CLASS_NONE && !in_array($current, $classes, true)) {
+        $html .= '<option value="' . e($current) . '" selected>' . e($current) . ' (nicht mehr in der Liste)</option>';
+    }
+    foreach ($classes as $c) {
+        $html .= '<option value="' . e($c) . '"' . ($c === $current ? ' selected' : '') . '>' . e($c) . '</option>';
+    }
+    $html .= '<option value="' . CLASS_NONE . '"' . ($current === CLASS_NONE ? ' selected' : '') . '>Keine Klasse (z. B. Lehrkraft)</option>';
+    return $html . '</select>';
+}
+
 const SUBJECTS = [
     'Mathematik', 'Deutsch', 'Englisch', 'Politische Bildung', 'Wirtschaft & Recht',
     'Fachtheorie', 'Fachpraxis', 'Informatik', 'Elektrotechnik', 'Mechatronik', 'Sonstiges',

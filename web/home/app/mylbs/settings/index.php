@@ -29,7 +29,8 @@ if (is_post()) {
 
     if ($do === 'profile') {
         $name = input('display_name');
-        $class = strtoupper(input('class_name'));
+        // With a class list from the admin, only those classes can be chosen; otherwise free text.
+        $class = school_classes() ? picked_class(input('class_name'), (string) $me['class_name']) : strtoupper(input('class_name'));
         $bio = input('bio');
         $email = strtolower(input('email'));
         $color = input('avatar_color');
@@ -39,7 +40,9 @@ if (is_post()) {
         if (str_len($name) < 2 || str_len($name) > 64) {
             $errors[] = 'Der Name muss 2–64 Zeichen lang sein.';
         }
-        if (str_len($class) > 32) {
+        if ($class === null) {
+            $errors[] = 'Bitte wähle deine Klasse aus der Liste.';
+        } elseif (str_len($class) > 32) {
             $errors[] = 'Die Klasse darf höchstens 32 Zeichen haben.';
         }
         if (str_len($bio) > 300) {
@@ -154,7 +157,7 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
         </div>
         <div class="form-row">
             <div class="field"><label for="display_name">Name</label><input type="text" id="display_name" name="display_name" value="<?= e($me['display_name']) ?>" maxlength="64" required></div>
-            <div class="field"><label for="class_name">Klasse</label><input type="text" id="class_name" name="class_name" value="<?= e($me['class_name']) ?>" maxlength="32"></div>
+            <div class="field"><label for="class_name">Klasse</label><?php if (school_classes()): ?><?= class_select('class_name', $me['class_name'] !== '' ? $me['class_name'] : CLASS_NONE, 'class_name') ?><?php else: ?><input type="text" id="class_name" name="class_name" value="<?= e($me['class_name']) ?>" maxlength="32"><?php endif; ?></div>
         </div>
         <div class="field"><label for="bio">Über mich</label><textarea id="bio" name="bio" maxlength="300" rows="3" data-counter="#bio-count"><?= e((string) $me['bio']) ?></textarea><p class="hint" id="bio-count"></p></div>
         <div class="field"><label for="email">E-Mail <span class="muted">(für „Passwort vergessen“)</span></label><input type="email" id="email" name="email" value="<?= e((string) $me['email']) ?>" autocomplete="email"></div>
