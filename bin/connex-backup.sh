@@ -59,7 +59,7 @@ case "${1:-backup}" in
 backup)
     mkdir -p "$OUT"
     chmod 700 "$OUT"
-    STAMP=$(date +%F-%H%M)
+    STAMP=$(date +%F-%H%M%S)
     WORK=$(mktemp -d /tmp/connex-backup.XXXXXX)
     trap 'rm -rf "$WORK"' EXIT
     mkdir -p "$WORK/data" "$WORK/env"
