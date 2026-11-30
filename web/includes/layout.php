@@ -79,6 +79,10 @@ function layout_start(string $title, array $o = []): void
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <?php /* Android browser: with viewport-fit=cover Chrome draws the page behind the system navigation bar
+             without telling how tall it is, so bottom bars (chat message field) end up behind it.
+             Only the installed app (standalone) needs "cover". */ ?>
+    <script nonce="<?= e(csp_nonce()) ?>">if(/Android/i.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches&&!matchMedia('(display-mode: fullscreen)').matches){document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1, interactive-widget=resizes-content';}</script>
     <title><?= e($full) ?></title>
     <meta name="description" content="<?= e($desc) ?>">
     <meta name="theme-color" content="#8f0c2e" media="(prefers-color-scheme: light)">
