@@ -39,10 +39,25 @@ layout_start('Nutzungsbedingungen', ['back' => url('/legal/')]);
         <a href="<?= e(url('/account/feedback/')) ?>">Feedback-Formular</a> (Kategorie „Inhalt melden“). Bei schweren Verstößen wird die Schule informiert.
     </p>
 
-    <h2>6. Verfügbarkeit</h2>
-    <p>CONNEX ist ein Schulprojekt. Wir bemühen uns um einen stabilen Betrieb, können aber keine ständige Verfügbarkeit garantieren. Sichere wichtige Dateien auch selbst.</p>
+    <h2>6. Sperre und Löschung von Konten</h2>
+    <p>
+        Bei Verstößen gegen diese Regeln können Admins Inhalte entfernen und dein Konto vorübergehend oder dauerhaft sperren;
+        bei schweren oder wiederholten Verstößen kann das Konto gelöscht werden. Du kannst dein Konto jederzeit selbst in den
+        <a href="<?= e(url('/home/app/mylbs/settings/')) ?>">Einstellungen</a> löschen – dann werden auch deine Inhalte entfernt.
+    </p>
 
-    <h2>7. Änderungen</h2>
+    <h2>7. Verfügbarkeit und Haftung</h2>
+    <p>
+        CONNEX ist ein kostenloses Schulprojekt. Wir bemühen uns um einen stabilen Betrieb, können aber keine ständige Verfügbarkeit
+        und keine Fehlerfreiheit garantieren. Sichere wichtige Dateien auch selbst. Für Inhalte, die Mitglieder einstellen, sind die jeweiligen
+        Verfasser:innen verantwortlich. Wir haften nur für Schäden, die wir vorsätzlich oder grob fahrlässig verursacht haben, sowie für
+        Personenschäden; gesetzliche Ansprüche, die nicht ausgeschlossen werden können, bleiben unberührt.
+    </p>
+
+    <h2>8. Änderungen</h2>
     <p>Diese Bedingungen können angepasst werden. Über wesentliche Änderungen informieren wir auf der Plattform.</p>
+
+    <h2>9. Anwendbares Recht</h2>
+    <p>Es gilt österreichisches Recht. Zwingende Verbraucherschutzbestimmungen deines Wohnsitzstaates bleiben unberührt.</p>
 </article>
 <?php layout_end();

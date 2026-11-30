@@ -5,7 +5,7 @@ layout_start('Impressum', ['back' => url('/legal/')]);
 ?>
 <article class="text-section">
     <h1>Impressum</h1>
-    <p class="muted small">Informationen und Offenlegung gemäß § 5 ECG, § 14 UGB und § 25 MedienG.</p>
+    <p class="muted small">Informationen und Offenlegung gemäß § 5 ECG und § 25 MedienG.</p>
 
     <h2>Medieninhaber und Betreiber</h2>
     <p>

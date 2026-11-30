@@ -10,61 +10,94 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
     <h2>1. Verantwortlicher</h2>
     <p>
         Verantwortlich für die Datenverarbeitung im Sinne der DSGVO ist Andreas Astner,
-        <span class="placeholder">[Adresse]</span>, E-Mail: <span class="placeholder">[kontakt@example.at]</span>.
+        Alpfahrt 63/3, 5500 Bischofshofen, Österreich, E-Mail: <a href="mailto:astner.andreas@gmx.at">astner.andreas@gmx.at</a>.
         Details siehe <a href="<?= e(url('/legal/impressum/')) ?>">Impressum</a>.
     </p>
 
     <h2>2. Welche Daten wir verarbeiten</h2>
     <ul>
-        <li><strong>Konto:</strong> Benutzername, Anzeigename, Klasse, optional E-Mail-Adresse, Passwort (nur als sicherer Hash gespeichert), Rolle, Profiltext, Design-Einstellungen.</li>
-        <li><strong>Inhalte:</strong> Beiträge, Kommentare, Likes, Chat-Nachrichten, Freundschaften, Stundenplan-Einträge, Lernhilfe-Angebote und hochgeladene Lernmaterialien.</li>
+        <li><strong>Konto:</strong> Benutzername, Anzeigename, Klasse, optional E-Mail-Adresse, Passwort (nur als sicherer Hash gespeichert), Rolle, Profiltext, Profilbild und Design-Einstellungen.</li>
+        <li><strong>Beiträge und Austausch:</strong> Beiträge, Kommentare, Likes, Stimmen in Umfragen, Einträge am Schwarzen Brett, Freundschaften.</li>
+        <li><strong>Chats:</strong> Nachrichten, Fotos und Sprachnachrichten in Einzel- und Gruppenchats, Reaktionen sowie bis wohin du einen Chat gelesen hast.</li>
+        <li><strong>Schule und Lernen:</strong> Termine (Hausaufgaben, Tests usw.) und ob du sie als erledigt markiert hast, Lernmaterialien, Karteikarten, Arbeitsblätter mit deinen Antworten und Abgaben, Schulbücher der Klasse (nur Titel und Links), eigene Stundenplan-Einträge, Lernhilfe-Angebote.</li>
+        <li><strong>Stundenplan aus WebUntis:</strong> die gewählte Schule und Klasse oder dein persönlicher iCal-Link sowie die daraus abgerufenen Stunden (siehe Punkt 5).</li>
         <li><strong>Nutzung:</strong> Zeitpunkt der letzten Aktivität (für die „online“-Anzeige).</li>
+        <li><strong>Benachrichtigungen:</strong> die Push-Adresse deines Geräts und welche Benachrichtigungen du ausgeschaltet hast.</li>
         <li><strong>Feedback:</strong> Inhalt deiner Nachricht und optional deine Kontaktangabe.</li>
-        <li><strong>Server-Logs:</strong> Der Webserver kann technisch bedingt IP-Adresse, Zeitpunkt und aufgerufene Seite protokollieren. <span class="placeholder"></span></li>
+        <li><strong>Schutz vor Missbrauch:</strong> Um z. B. zu viele Anmeldeversuche zu bremsen, speichern wir einen gekürzten, nicht umkehrbaren Hash deiner IP-Adresse für höchstens 24 Stunden.</li>
+        <li><strong>Server-Logs:</strong> Der Webserver protokolliert technisch bedingt IP-Adresse, Zeitpunkt, aufgerufene Seite und Browser-Kennung.</li>
     </ul>
+    <p>
+        <strong>Fotos:</strong> Beim Hochladen entfernt CONNEX die in Handyfotos gespeicherten Zusatzdaten (EXIF), insbesondere den Aufnahmeort.
+    </p>
 
     <h2>3. Zwecke und Rechtsgrundlagen</h2>
     <p>
         Wir verarbeiten die Daten, um dir die Funktionen von CONNEX bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO – Nutzungsvertrag)
-        und um die Plattform sicher zu betreiben, z. B. Schutz vor Missbrauch (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse).
+        und um die Plattform sicher zu betreiben, z. B. Schutz vor Missbrauch und Angriffen (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse).
+        Benachrichtigungen schicken wir nur, wenn du sie auf deinem Gerät einschaltest (Art. 6 Abs. 1 lit. a DSGVO – Einwilligung, jederzeit widerrufbar).
         Eine optionale E-Mail-Adresse verwenden wir ausschließlich zum Zurücksetzen deines Passworts.
     </p>
+    <p>
+        Die Nutzung von CONNEX ist freiwillig. Ohne Benutzername, Anzeigename und Passwort kann aber kein Konto angelegt werden.
+        Es gibt keine automatisierten Entscheidungen und kein Profiling.
+    </p>
 
-    <h2>4. Cookies</h2>
+    <h2>4. Cookies und Speicher im Browser</h2>
     <p>
         CONNEX verwendet nur ein technisch notwendiges Sitzungs-Cookie (<code>connex_sid</code>), damit du angemeldet bleibst.
-        Es gibt keine Tracking-, Werbe- oder Analyse-Cookies. Die App speichert Dateien (Design, Skripte) im Browser-Cache, damit sie schneller lädt und offline startet.
+        Es gibt keine Tracking-, Werbe- oder Analyse-Cookies.
+    </p>
+    <p>
+        Außerdem speichert CONNEX ein paar Dinge nur im Speicher deines Browsers: Anzeige-Einstellungen (z. B. ob die Einführung ausgeblendet ist)
+        und die Noten aus dem <strong>Notenrechner</strong>. Deine Noten werden nie an CONNEX geschickt und sind nur auf diesem Gerät gespeichert.
+        Die App speichert Dateien (Design, Skripte) im Browser-Cache, damit sie schneller lädt und offline startet.
     </p>
 
     <h2>5. Wer deine Daten sieht</h2>
     <ul>
-        <li>Profil, Beiträge, Kommentare, Lernmaterialien und Lernhilfe-Angebote sind für angemeldete Mitglieder sichtbar.</li>
-        <li>Chat-Nachrichten sehen nur du und die Person, mit der du schreibst.</li>
-        <li>Admins können Konten verwalten und gemeldete Inhalte entfernen, lesen aber keine privaten Chats in der Oberfläche.</li>
+        <li>Profil, Beiträge, Kommentare, Einträge am Schwarzen Brett, Lernmaterialien, Karteikarten der Klasse und Lernhilfe-Angebote sind für angemeldete Mitglieder sichtbar.</li>
+        <li>Termine sieht deine Klasse (Termine für die ganze Schule alle). Ob du einen Termin als erledigt markiert hast, siehst nur du.</li>
+        <li>Umfragen sind anonym: Angezeigt wird nur, wie viele Stimmen eine Antwort hat, nicht wer wie abgestimmt hat.</li>
+        <li><strong>Chats:</strong> Einzelchats sehen nur du und die Person, mit der du schreibst. Nachrichten in Gruppen und im Klassenchat sehen alle Mitglieder der Gruppe bzw. Klasse. In die Lehrkräfte-Gruppe kommen nur Lehrkräfte und Admins.</li>
+        <li><strong>Arbeitsblätter:</strong> Deine Antworten und deine Abgabe sehen die Lehrkraft, die das Arbeitsblatt erstellt hat, und Admins.</li>
+        <li>Admins können Konten verwalten (z. B. Name, Klasse oder Rolle korrigieren) und gemeldete Inhalte entfernen, lesen aber keine privaten Chats in der Oberfläche.</li>
         <li>Lernhilfe-Videocalls laufen direkt in CONNEX: Bild und Ton gehen verschlüsselt (WebRTC) direkt zwischen den Geräten der Teilnehmenden und werden nicht aufgezeichnet. Wenn ein Netzwerk keine direkte Verbindung erlaubt, leitet unser eigener Server die verschlüsselten Daten weiter (TURN), ohne sie lesen zu können. CONNEX speichert nur, wie viele Personen gerade im Call sind; der Raum wird 10 Sekunden nach dem Ende gelöscht.</li>
         <li>Schulbücher öffnen sich auf <a href="https://digi4school.at" target="_blank" rel="noopener">digi4school.at</a> (externer Dienst der österreichischen Schulbuchverlage). CONNEX speichert nur Buchtitel und Links, nie deine digi4school-Zugangsdaten. Auf digi4school gelten deren Datenschutzbestimmungen.</li>
-        <li>Wenn du unter „Meine Stunden“ deine <strong>WebUntis</strong>-Klasse wählst, speichert CONNEX nur Schule und Klasse und lädt den öffentlichen Klassen-Stundenplan vom WebUntis-Server (Untis GmbH). Dabei werden keine Daten über dich an WebUntis übermittelt, und du brauchst kein WebUntis-Konto.</li>
+        <li>Wenn du unter „Meine Stunden“ deine <strong>WebUntis</strong>-Klasse wählst, speichert CONNEX nur Schule und Klasse und lädt den öffentlichen Klassen-Stundenplan vom WebUntis-Server (Untis GmbH). Dabei werden keine Daten über dich an WebUntis übermittelt, und du brauchst kein WebUntis-Konto. Ändert sich eine Stunde (z. B. Entfall), kann CONNEX dich darüber benachrichtigen.</li>
         <li>Wenn du stattdessen deinen persönlichen <strong>WebUntis</strong>-iCal-Link verbindest, speichert CONNEX diesen Link und ruft darüber deinen Stundenplan vom WebUntis-Server ab (Untis GmbH). Dein WebUntis-Passwort wird nie abgefragt oder gespeichert. Du kannst die Verbindung jederzeit unter „Meine Stunden“ trennen – dann werden Link und abgerufene Stunden gelöscht.</li>
         <li><strong>Benachrichtigungen:</strong> Wenn du sie auf einem Gerät einschaltest, speichert CONNEX die vom Browser erzeugte Push-Adresse und die zugehörigen Schlüssel. Benachrichtigungen werden über den Push-Dienst deines Browser- bzw. Handy-Herstellers zugestellt (z. B. Google, Apple, Mozilla, Microsoft). Der Inhalt ist dabei Ende-zu-Ende verschlüsselt – der Push-Dienst sieht ihn nicht. Du kannst sie jederzeit unter Einstellungen → Benachrichtigungen ausschalten; dann wird die Push-Adresse gelöscht.</li>
-        <li>Hosting: <span class="placeholder">InfiniSync Webhosting</span> (Auftragsverarbeiter).</li>
+    </ul>
+
+    <h2>6. Dienstleister (Auftragsverarbeiter)</h2>
+    <p>Für den Betrieb setzen wir diese Dienstleister ein. Sie verarbeiten die Daten nur in unserem Auftrag und nach unseren Weisungen:</p>
+    <ul>
+        <li><strong>Hosting:</strong> Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Deutschland. Der Server mit allen Daten von CONNEX steht in einem Rechenzentrum in Nürnberg (Deutschland).</li>
+        <li><strong>Netzwerk und Schutz vor Angriffen:</strong> Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA. Alle Aufrufe von CONNEX laufen verschlüsselt über das Netzwerk von Cloudflare, das die Seite vor Überlastung und Angriffen schützt. Dabei verarbeitet Cloudflare technisch bedingt deine IP-Adresse und die übertragenen Daten, speichert die Inhalte von CONNEX aber nicht dauerhaft. Cloudflare ist nach dem EU-US Data Privacy Framework zertifiziert (Art. 45 DSGVO).</li>
+        <li><strong>E-Mail-Versand:</strong> SMTP2GO Ltd., Christchurch, Neuseeland. Nur wenn du „Passwort vergessen“ nutzt, übermitteln wir deine E-Mail-Adresse und den Inhalt der E-Mail (den Link zum Zurücksetzen) an SMTP2GO, damit die Nachricht zugestellt wird. Für Neuseeland hat die EU-Kommission festgestellt, dass dort ein angemessenes Datenschutzniveau besteht (Art. 45 DSGVO).</li>
     </ul>
     <p>Eine Weitergabe an sonstige Dritte oder eine Übermittlung zu Werbezwecken findet nicht statt.</p>
 
-    <h2>6. Speicherdauer</h2>
-    <p>
-        Deine Daten werden gespeichert, solange dein Konto besteht. Wenn du dein Konto in den
-        <a href="<?= e(url('/home/app/mylbs/settings/')) ?>">Einstellungen</a> löschst, werden dein Konto und alle damit verbundenen Inhalte
-        (Beiträge, Kommentare, Nachrichten, Materialien, Stundenplan) sofort entfernt.
-    </p>
+    <h2>7. Speicherdauer</h2>
+    <ul>
+        <li>Deine Daten werden gespeichert, solange dein Konto besteht. Wenn du dein Konto in den
+            <a href="<?= e(url('/home/app/mylbs/settings/')) ?>">Einstellungen</a> löschst, werden dein Konto und alle damit verbundenen Inhalte
+            (Beiträge, Kommentare, Nachrichten, Materialien, Stundenplan) sofort entfernt.</li>
+        <li>Server-Logs werden nach 14 Tagen automatisch gelöscht.</li>
+        <li>Der IP-Hash zum Schutz vor Missbrauch wird nach höchstens 24 Stunden gelöscht.</li>
+        <li>Hinweise auf geänderte Stunden aus WebUntis werden 3 Tage nach der Stunde gelöscht.</li>
+        <li>Feedback wird gelöscht, sobald es bearbeitet ist und nicht mehr gebraucht wird.</li>
+    </ul>
 
-    <h2>7. Deine Rechte</h2>
+    <h2>8. Deine Rechte</h2>
     <p>
         Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch.
+        Eine Einwilligung (z. B. für Benachrichtigungen) kannst du jederzeit widerrufen.
         Wende dich dafür an die oben genannte Kontaktadresse. Du kannst dich außerdem bei der österreichischen Datenschutzbehörde
         (<a href="https://www.dsb.gv.at" target="_blank" rel="noopener">dsb.gv.at</a>) beschweren.
     </p>
 
-    <h2>8. Minderjährige</h2>
+    <h2>9. Minderjährige</h2>
     <p>
         CONNEX richtet sich an Schüler:innen einer Berufsschule. Wenn du jünger als 14 Jahre bist, brauchst du für die Registrierung die Zustimmung deiner Erziehungsberechtigten (§ 4 Abs. 4 DSG).
     </p>

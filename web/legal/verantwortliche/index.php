@@ -16,9 +16,6 @@ layout_start('Verantwortliche', ['back' => url('/legal/')]);
         <a href="https://connex.schule/" target="_blank" rel="noopener">connex.schule</a>
     </p>
 
-    <h2>Ansprechperson an der Schule</h2>
-    <p><span class="placeholder">[Name der betreuenden Lehrkraft]</span><br>Landesberufsschule 1 Salzburg</p>
-
     <h2>Moderation</h2>
     <?php if ($signedIn && $admins): ?>
         <p>Diese Personen kümmern sich um die Plattform und helfen dir bei Fragen:</p>
@@ -32,6 +29,7 @@ layout_start('Verantwortliche', ['back' => url('/legal/')]);
     <?php endif; ?>
 
     <h2>Kontakt</h2>
-    <p>Fragen, Ideen oder Probleme? Schreib uns über das <a href="<?= e(url('/account/feedback/')) ?>">Feedback-Formular</a>.</p>
+    <p>Fragen, Ideen oder Probleme? Schreib uns über das <a href="<?= e(url('/account/feedback/')) ?>">Feedback-Formular</a>
+        oder per E-Mail an <a href="mailto:astner.andreas@gmx.at">astner.andreas@gmx.at</a>.</p>
 </article>
 <?php layout_end();
