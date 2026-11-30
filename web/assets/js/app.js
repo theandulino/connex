@@ -1465,6 +1465,76 @@
     u.searchParams.set('d', day);
     history.replaceState(history.state, '', u);
   }
+  /* Tap a lesson → details (time, room, teacher, book, Termine of the day, material) */
+  function ttDetails(lesson) {
+    let info;
+    try { info = JSON.parse(lesson.dataset.info); } catch { return; }
+    let dlg = document.querySelector('dialog.tt-sheet');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.className = 'tt-sheet';
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });   // tap outside
+      document.body.append(dlg);
+    }
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+    dlg.replaceChildren();
+    dlg.style.setProperty('--h', info.h);
+    dlg.setAttribute('aria-label', info.s);
+
+    const head = el('div', 'tt-sheet-head');
+    head.append(el('span', 'tt-sheet-dot'), el('h2', '', info.s));
+    const close = el('button', 'icon-btn tt-sheet-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Schließen');
+    close.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    close.addEventListener('click', () => dlg.close());
+    head.append(close);
+    dlg.append(head);
+    if (info.c) dlg.append(el('p', 'tt-sheet-status cancel', 'Diese Stunde entfällt.'));
+    else if (info.n) dlg.append(el('p', 'tt-sheet-status now', 'Läuft gerade'));
+
+    const dl = el('dl', 'tt-sheet-rows');
+    const row = (k, v) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); dl.append(d); };
+    row('Tag', info.day);
+    row('Zeit', `${info.time} · ${info.min} Min.`);
+    (info.rows || []).forEach(([k, v]) => row(k, v));
+    dlg.append(dl);
+
+    if (info.book) {
+      const a = el('a', 'book-ref tt-sheet-book', `📘 ${info.book.t}`);
+      a.href = info.book.u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      dlg.append(a);
+    }
+    if (info.ev && info.ev.length) {
+      dlg.append(el('h3', 'tt-sheet-sub', 'Termine an diesem Tag'));
+      const ul = el('ul', 'tt-sheet-events');
+      info.ev.forEach(([emoji, kind, title, time]) => {
+        const li = el('li');
+        li.append(el('span', 'tt-sheet-emoji', emoji), el('span', '', title), el('span', 'muted small', time ? `${kind} · ${time}` : kind));
+        ul.append(li);
+      });
+      dlg.append(ul);
+      const all = el('a', 'small text-link', 'Alle Termine ansehen');
+      all.href = info.termine;
+      dlg.append(all);
+    }
+    if (info.week) dlg.append(el('p', 'muted small tt-sheet-week', info.week));
+    const more = el('a', 'btn btn-secondary btn-block tt-sheet-more', `Lernmaterial zu ${info.s}`);
+    more.href = info.more;
+    dlg.append(more);
+
+    dlg.showModal();
+    close.focus();
+  }
+  document.addEventListener('click', (ev) => {
+    const lesson = ev.target.closest('.tt .lesson[data-info]');
+    if (lesson && !ev.target.closest('form, a, button')) ttDetails(lesson);
+  });
+  document.addEventListener('keydown', (ev) => {
+    const lesson = ev.target.closest?.('.tt .lesson[data-info]');
+    if (lesson && ev.target === lesson && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ttDetails(lesson); }
+  });
+
   document.addEventListener('click', (ev) => {
     const tab = ev.target.closest('.tt-tab');
     if (!tab) return;

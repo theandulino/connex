@@ -9,9 +9,12 @@ $meId = (int) $me['id'];
  * Timetable: on a computer one column per day; on the phone one day at a time on a time axis
  * (day strip on top, swipe for the next day), with a colour per subject.
  *
- * @param array<int,array{name:string,short:string,date:?int,today:bool}> $days  weekday number => day
- * @param array<int,list<array{sm:int,em:int,from:string,to:string,subject:string,where:string,cancelled:bool,now:bool,extra:string}>> $byDay
- *        sm/em: start/end in minutes after midnight
+ * Tapping a lesson opens its details (data-info, shown by app.js): time, room, teacher/info,
+ * schoolbook, Termine of that day and a link to the learning material of the subject.
+ *
+ * @param array<int,array{name:string,short:string,date:?int,today:bool,events?:list<array>}> $days  weekday number => day
+ * @param array<int,list<array{sm:int,em:int,from:string,to:string,subject:string,where:string,cancelled:bool,now:bool,extra:string,rows?:list<array{0:string,1:string}>,book?:?array}>> $byDay
+ *        sm/em: start/end in minutes after midnight; rows: [label, value] for the details
  */
 function timetable_html(array $days, array $byDay, int $active): string
 {
@@ -30,6 +33,8 @@ function timetable_html(array $days, array $byDay, int $active): string
     foreach ($subjects as $i => $sub) {
         $hues[$sub] = TT_HUES[$i % count(TT_HUES)];
     }
+    $perWeek = array_count_values(array_map(fn($i) => mb_strtolower($i['subject']), array_filter($all, fn($i) => !$i['cancelled'])));
+    $subjectsLower = array_map('mb_strtolower', SUBJECTS);
 
     $h = '<div class="tt" data-tt style="--days:' . count($days) . ';--span:' . ($max - $min) . '">';
     $h .= '<div class="tt-tabs" role="tablist">';
@@ -78,9 +83,28 @@ function timetable_html(array $days, array $byDay, int $active): string
         $h .= '<section class="day tt-day' . ($d['today'] ? ' today' : '') . ($num === $active ? ' active' : '') . '" data-day="' . $num . '">';
         $h .= '<h3>' . e($d['name']) . ($d['date'] ? ' <span class="muted">' . e(date('d.m.', $d['date'])) . '</span>' : '') . ($d['today'] ? ' · Heute' : '') . '</h3>';
         $h .= '<div class="tt-body">';
+        // Termine of this day, for the details of every lesson
+        $events = array_map(function ($ev) {
+            [$label, $emoji] = event_kind((string) $ev['kind']);
+            return [$emoji, $label, (string) $ev['title'], (int) $ev['all_day'] ? '' : date('H:i', (int) $ev['starts_at'])];
+        }, $d['events'] ?? []);
         foreach ($items as $it) {
-            $hue = $hues[mb_strtolower($it['subject'])];
+            $key = mb_strtolower($it['subject']);
+            $hue = $hues[$key];
+            $n = $perWeek[$key] ?? 0;
+            $info = [
+                's' => $it['subject'], 'h' => $hue, 'c' => $it['cancelled'], 'n' => $it['now'],
+                'day' => $d['name'] . ($d['date'] ? ', ' . date('d.m.', $d['date']) : ''),
+                'time' => $it['from'] . ' – ' . $it['to'], 'min' => $it['em'] - $it['sm'],
+                'rows' => array_values(array_filter($it['rows'] ?? [], fn($r) => trim((string) $r[1]) !== '')),
+                'book' => !empty($it['book']) ? ['t' => $it['book']['title'], 'u' => book_open_url($it['book'])] : null,
+                'ev' => $events,
+                'week' => $n > 1 ? $n . ' Stunden ' . $it['subject'] . ' in dieser Woche' : '',
+                'more' => url('/home/app/assets/', in_array($key, $subjectsLower, true) ? ['subject' => SUBJECTS[array_search($key, $subjectsLower, true)]] : ['q' => $it['subject']]),
+                'termine' => url('/home/app/termine/'),
+            ];
             $h .= '<div class="lesson' . ($it['now'] ? ' now' : '') . ($it['cancelled'] ? ' cancelled' : '') . ($it['em'] - $it['sm'] < 40 ? ' short' : '') . '"'
+                . ' role="button" tabindex="0" aria-haspopup="dialog" data-info="' . e(json_encode($info, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"'
                 . ' style="--h:' . $hue . ';--top:' . ($it['sm'] - $min) . ';--len:' . ($it['em'] - $it['sm']) . ';--lane:' . $it['lane'] . ';--lanes:' . $it['lanes'] . '">'
                 . '<span class="time">' . e($it['from']) . ' – ' . e($it['to']) . ($it['now'] ? ' · jetzt' : '') . '</span>'
                 . '<strong>' . e($it['subject']) . '</strong>'
@@ -307,9 +331,13 @@ layout_start('Meine Stunden', [
         $days = [];
         $items = [];
         $active = 0;
+        $weekEvents = [];
+        foreach (events_for($me, $monday, $monday + 7 * 86400) as $ev) {
+            $weekEvents[(int) date('N', (int) $ev['starts_at'])][] = $ev;
+        }
         foreach ($untisDays as $num => $name) {
             $date = $monday + ($num - 1) * 86400;
-            $days[$num] = ['name' => $name, 'short' => WEEKDAYS_SHORT[$num], 'date' => $date, 'today' => date('Y-m-d', $date) === date('Y-m-d')];
+            $days[$num] = ['name' => $name, 'short' => WEEKDAYS_SHORT[$num], 'date' => $date, 'today' => date('Y-m-d', $date) === date('Y-m-d'), 'events' => $weekEvents[$num] ?? []];
             if ($days[$num]['today']) {
                 $active = $num;
             }
@@ -321,6 +349,7 @@ layout_start('Meine Stunden', [
                     'from' => date('H:i', $s), 'to' => date('H:i', $en), 'subject' => (string) $e['subject'],
                     'where' => implode(' · ', array_filter([$e['room'], $e['info']])), 'cancelled' => (bool) $e['cancelled'],
                     'now' => !$e['cancelled'] && time() >= $s && time() < $en, 'extra' => '',
+                    'rows' => [['Raum', (string) $e['room']], ['Lehrkraft / Info', (string) $e['info']]],
                 ];
             }
         }
@@ -430,6 +459,8 @@ layout_start('Meine Stunden', [
                         'sm' => $toMin($l['start_time']), 'em' => $toMin($l['end_time']), 'from' => $l['start_time'], 'to' => $l['end_time'],
                         'subject' => (string) $l['subject'], 'where' => implode(' · ', array_filter([$l['room'], $l['teacher']])), 'cancelled' => false,
                         'now' => $num === $today && $now >= $l['start_time'] && $now < $l['end_time'],
+                        'rows' => [['Raum', (string) $l['room']], ['Lehrkraft', (string) $l['teacher']]],
+                        'book' => !empty($l['book_id']) ? ($bookById[(int) $l['book_id']] ?? null) : null,
                         'extra' => (!empty($l['book_id']) && isset($bookById[(int) $l['book_id']]) ? '<div class="tt-book">' . book_ref($bookById[(int) $l['book_id']]) . '</div>' : '')
                             . '<form method="post" data-confirm="Diese Stunde löschen?">' . csrf_field() . '<input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="' . (int) $l['id'] . '">'
                             . '<button class="icon-btn" aria-label="Löschen">' . icon('x') . '</button></form>',
