@@ -5872,3 +5872,73 @@ input::-ms-clear {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* =========================================================
+   Two-factor login
+   ========================================================= */
+.badge-ok {
+  background: #dff3ea;
+  color: var(--success);
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.tfa-codes ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tfa-codes code {
+  font-size: 16px;
+  letter-spacing: .06em;
+}
+
+.tfa-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.tfa-qr {
+  margin: 10px 0 6px;
+}
+
+.tfa-qr svg {
+  display: block;
+  width: 200px;
+  height: 200px;
+  border-radius: 8px;
+}
+
+.tfa-secret {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 14px;
+  letter-spacing: .05em;
+  word-break: break-all;
+}
+
+.tfa-confirm {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  max-width: 320px;
+}
+
+.code-input {
+  font-size: 20px;
+  letter-spacing: .2em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.tfa-more summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--brand);
+}

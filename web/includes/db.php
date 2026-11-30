@@ -690,6 +690,21 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '18')");
     }
+    if ($version < 19) {
+        // v19: two-factor login (TOTP secret encrypted, recovery codes hashed, last used time step)
+        foreach ([
+            'ALTER TABLE users ADD COLUMN totp_secret VARCHAR(255) NULL',
+            'ALTER TABLE users ADD COLUMN totp_recovery TEXT NULL',
+            'ALTER TABLE users ADD COLUMN totp_last INTEGER NULL',
+        ] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {   // column exists already
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '19')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

@@ -16,6 +16,9 @@ if (is_post()) {
             q_exec('UPDATE users SET role = ? WHERE id = ?', [input('role'), $target['id']]);
             chat_sync_class(['role' => input('role')] + $target);   // in or out of the teachers' group right away
             flash('success', $target['display_name'] . ' ist jetzt ' . ROLE_LABELS[input('role')] . '.');
+        } elseif ($do === 'reset_2fa') {
+            q_exec('UPDATE users SET totp_secret = NULL, totp_recovery = NULL, totp_last = NULL WHERE id = ?', [$target['id']]);
+            flash('success', 'Zwei-Faktor-Anmeldung von ' . $target['display_name'] . ' zurückgesetzt – die Anmeldung geht jetzt wieder nur mit Passwort.');
         } elseif ($do === 'ban') {
             $ban = (int) $target['banned'] === 1 ? 0 : 1;
             q_exec('UPDATE users SET banned = ? WHERE id = ?', [$ban, $target['id']]);
@@ -109,8 +112,15 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
                 <div class="field"><label for="eu-email">E-Mail</label><input type="email" id="eu-email" name="email" value="<?= e((string) $edit['email']) ?>"></div>
             </div>
             <p class="hint">Die Rolle änderst du direkt in der Tabelle, das Passwort über den Schlüssel (Link zum Zurücksetzen).</p>
+            <?php if (totp_enabled($edit) && (int) $edit['id'] !== $meId): ?>
+                <p class="hint">Zwei-Faktor-Anmeldung ist eingeschaltet. Handy verloren und keine Wiederherstellungscodes mehr?
+                    <button class="btn btn-sm btn-ghost" form="reset-2fa" data-confirm="Zwei-Faktor-Anmeldung von <?= e($edit['display_name']) ?> zurücksetzen? Danach reicht wieder das Passwort.">Zurücksetzen</button></p>
+            <?php endif; ?>
             <div style="display:flex;gap:8px"><button class="btn"><?= icon('check') ?> Speichern</button><a class="btn btn-secondary" href="<?= e(url('/home/app/admin/overview/', ['tab' => 'users', 'q' => $q])) ?>">Abbrechen</a></div>
         </form>
+    <?php endif; ?>
+    <?php if ($edit && totp_enabled($edit) && (int) $edit['id'] !== $meId): ?>
+        <form method="post" id="reset-2fa" hidden><?= csrf_field() ?><input type="hidden" name="do" value="reset_2fa"><input type="hidden" name="user" value="<?= (int) $edit['id'] ?>"></form>
     <?php endif; ?>
     <form class="search-bar" method="get"><input type="hidden" name="tab" value="users"><input type="search" name="q" value="<?= e($q) ?>" placeholder="Name, Benutzername, E-Mail, Klasse"><button class="btn" aria-label="Suchen"><?= icon('search') ?></button></form>
     <div class="table-wrap">

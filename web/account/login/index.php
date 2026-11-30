@@ -36,6 +36,12 @@ if (is_post()) {
                 if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
                     q_exec('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
                 }
+                if (totp_enabled($user)) {
+                    // password is right — now the code from the app (account not logged in yet)
+                    session_regenerate_id(true);
+                    $_SESSION['2fa_pending'] = ['id' => (int) $user['id'], 't' => time(), 'next' => $next];
+                    redirect(url('/account/login/code/'));
+                }
                 login_user($user);
                 flash('success', 'Willkommen zurück, ' . $user['display_name'] . '!');
                 redirect($next);

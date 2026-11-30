@@ -16,7 +16,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
 
     <h2>2. Welche Daten wir verarbeiten</h2>
     <ul>
-        <li><strong>Konto:</strong> Benutzername, Anzeigename, Klasse, optional E-Mail-Adresse, Passwort (nur als sicherer Hash gespeichert), Rolle, Profiltext, Profilbild und Design-Einstellungen.</li>
+        <li><strong>Konto:</strong> Benutzername, Anzeigename, Klasse, optional E-Mail-Adresse, Passwort (nur als sicherer Hash gespeichert), Rolle, Profiltext, Profilbild und Design-Einstellungen. Wenn du die Zwei-Faktor-Anmeldung einschaltest: ihr geheimer Schlüssel (verschlüsselt) und deine Wiederherstellungscodes (nur als Hash).</li>
         <li><strong>Beiträge und Austausch:</strong> Beiträge, Kommentare, Likes, Stimmen in Umfragen, Einträge am Schwarzen Brett, Freundschaften.</li>
         <li><strong>Chats:</strong> Nachrichten, Fotos und Sprachnachrichten in Einzel- und Gruppenchats, Reaktionen sowie bis wohin du einen Chat gelesen hast.</li>
         <li><strong>Schule und Lernen:</strong> Termine (Hausaufgaben, Tests usw.) und ob du sie als erledigt markiert hast, Lernmaterialien, Karteikarten, Arbeitsblätter mit deinen Antworten und Abgaben, Schulbücher der Klasse (nur Titel und Links), eigene Stundenplan-Einträge, Lernhilfe-Angebote.</li>

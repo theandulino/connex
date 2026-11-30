@@ -94,6 +94,58 @@ if (is_post()) {
         }
     }
 
+    /* ---------- two-factor login ---------- */
+    $tfa = url('/home/app/mylbs/settings/') . '#zwei-faktor';
+    if ($do === '2fa_start' && !totp_enabled($me)) {
+        $_SESSION['2fa_setup'] = totp_new_secret();
+        redirect($tfa);
+    }
+    if ($do === '2fa_cancel') {
+        unset($_SESSION['2fa_setup']);
+        redirect($tfa);
+    }
+    if ($do === '2fa_confirm' && !totp_enabled($me) && !empty($_SESSION['2fa_setup'])) {
+        $step = totp_check($_SESSION['2fa_setup'], input('code'));
+        if ($step === null) {
+            flash('error', 'Der Code stimmt nicht. Nimm den aktuellen 6-stelligen Code aus der App (er wechselt alle 30 Sekunden).');
+            redirect($tfa);
+        }
+        [$codes, $hashes] = totp_recovery_new();
+        q_exec('UPDATE users SET totp_secret = ?, totp_recovery = ?, totp_last = ? WHERE id = ?', [totp_seal($_SESSION['2fa_setup']), $hashes, $step, $meId]);
+        unset($_SESSION['2fa_setup']);
+        $_SESSION['2fa_codes'] = $codes;
+        flash('success', 'Zwei-Faktor-Anmeldung ist eingeschaltet. Bitte heb jetzt deine Wiederherstellungscodes auf.');
+        redirect($tfa);
+    }
+    $codeOk = function () use ($me): bool {
+        $secret = totp_open($me['totp_secret'] ?? null);
+        $step = $secret !== null ? totp_check($secret, input('code'), $me['totp_last'] !== null ? (int) $me['totp_last'] : null) : null;
+        if ($step !== null) {
+            q_exec('UPDATE users SET totp_last = ? WHERE id = ?', [$step, $me['id']]);
+        }
+        return $step !== null;
+    };
+    if ($do === '2fa_codes' && totp_enabled($me)) {
+        if (rate_limited('2fa-settings', 10, 900) || !$codeOk()) {
+            flash('error', 'Der Code aus der App stimmt nicht.');
+            redirect($tfa);
+        }
+        [$codes, $hashes] = totp_recovery_new();
+        q_exec('UPDATE users SET totp_recovery = ? WHERE id = ?', [$hashes, $meId]);
+        $_SESSION['2fa_codes'] = $codes;
+        flash('success', 'Neue Wiederherstellungscodes erzeugt – die alten gelten nicht mehr.');
+        redirect($tfa);
+    }
+    if ($do === '2fa_off' && totp_enabled($me)) {
+        if (rate_limited('2fa-settings', 10, 900) || !password_verify((string) ($_POST['password'] ?? ''), $me['password_hash']) || !$codeOk()) {
+            flash('error', 'Passwort oder Code stimmt nicht – die Zwei-Faktor-Anmeldung bleibt eingeschaltet.');
+            redirect($tfa);
+        }
+        q_exec('UPDATE users SET totp_secret = NULL, totp_recovery = NULL, totp_last = NULL WHERE id = ?', [$meId]);
+        flash('success', 'Zwei-Faktor-Anmeldung ausgeschaltet.' . (is_admin($me) ? ' Für den Admin-Bereich wirst du sie wieder brauchen.' : ''));
+        redirect($tfa);
+    }
+
     if ($do === 'export') {
         if (rate_limited('export', 5, 3600)) {
             flash('error', 'Du hast deine Daten gerade schon mehrmals heruntergeladen. Bitte versuch es in einer Stunde wieder.');
@@ -135,7 +187,12 @@ if (is_post()) {
     $me = current_user();
 }
 
-layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/'), 'narrow' => true]);
+$tfaSetup = !totp_enabled($me) ? ($_SESSION['2fa_setup'] ?? null) : null;
+$tfaCodes = $_SESSION['2fa_codes'] ?? null;   // shown exactly once
+unset($_SESSION['2fa_codes']);
+
+// no background refresh while the QR code or the recovery codes are on screen
+layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/'), 'narrow' => true, 'live' => !$tfaSetup && !$tfaCodes]);
 ?>
 <div class="page-head"><div><h1>Einstellungen</h1></div></div>
 
@@ -245,6 +302,59 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
     </form>
 </div>
 
+
+<div class="panel" id="zwei-faktor">
+    <h2>Zwei-Faktor-Anmeldung <?= totp_enabled($me) ? '<span class="badge badge-ok">Eingeschaltet</span>' : '' ?></h2>
+    <?php if ($tfaCodes): ?>
+        <div class="alert alert-success tfa-codes">
+            <strong>Deine Wiederherstellungscodes</strong> – schreib sie auf oder mach ein Foto und heb sie gut auf.
+            Ist dein Handy weg, meldest du dich mit einem davon an. Jeder Code funktioniert einmal. Sie werden nur jetzt angezeigt.
+            <ul><?php foreach ($tfaCodes as $c): ?><li><code><?= e($c) ?></code></li><?php endforeach; ?></ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if (totp_enabled($me)): ?>
+        <p class="muted small">Beim Anmelden fragt CONNEX nach dem Passwort und einem Code aus deiner Authenticator-App. Noch <?= totp_recovery_left($me) ?> Wiederherstellungscodes übrig.</p>
+        <details class="tfa-more">
+            <summary>Neue Wiederherstellungscodes oder ausschalten</summary>
+            <form method="post" class="form" style="margin-top:12px">
+                <?= csrf_field() ?>
+                <input type="hidden" name="do" value="2fa_codes">
+                <div class="field"><label for="tfa-code1">Code aus der App</label><input type="text" id="tfa-code1" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" required class="code-input"></div>
+                <button class="btn btn-secondary btn-sm">Neue Wiederherstellungscodes erzeugen</button>
+            </form>
+            <form method="post" class="form" style="margin-top:16px" data-confirm="Zwei-Faktor-Anmeldung wirklich ausschalten?">
+                <?= csrf_field() ?>
+                <input type="hidden" name="do" value="2fa_off">
+                <div class="form-row">
+                    <div class="field"><label for="tfa-pw">Passwort</label><input type="password" id="tfa-pw" name="password" autocomplete="current-password" required></div>
+                    <div class="field"><label for="tfa-code2">Code aus der App</label><input type="text" id="tfa-code2" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" required class="code-input"></div>
+                </div>
+                <button class="btn btn-ghost btn-sm" style="color:var(--danger)">Ausschalten</button>
+            </form>
+        </details>
+    <?php elseif ($tfaSetup): ?>
+        <ol class="tfa-steps">
+            <li><strong>Authenticator-App öffnen</strong> – z. B. Google Authenticator, Microsoft Authenticator oder Aegis (kostenlos im App Store / Play Store).</li>
+            <li><strong>QR-Code scannen</strong> – in der App auf „+“ bzw. „Konto hinzufügen“.
+                <div class="tfa-qr"><?= qr_svg(totp_uri($me, $tfaSetup)) ?></div>
+                <p class="small">Auf diesem Handy? <a class="text-link" href="<?= e(totp_uri($me, $tfaSetup)) ?>">In der App öffnen</a> · oder den Schlüssel von Hand eingeben:<br><code class="tfa-secret"><?= e(trim(chunk_split($tfaSetup, 4, ' '))) ?></code></p>
+            </li>
+            <li><strong>Code eingeben</strong>, den die App jetzt für CONNEX anzeigt:
+                <form method="post" class="form tfa-confirm">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="do" value="2fa_confirm">
+                    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" required autofocus class="code-input" aria-label="Code aus der App">
+                    <button class="btn">Einschalten</button>
+                </form>
+            </li>
+        </ol>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="2fa_cancel"><button class="btn btn-ghost btn-sm">Abbrechen</button></form>
+    <?php else: ?>
+        <p class="muted small" style="margin-bottom:12px">Schützt dein Konto zusätzlich: Beim Anmelden brauchst du außer dem Passwort einen Code aus einer App auf deinem Handy. Wer nur dein Passwort kennt, kommt nicht hinein.<?= is_admin($me) ? ' <strong>Für Admins ist sie Pflicht</strong> – ohne sie öffnet sich der Admin-Bereich nicht.' : '' ?></p>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="2fa_start"><button class="btn btn-sm"><?= icon('shield') ?> Einrichten</button></form>
+    <?php endif; ?>
+</div>
 
 <div class="panel" id="export">
     <h2>Meine Daten</h2>
