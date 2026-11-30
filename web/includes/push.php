@@ -201,7 +201,7 @@ function push_subscribe(int $userId, string $endpoint, string $p256dh, string $a
         q_exec('DELETE FROM push_subs WHERE id = (SELECT id FROM (SELECT id FROM push_subs WHERE user_id = ? ORDER BY last_used, id LIMIT 1) x)', [$userId]);
     }
     q_exec('INSERT INTO push_subs (user_id, endpoint_hash, endpoint, p256dh, auth, ua, created_at, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [$userId, $hash, $endpoint, $p256dh, $auth, str_cut($ua, 120), time(), time()]);
+        [$userId, $hash, $endpoint, $p256dh, $auth, str_cut($ua, 119), time(), time()]);
 }
 
 function push_unsubscribe(int $userId, string $endpoint): void

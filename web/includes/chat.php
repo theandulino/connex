@@ -42,6 +42,9 @@ function chat_sync_class(array $user): void
 {
     $uid = (int) $user['id'];
     $class = trim((string) $user['class_name']);
+    if (mb_strtolower($class) === CHAT_TEACHER_KEY) {
+        $class = '';   // MySQL/MariaDB compare without case: a class "LEHRKRAEFTE" must not lead into the teachers' group
+    }
     $teacher = is_teacher($user);
     // Left the class (or changed it), or no longer a teacher: out of those groups.
     q_exec(
