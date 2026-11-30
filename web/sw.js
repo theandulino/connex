@@ -1,5 +1,5 @@
 /* CONNEX service worker — makes the site installable and lets it open offline. */
-const VERSION = 'connex-v1.15.9';
+const VERSION = 'connex-v2.0.1';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
