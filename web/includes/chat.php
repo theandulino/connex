@@ -28,26 +28,44 @@ const CHAT_FILE_RE = '/^[a-f0-9]{32}(_t)?\.(webp|jpg|png|gif|webm|ogg|m4a|mp3|aa
 
 /* ---------- groups ---------- */
 
-/** The class group of a user (created on first use) — membership follows the class in the profile. */
+/**
+ * Key of the teachers' group in chat_groups.class_name. Lower case on purpose: classes are always
+ * stored in upper case, so nobody can get into this group by typing or choosing a class.
+ */
+const CHAT_TEACHER_KEY = 'lehrkraefte';
+
+/**
+ * Automatic groups of a user: the class group (membership follows the class in the profile) and the
+ * teachers' group (only for teachers and admins). Both are created on first use.
+ */
 function chat_sync_class(array $user): void
 {
     $uid = (int) $user['id'];
     $class = trim((string) $user['class_name']);
-    // Left the class (or changed it): out of the old class group.
+    $teacher = is_teacher($user);
+    // Left the class (or changed it), or no longer a teacher: out of those groups.
     q_exec(
-        "DELETE FROM chat_members WHERE user_id = ? AND group_id IN (SELECT id FROM chat_groups WHERE class_name != '' AND class_name != ?)",
-        [$uid, $class]
+        "DELETE FROM chat_members WHERE user_id = ? AND group_id IN (SELECT id FROM chat_groups WHERE class_name != '' AND class_name != ? AND class_name != ?)",
+        [$uid, $class, $teacher ? CHAT_TEACHER_KEY : '']
     );
-    if ($class === '') {
-        return;
+    if ($class !== '') {
+        chat_auto_join($uid, $class, 'Klasse ' . $class);
     }
-    $gid = (int) q_val('SELECT id FROM chat_groups WHERE class_name = ?', [$class]);
+    if ($teacher) {
+        chat_auto_join($uid, CHAT_TEACHER_KEY, 'Lehrkräfte');
+    }
+}
+
+/** Puts a user into an automatic group (by its key), creating the group if needed. */
+function chat_auto_join(int $uid, string $key, string $name): void
+{
+    $gid = (int) q_val('SELECT id FROM chat_groups WHERE class_name = ?', [$key]);
     if (!$gid) {
         try {
-            q_exec('INSERT INTO chat_groups (name, class_name, created_by, created_at) VALUES (?, ?, NULL, ?)', ['Klasse ' . $class, $class, time()]);
+            q_exec('INSERT INTO chat_groups (name, class_name, created_by, created_at) VALUES (?, ?, NULL, ?)', [$name, $key, time()]);
             $gid = db_last_id();
         } catch (Throwable) {
-            $gid = (int) q_val('SELECT id FROM chat_groups WHERE class_name = ?', [$class]);   // created meanwhile
+            $gid = (int) q_val('SELECT id FROM chat_groups WHERE class_name = ?', [$key]);   // created meanwhile
         }
     }
     if ($gid && !q_val('SELECT 1 FROM chat_members WHERE group_id = ? AND user_id = ?', [$gid, $uid])) {

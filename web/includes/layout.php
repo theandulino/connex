@@ -54,10 +54,10 @@ function layout_start(string $title, array $o = []): void
     $full   = $title === 'CONNEX' ? 'CONNEX @ LBS1 Salzburg' : $title . ' · CONNEX';
     $desc   = $o['description'] ?? 'CONNEX – Das digitale Netzwerk der LBS1 Salzburg';
 
-    // Class group chat follows the class in the profile (checked once per session and class).
-    if ($user && ($_SESSION['chat_class'] ?? null) !== (string) $user['class_name']) {
+    // Class group and teachers' group follow class and role (checked once per session, class and role).
+    if ($user && ($_SESSION['chat_class'] ?? null) !== $user['class_name'] . '|' . $user['role']) {
         chat_sync_class($user);
-        $_SESSION['chat_class'] = (string) $user['class_name'];
+        $_SESSION['chat_class'] = $user['class_name'] . '|' . $user['role'];
     }
     $unread  = $user ? unread_count((int) $user['id']) : 0;
     $pending = $user ? pending_requests_count((int) $user['id']) : 0;

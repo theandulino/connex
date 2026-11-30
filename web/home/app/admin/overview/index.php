@@ -14,6 +14,7 @@ if (is_post()) {
     if ($target && (int) $target['id'] !== $meId) {
         if ($do === 'role' && isset(ROLE_LABELS[input('role')])) {
             q_exec('UPDATE users SET role = ? WHERE id = ?', [input('role'), $target['id']]);
+            chat_sync_class(['role' => input('role')] + $target);   // in or out of the teachers' group right away
             flash('success', $target['display_name'] . ' ist jetzt ' . ROLE_LABELS[input('role')] . '.');
         } elseif ($do === 'ban') {
             $ban = (int) $target['banned'] === 1 ? 0 : 1;
@@ -52,6 +53,7 @@ if (is_post()) {
         }
         q_exec('UPDATE users SET display_name = ?, username = ?, email = ?, class_name = ? WHERE id = ?',
             [$name, $username, $email === '' ? null : $email, $class, $target['id']]);
+        chat_sync_class(['class_name' => $class] + $target);   // class group follows the new class right away
         flash('success', 'Daten von ' . $name . ' gespeichert.');
     }
     if ($target && $do === 'reset') {

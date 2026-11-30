@@ -153,7 +153,7 @@ if ($groupId && input('info') === '1') {
     <div class="page-head" style="text-align:center;display:block">
         <span class="group-avatar big"><?= icon('group') ?></span>
         <h1><?= e($group['name']) ?></h1>
-        <p><?= $isClass ? 'Klassenchat · alle aus der Klasse ' . e($group['class_name']) . ' sind automatisch dabei' : 'Gruppe' ?> · <?= count($members) ?> Mitglieder</p>
+        <p><?= $group['class_name'] === CHAT_TEACHER_KEY ? 'Lehrkräfte-Chat · nur für Lehrkräfte, alle sind automatisch dabei' : ($isClass ? 'Klassenchat · alle aus der Klasse ' . e($group['class_name']) . ' sind automatisch dabei' : 'Gruppe') ?> · <?= count($members) ?> Mitglieder</p>
     </div>
     <?php if ($groupAdmin && !$isClass): ?>
         <div class="panel">
@@ -215,7 +215,7 @@ if ($withName !== '' || $groupId) {
         $canWrite = true;
         $title = $group['name'];
         $count = count(chat_member_ids($groupId));
-        $status = ($group['class_name'] !== '' ? 'Klassenchat · ' : '') . $count . ' Mitglieder';
+        $status = ($group['class_name'] === CHAT_TEACHER_KEY ? 'Lehrkräfte-Chat · ' : ($group['class_name'] !== '' ? 'Klassenchat · ' : '')) . $count . ' Mitglieder';
         $headLink = url('/home/app/mylbs/friends/chat/', ['g' => $groupId, 'info' => 1]);
         $headAvatar = '<span class="group-avatar">' . icon('group') . '</span>';
     } else {
@@ -400,7 +400,7 @@ layout_start('Chats', [
                 $g = $r['group'];
                 $href = url('/home/app/mylbs/friends/chat/', ['g' => $g['id']]);
                 $pic = '<span class="group-avatar">' . icon('group') . '</span>';
-                $preview = $m ? ($m['kind'] === 'info' ? $m['body'] : ((int) $m['sender_id'] === $meId ? 'Du' : explode(' ', (string) $m['display_name'])[0]) . ': ' . chat_preview($m)) : ($g['class_name'] !== '' ? 'Klassenchat · ' . (int) $g['members'] . ' Mitglieder' : (int) $g['members'] . ' Mitglieder');
+                $preview = $m ? ($m['kind'] === 'info' ? $m['body'] : ((int) $m['sender_id'] === $meId ? 'Du' : explode(' ', (string) $m['display_name'])[0]) . ': ' . chat_preview($m)) : ($g['class_name'] === CHAT_TEACHER_KEY ? 'Lehrkräfte-Chat · ' : ($g['class_name'] !== '' ? 'Klassenchat · ' : '')) . (int) $g['members'] . ' Mitglieder';
             } ?>
             <a class="list-item" href="<?= e($href) ?>">
                 <?= $pic ?>
