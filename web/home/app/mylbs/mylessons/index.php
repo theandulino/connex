@@ -4,6 +4,108 @@ require dirname(__DIR__, 4) . '/includes/bootstrap.php';
 
 $me = require_login();
 $meId = (int) $me['id'];
+
+/**
+ * Timetable: on a computer one column per day; on the phone one day at a time on a time axis
+ * (day strip on top, swipe for the next day), with a colour per subject.
+ *
+ * @param array<int,array{name:string,short:string,date:?int,today:bool}> $days  weekday number => day
+ * @param array<int,list<array{sm:int,em:int,from:string,to:string,subject:string,where:string,cancelled:bool,now:bool,extra:string}>> $byDay
+ *        sm/em: start/end in minutes after midnight
+ */
+function timetable_html(array $days, array $byDay, int $active): string
+{
+    $all = array_merge([], ...array_values($byDay));
+    $min = $all ? min(array_column($all, 'sm')) : 8 * 60;
+    $max = $all ? max(array_column($all, 'em')) : 16 * 60;
+    $min = intdiv($min, 60) * 60;                     // axis starts on a full hour
+    $max = max($min + 60, (int) ceil($max / 60) * 60);
+    if (!isset($days[$active])) {
+        $active = (int) array_key_first($days);
+    }
+    // One colour per subject, given out alphabetically: weeks with the same subjects look the same.
+    $subjects = array_unique(array_map(fn($i) => mb_strtolower($i['subject']), $all));
+    sort($subjects);
+    $hues = [];
+    foreach ($subjects as $i => $sub) {
+        $hues[$sub] = TT_HUES[$i % count(TT_HUES)];
+    }
+
+    $h = '<div class="tt" data-tt style="--days:' . count($days) . ';--span:' . ($max - $min) . '">';
+    $h .= '<div class="tt-tabs" role="tablist">';
+    foreach ($days as $num => $d) {
+        $h .= '<button type="button" role="tab" class="tt-tab' . ($d['today'] ? ' today' : '') . ($num === $active ? ' active' : '') . (empty($byDay[$num]) ? ' empty' : '') . '"'
+            . ' data-day="' . $num . '" aria-selected="' . ($num === $active ? 'true' : 'false') . '">'
+            . '<span>' . e($d['short']) . '</span><b>' . ($d['date'] ? e(date('j', $d['date'])) : '') . '</b></button>';
+    }
+    $h .= '</div><div class="tt-grid"><div class="tt-times" aria-hidden="true">';
+    for ($t = $min; $t <= $max; $t += 60) {
+        $h .= '<span style="--top:' . ($t - $min) . '">' . sprintf('%02d:00', intdiv($t, 60)) . '</span>';
+    }
+    $h .= '</div>';
+    foreach ($days as $num => $d) {
+        $items = $byDay[$num] ?? [];
+        usort($items, fn($a, $b) => [$a['sm'], $a['em']] <=> [$b['sm'], $b['em']]);
+        // Lessons at the same time (e.g. split groups) sit side by side.
+        $lanes = [];
+        $cluster = [];
+        $clusterEnd = -1;
+        $flush = function () use (&$cluster, &$items) {
+            $n = max(array_map(fn($i) => $items[$i]['lane'] + 1, $cluster) ?: [1]);
+            foreach ($cluster as $i) {
+                $items[$i]['lanes'] = $n;
+            }
+            $cluster = [];
+        };
+        foreach ($items as $i => $it) {
+            if ($it['sm'] >= $clusterEnd && $cluster) {
+                $flush();
+                $lanes = [];
+            }
+            $lane = 0;
+            while (isset($lanes[$lane]) && $lanes[$lane] > $it['sm']) {
+                $lane++;
+            }
+            $lanes[$lane] = $it['em'];
+            $items[$i]['lane'] = $lane;
+            $cluster[] = $i;
+            $clusterEnd = max($clusterEnd, $it['em']);
+        }
+        if ($cluster) {
+            $flush();
+        }
+
+        $h .= '<section class="day tt-day' . ($d['today'] ? ' today' : '') . ($num === $active ? ' active' : '') . '" data-day="' . $num . '">';
+        $h .= '<h3>' . e($d['name']) . ($d['date'] ? ' <span class="muted">' . e(date('d.m.', $d['date'])) . '</span>' : '') . ($d['today'] ? ' · Heute' : '') . '</h3>';
+        $h .= '<div class="tt-body">';
+        foreach ($items as $it) {
+            $hue = $hues[mb_strtolower($it['subject'])];
+            $h .= '<div class="lesson' . ($it['now'] ? ' now' : '') . ($it['cancelled'] ? ' cancelled' : '') . ($it['em'] - $it['sm'] < 40 ? ' short' : '') . '"'
+                . ' style="--h:' . $hue . ';--top:' . ($it['sm'] - $min) . ';--len:' . ($it['em'] - $it['sm']) . ';--lane:' . $it['lane'] . ';--lanes:' . $it['lanes'] . '">'
+                . '<span class="time">' . e($it['from']) . ' – ' . e($it['to']) . ($it['now'] ? ' · jetzt' : '') . '</span>'
+                . '<strong>' . e($it['subject']) . '</strong>'
+                . ($it['cancelled'] ? '<span class="badge badge-cancel">Entfällt</span>' : '')
+                . ($it['where'] !== '' ? '<span class="where">' . e($it['where']) . '</span>' : '')
+                . $it['extra'] . '</div>';
+        }
+        if (!$items) {
+            $h .= '<p class="muted small tt-empty">Keine Stunden</p>';
+        }
+        if ($d['today']) {
+            $nowMin = (int) date('G') * 60 + (int) date('i');
+            if ($nowMin >= $min && $nowMin <= $max) {
+                $h .= '<div class="tt-now" style="--top:' . ($nowMin - $min) . '" aria-hidden="true"></div>';
+            }
+        }
+        $h .= '</div></section>';
+    }
+    return $h . '</div></div>';
+}
+
+/** Clearly different colours for the subjects (hue values). */
+const TT_HUES = [210, 145, 28, 280, 350, 180, 45, 245, 110, 320, 5, 195];
+
+const WEEKDAYS_SHORT = [1 => 'Mo', 2 => 'Di', 3 => 'Mi', 4 => 'Do', 5 => 'Fr', 6 => 'Sa'];
 $error = '';
 $untisError = '';
 $icalError = '';
@@ -201,25 +303,34 @@ layout_start('Meine Stunden', [
     <?php if (!$untisByDay): ?>
         <?= empty_state('calendar', 'Keine Stunden in dieser Woche', !empty($me['untis_class']) ? 'Deine Klasse hat diese Woche keinen Unterricht (z. B. kein Lehrgang) – blättere weiter.' : 'Vielleicht keine Schulwoche – blättere zur nächsten Woche.') ?>
     <?php else: ?>
-        <div class="timetable" style="--days:<?= count($untisDays) ?>">
-            <?php foreach ($untisDays as $num => $name):
-                $date = $monday + ($num - 1) * 86400;
-                $isToday = date('Y-m-d', $date) === date('Y-m-d'); ?>
-                <section class="day<?= $isToday ? ' today' : '' ?>">
-                    <h3><?= e($name) ?> <span class="muted"><?= e(date('d.m.', $date)) ?></span><?= $isToday ? ' · Heute' : '' ?></h3>
-                    <?php foreach ($untisByDay[$num] ?? [] as $e):
-                        $isNow = !$e['cancelled'] && time() >= (int) $e['start_at'] && time() < (int) $e['end_at']; ?>
-                        <div class="lesson<?= $isNow ? ' now' : '' ?><?= $e['cancelled'] ? ' cancelled' : '' ?>">
-                            <span class="time"><?= e(date('H:i', (int) $e['start_at'])) ?> – <?= e(date('H:i', (int) $e['end_at'])) ?><?= $isNow ? ' · jetzt' : '' ?></span>
-                            <strong><?= e($e['subject']) ?></strong>
-                            <?php if ($e['cancelled']): ?><span class="badge badge-cancel">Entfällt</span><?php endif; ?>
-                            <?php if ($e['room'] !== '' || $e['info'] !== ''): ?><span class="where"><?= e(implode(' · ', array_filter([$e['room'], $e['info']]))) ?></span><?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                    <?php if (!isset($untisByDay[$num])): ?><p class="muted small">Keine Stunden</p><?php endif; ?>
-                </section>
-            <?php endforeach; ?>
-        </div>
+        <?php
+        $days = [];
+        $items = [];
+        $active = 0;
+        foreach ($untisDays as $num => $name) {
+            $date = $monday + ($num - 1) * 86400;
+            $days[$num] = ['name' => $name, 'short' => WEEKDAYS_SHORT[$num], 'date' => $date, 'today' => date('Y-m-d', $date) === date('Y-m-d')];
+            if ($days[$num]['today']) {
+                $active = $num;
+            }
+            foreach ($untisByDay[$num] ?? [] as $e) {
+                $s = (int) $e['start_at'];
+                $en = (int) $e['end_at'];
+                $items[$num][] = [
+                    'sm' => (int) date('G', $s) * 60 + (int) date('i', $s), 'em' => (int) date('G', $en) * 60 + (int) date('i', $en),
+                    'from' => date('H:i', $s), 'to' => date('H:i', $en), 'subject' => (string) $e['subject'],
+                    'where' => implode(' · ', array_filter([$e['room'], $e['info']])), 'cancelled' => (bool) $e['cancelled'],
+                    'now' => !$e['cancelled'] && time() >= $s && time() < $en, 'extra' => '',
+                ];
+            }
+        }
+        if (isset($days[input_int('d')])) {
+            $active = input_int('d');                       // day picked on the phone (kept across refreshes)
+        } elseif (!$active) {
+            $active = (int) (array_key_first($items) ?? 1);  // another week: first day with lessons
+        }
+        echo timetable_html($days, $items, $active);
+        ?>
     <?php endif; ?>
 <?php else: ?>
     <section class="panel untis-connect" id="untis">
@@ -307,25 +418,26 @@ layout_start('Meine Stunden', [
     <summary style="cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;gap:8px;align-items:center"><?= icon('calendar') ?> <?= $connected ? 'Eigene Einträge (zusätzlich)' : 'Oder Stunden selbst eintragen' ?></summary>
     <div style="margin-top:14px">
         <?php if ($lessons): ?>
-            <div class="timetable" style="--days:<?= isset($byDay[6]) ? 6 : 5 ?>; margin-bottom:20px">
-                <?php foreach (array_slice(WEEKDAYS, 0, isset($byDay[6]) ? 6 : 5, true) as $num => $name):
-                    if (!isset($byDay[$num]) && $num !== $today) continue; ?>
-                    <section class="day<?= $num === $today ? ' today' : '' ?>">
-                        <h3><?= e($name) ?><?= $num === $today ? ' · Heute' : '' ?></h3>
-                        <?php foreach ($byDay[$num] ?? [] as $l):
-                            $isNow = $num === $today && $now >= $l['start_time'] && $now < $l['end_time']; ?>
-                            <div class="lesson<?= $isNow ? ' now' : '' ?>">
-                                <span class="time"><?= e($l['start_time']) ?> – <?= e($l['end_time']) ?><?= $isNow ? ' · jetzt' : '' ?></span>
-                                <strong><?= e($l['subject']) ?></strong>
-                                <?php if ($l['room'] !== '' || $l['teacher'] !== ''): ?><span class="where"><?= e(implode(' · ', array_filter([$l['room'], $l['teacher']]))) ?></span><?php endif; ?>
-                                <?php if (!empty($l['book_id']) && isset($bookById[(int) $l['book_id']])): ?><div style="margin-top:6px"><?= book_ref($bookById[(int) $l['book_id']]) ?></div><?php endif; ?>
-                                <form method="post" data-confirm="Diese Stunde löschen?"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $l['id'] ?>">
-                                    <button class="icon-btn" aria-label="Löschen"><?= icon('x') ?></button></form>
-                            </div>
-                        <?php endforeach; ?>
-                        <?php if (!isset($byDay[$num])): ?><p class="muted small">Keine Stunden</p><?php endif; ?>
-                    </section>
-                <?php endforeach; ?>
+            <div style="margin-bottom:20px">
+            <?php
+            $days = [];
+            $items = [];
+            $toMin = fn(string $t) => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
+            foreach (array_slice(WEEKDAYS, 0, isset($byDay[6]) ? 6 : 5, true) as $num => $name) {
+                $days[$num] = ['name' => $name, 'short' => WEEKDAYS_SHORT[$num], 'date' => null, 'today' => $num === $today];
+                foreach ($byDay[$num] ?? [] as $l) {
+                    $items[$num][] = [
+                        'sm' => $toMin($l['start_time']), 'em' => $toMin($l['end_time']), 'from' => $l['start_time'], 'to' => $l['end_time'],
+                        'subject' => (string) $l['subject'], 'where' => implode(' · ', array_filter([$l['room'], $l['teacher']])), 'cancelled' => false,
+                        'now' => $num === $today && $now >= $l['start_time'] && $now < $l['end_time'],
+                        'extra' => (!empty($l['book_id']) && isset($bookById[(int) $l['book_id']]) ? '<div class="tt-book">' . book_ref($bookById[(int) $l['book_id']]) . '</div>' : '')
+                            . '<form method="post" data-confirm="Diese Stunde löschen?">' . csrf_field() . '<input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="' . (int) $l['id'] . '">'
+                            . '<button class="icon-btn" aria-label="Löschen">' . icon('x') . '</button></form>',
+                    ];
+                }
+            }
+            echo timetable_html($days, $items, isset($days[$today]) ? $today : (int) (array_key_first($items) ?? 1));
+            ?>
             </div>
         <?php endif; ?>
 

@@ -1449,4 +1449,45 @@
       })
       .catch(() => {});
   }
+
+  /* ---------- Timetable on the phone: tap a day or swipe sideways ---------- */
+  function ttShow(tt, day, dir) {
+    const tab = tt.querySelector(`.tt-tab[data-day="${day}"]`);
+    if (!tab) return;
+    tt.querySelectorAll('.tt-tab, .tt-day').forEach((el) => {
+      const on = el.dataset.day === String(day);
+      el.classList.toggle('active', on);
+      if (el.classList.contains('tt-tab')) el.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && el.classList.contains('tt-day')) el.style.setProperty('--tt-from', dir ? `${dir * 24}px` : '0');
+    });
+    // Keep the day in the address, so a refresh (and the live update) shows the same day.
+    const u = new URL(location.href);
+    u.searchParams.set('d', day);
+    history.replaceState(history.state, '', u);
+  }
+  document.addEventListener('click', (ev) => {
+    const tab = ev.target.closest('.tt-tab');
+    if (!tab) return;
+    const tt = tab.closest('[data-tt]');
+    const cur = tt.querySelector('.tt-tab.active');
+    ttShow(tt, tab.dataset.day, cur ? Math.sign(Number(tab.dataset.day) - Number(cur.dataset.day)) : 0);
+  });
+  let ttTouch = null;
+  document.addEventListener('touchstart', (ev) => {
+    const grid = ev.target.closest('.tt-grid');
+    ttTouch = grid && ev.touches.length === 1 ? { grid, x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', (ev) => {
+    if (!ttTouch) return;
+    const t = ev.changedTouches[0];
+    const dx = t.clientX - ttTouch.x;
+    const dy = t.clientY - ttTouch.y;
+    const tt = ttTouch.grid.closest('[data-tt]');
+    ttTouch = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;   // not a sideways swipe
+    const tabs = [...tt.querySelectorAll('.tt-tab')];
+    const i = tabs.findIndex((el) => el.classList.contains('active'));
+    const next = tabs[i + (dx < 0 ? 1 : -1)];
+    if (next) ttShow(tt, next.dataset.day, dx < 0 ? 1 : -1);
+  }, { passive: true });
 })();
