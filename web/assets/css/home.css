@@ -1994,13 +1994,24 @@ body > footer {
     margin-bottom: 12px;
   }
 
+  /* Big title in the page; the app bar shows it only once it has scrolled away (app.js) */
   .page-head h1 {
-    display: none; /* title lives in the app bar */
+    font-size: 24px;
+    line-height: 1.2;
   }
 
-  .page-head.keep h1 {
-    display: block;
-    font-size: 22px;
+  .appbar.big-title .appbar-title {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  .appbar.title-anim .appbar-title {
+    transition: opacity .18s ease, transform .18s ease;   /* not on page load: no flicker */
+  }
+
+  .appbar.big-title.title-in .appbar-title {
+    opacity: 1;
+    transform: none;
   }
 
   .welcome {

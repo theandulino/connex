@@ -1714,6 +1714,25 @@
       .catch(() => {});
   }
 
+  /* ---------- Phone: big page title in the content, small one in the app bar once it has scrolled away ---------- */
+  {
+    const bar = document.querySelector('.appbar');
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const big = document.querySelector('main .page-head h1');   // looked up each time: live updates may replace it
+      bar.classList.toggle('big-title', !!big);
+      if (big) bar.classList.toggle('title-in', big.getBoundingClientRect().bottom < bar.getBoundingClientRect().bottom + 4);
+    };
+    if (bar) {
+      addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+      addEventListener('resize', update);
+      document.addEventListener('connex:refreshed', update);
+      update();
+      requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('title-anim')));
+    }
+  }
+
   /* ---------- Answer a comment: "antworten" prepares the comment field of that post ---------- */
   document.addEventListener('click', (e) => {
     const link = e.target.closest('.comment-reply-link');
