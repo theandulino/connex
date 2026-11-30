@@ -3725,6 +3725,10 @@ select.chip {
 
 .bubble-photo img {
   display: block;
+  -webkit-touch-callout: none;   /* no "save image" sheet on long press: the chat menu opens instead */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
   width: 100%;
   max-width: 280px;
   height: auto;

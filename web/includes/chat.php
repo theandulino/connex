@@ -184,6 +184,9 @@ function chat_json(string $scope, array $m, int $meId, array $reactions = [], ?i
         'day_label' => day_label($ts),
         'reactions' => $reactions,
     ];
+    if ($kind === 'deleted' && !empty($meta['admin'])) {
+        $out['by_admin'] = true;   // removed by an admin, not by the sender
+    }
     if ($kind === 'image') {
         $out += ['file' => chat_file_url($scope, (int) $m['id']), 'thumb' => chat_file_url($scope, (int) $m['id'], true), 'w' => (int) ($meta['w'] ?? 0), 'h' => (int) ($meta['h'] ?? 0)];
     } elseif ($kind === 'voice') {
@@ -233,7 +236,7 @@ function chat_bubble(array $j, bool $group): string
         $h .= '<div class="voice" data-src="' . e($j['file']) . '" data-dur="' . $j['dur'] . '"><button type="button" class="voice-play" aria-label="Abspielen">' . icon('play') . '</button>'
             . '<div class="voice-bar"><span></span></div><span class="voice-time">' . sprintf('%d:%02d', intdiv($j['dur'], 60), $j['dur'] % 60) . '</span></div>';
     } elseif ($j['kind'] === 'deleted') {
-        $h .= '<em class="bubble-deleted">Nachricht gelöscht</em>';
+        $h .= '<em class="bubble-deleted">' . (!empty($j['by_admin']) ? 'Von einem Admin gelöscht' : 'Nachricht gelöscht') . '</em>';
     }
     if ($j['body'] !== '') {
         $h .= '<div class="bubble-text">' . rich_text($j['body']) . '</div>';

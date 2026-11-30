@@ -281,7 +281,7 @@ if ($withName !== '' || $groupId) {
         </div>
 
         <div class="chat-log" id="chat-log" data-live-skip data-scope="<?= $scope ?>" data-target="<?= $target ?>"
-             data-reactions="<?= e(implode(' ', CHAT_REACTIONS)) ?>"
+             data-reactions="<?= e(implode(' ', CHAT_REACTIONS)) ?>"<?= is_admin($me) ? ' data-admin="1"' : '' ?>
              <?= $scope === 'd' && $canWrite && live_ws_enabled() ? 'data-typing="' . e(live_typing_sig($meId, $target)) . '"' : '' ?>
              data-last="<?= (int) $lastId ?>" data-last-day="<?= e($lastDay) ?>">
             <?php if (!$messages): ?>

@@ -582,7 +582,7 @@
         v.append(play, bar, el('span', 'voice-time', fmt(m.dur || 0)));
         b.appendChild(v);
       } else if (m.kind === 'deleted') {
-        b.appendChild(el('em', 'bubble-deleted', 'Nachricht gelöscht'));
+        b.appendChild(el('em', 'bubble-deleted', m.by_admin ? 'Von einem Admin gelöscht' : 'Nachricht gelöscht'));
       }
       if (m.body && m.kind !== 'deleted') {
         const t = el('div', 'bubble-text');
@@ -682,7 +682,7 @@
       if (d.unsend) {
         const b = mine(d.unsend.s, d.unsend.id);
         if (b) {
-          const n = bubble({ id: d.unsend.id, s: d.unsend.s, mine: b.classList.contains('mine'), kind: 'deleted', body: '', time: b.querySelector('time')?.firstChild?.textContent || '', reactions: [] });
+          const n = bubble({ id: d.unsend.id, s: d.unsend.s, mine: b.classList.contains('mine'), kind: 'deleted', by_admin: !!d.unsend.admin, body: '', time: b.querySelector('time')?.firstChild?.textContent || '', reactions: [] });
           n.dataset.mid = d.unsend.id; n.dataset.s = d.unsend.s;
           b.replaceWith(n);
         }
@@ -744,12 +744,13 @@
         });
         menu.appendChild(btn);
       });
-      if (b.classList.contains('mine')) {
+      const own = b.classList.contains('mine');
+      if (own || log.dataset.admin === '1') {   // admins may delete any message they can see
         const del = el('button', 'react-del');
-        del.type = 'button'; del.innerHTML = svg('trash'); del.setAttribute('aria-label', 'Für alle löschen');
+        del.type = 'button'; del.innerHTML = svg('trash'); del.setAttribute('aria-label', own ? 'Für alle löschen' : 'Als Admin löschen');
         del.addEventListener('click', async () => {
           closeMenu();
-          if (!confirm('Nachricht für alle löschen?')) return;
+          if (!confirm(own ? 'Nachricht für alle löschen?' : 'Diese Nachricht als Admin für alle löschen?')) return;
           try { await postJSON(api({ action: 'unsend' }), { s: b.dataset.s, id: b.dataset.mid }); } catch (err) { toast(err.message, 'error'); }
         });
         menu.appendChild(del);
@@ -761,14 +762,22 @@
       menu.style.top = `${Math.max(8, r.top - menu.offsetHeight - 8)}px`;
       navigator.vibrate?.(10);
     };
+    // Long press works on photos too (the photo is a link to the viewer; other links keep their own menu).
+    const pressable = (t) => !t.closest('a:not(.bubble-photo), .voice');
     let pressTimer = null;
+    let pressed = false;
     log.addEventListener('touchstart', (e) => {
       const b = e.target.closest('.bubble');
-      if (!b || e.target.closest('a, .voice')) return;
-      pressTimer = setTimeout(() => openMenu(b), 450);
+      pressed = false;
+      if (!b || !pressable(e.target)) return;
+      pressTimer = setTimeout(() => { pressed = true; openMenu(b); }, 450);
     }, { passive: true });
-    ['touchend', 'touchmove', 'touchcancel'].forEach((t) => log.addEventListener(t, () => clearTimeout(pressTimer), { passive: true }));
-    log.addEventListener('contextmenu', (e) => { const b = e.target.closest('.bubble'); if (b && !e.target.closest('a')) { e.preventDefault(); openMenu(b); } });
+    ['touchmove', 'touchcancel'].forEach((t) => log.addEventListener(t, () => clearTimeout(pressTimer), { passive: true }));
+    log.addEventListener('touchend', (e) => {
+      clearTimeout(pressTimer);
+      if (pressed) { pressed = false; e.preventDefault(); }   // after a long press: don't also open the photo
+    });
+    log.addEventListener('contextmenu', (e) => { const b = e.target.closest('.bubble'); if (b && pressable(e.target)) { e.preventDefault(); openMenu(b); } });
     log.addEventListener('dblclick', (e) => { const b = e.target.closest('.bubble'); if (b) openMenu(b); });
     document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
     log.addEventListener('scroll', () => { if (menu) closeMenu(); }, { passive: true });

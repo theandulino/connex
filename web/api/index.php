@@ -9,7 +9,7 @@
  *   POST ?action=send      to|g, body         → send chat message
  *   POST ?action=send_file to|g, kind=image|voice, file, dur, body → photo / voice message
  *   POST ?action=react     s, id, emoji       → reaction on a message (again = remove)
- *   POST ?action=unsend    s, id              → delete own message
+ *   POST ?action=unsend    s, id              → delete own message (admins: any message they can see)
  *   GET  ?action=chatfile&s=d|g&id=ID[&t=1]   → photo / voice message (participants only)
  *   POST ?action=like      post               → toggle like
  *   GET  ?action=download&id=ID               → download a learning material file
@@ -171,15 +171,17 @@ switch ($action) {
         }
         $audience = chat_audience($scope, $m);
         if ($action === 'unsend') {
-            if ((int) $m['sender_id'] !== $meId) {
+            $byAdmin = (int) $m['sender_id'] !== $meId;
+            if ($byAdmin && !is_admin($me)) {
                 json_out(['ok' => false, 'error' => 'Du kannst nur eigene Nachrichten löschen.'], 403);
             }
             chat_delete_file($m['file'] ?? null);
-            q_exec('UPDATE ' . ($scope === 'd' ? 'messages' : 'group_messages') . " SET body = '', kind = 'deleted', file = NULL, meta = NULL WHERE id = ?", [$m['id']]);
+            q_exec('UPDATE ' . ($scope === 'd' ? 'messages' : 'group_messages') . " SET body = '', kind = 'deleted', file = NULL, meta = ? WHERE id = ?",
+                [$byAdmin ? '{"admin":1}' : null, $m['id']]);
             q_exec('DELETE FROM msg_reactions WHERE scope = ? AND message_id = ?', [$scope, $m['id']]);
             live_scope($audience);
             foreach ($audience as $uid) {
-                live_extra($uid, ['unsend' => ['s' => $scope, 'id' => (int) $m['id']]]);
+                live_extra($uid, ['unsend' => ['s' => $scope, 'id' => (int) $m['id'], 'admin' => $byAdmin]]);
             }
             json_out(['ok' => true]);
         }
