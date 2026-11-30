@@ -84,7 +84,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
             <a href="<?= e(url('/home/app/mylbs/settings/')) ?>">Einstellungen</a> löschst, werden dein Konto und alle damit verbundenen Inhalte
             (Beiträge, Kommentare, Nachrichten, Materialien, Stundenplan) sofort entfernt.</li>
         <li>Server-Logs werden nach 14 Tagen automatisch gelöscht.</li>
-        <li>Für den Fall eines Defekts sichern wir die Daten jede Nacht (Backup). Backups werden nach 14 Tagen gelöscht – gelöschte Inhalte und Konten verschwinden also spätestens dann auch aus den Backups.</li>
+        <li>Für den Fall eines Defekts sichern wir die Daten jede Nacht (Backup). Eine Kopie der Backups liegt zusätzlich verschlüsselt übertragen auf einem eigenen Server des Verantwortlichen in Österreich. Backups werden nach 14 Tagen gelöscht – gelöschte Inhalte und Konten verschwinden also spätestens dann auch aus den Backups.</li>
         <li>Der IP-Hash zum Schutz vor Missbrauch wird nach höchstens 24 Stunden gelöscht.</li>
         <li>Hinweise auf geänderte Stunden aus WebUntis werden 3 Tage nach der Stunde gelöscht.</li>
         <li>Feedback wird gelöscht, sobald es bearbeitet ist und nicht mehr gebraucht wird.</li>
