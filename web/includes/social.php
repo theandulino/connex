@@ -85,10 +85,33 @@ function fetch_posts(string $where = '1=1', array $params = [], int $limit = 20,
 
 function fetch_comments(int $postId, int $limit = 0): array
 {
-    $sql = 'SELECT c.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role
+    $sql = 'SELECT c.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, pu.display_name AS parent_name
             FROM comments c JOIN users u ON u.id = c.user_id
+            LEFT JOIN comments pc ON pc.id = c.parent_id LEFT JOIN users pu ON pu.id = pc.user_id
             WHERE c.post_id = ? AND u.banned = 0 ORDER BY c.id DESC' . ($limit > 0 ? " LIMIT $limit" : '');
     return array_reverse(q_all($sql, [$postId]));
+}
+
+/** One comment with its "antworten" link. $label: show whom it answers (in the short list under a post). */
+function render_comment(array $c, ?array $me, int $postId, string $back, bool $label): string
+{
+    $replyUrl = url('/home/', ['post' => $postId, 'reply' => (int) $c['id']]) . '#comment-' . $postId;
+    $h = '<div class="comment" data-key="c' . (int) $c['id'] . '" id="c' . (int) $c['id'] . '">'
+        . '<a href="' . e(profile_url($c)) . '">' . avatar($c, 'sm') . '</a><div class="comment-bubble">'
+        . '<a href="' . e(profile_url($c)) . '"><strong>' . e($c['display_name']) . '</strong></a>'
+        . ($label && !empty($c['parent_id']) && !empty($c['parent_name']) ? ' <span class="reply-to">↩ ' . e($c['parent_name']) . '</span>' : '')
+        . rich_text($c['body'])
+        . '<span class="when">' . e(time_ago((int) $c['created_at']));
+    if ($me) {
+        $h .= ' · <a class="comment-reply-link" href="' . e($replyUrl) . '" data-reply="' . (int) ($c['parent_id'] ?: $c['id']) . '"'
+            . ' data-name="' . e($c['display_name']) . '" data-user="' . e($c['username']) . '" data-nested="' . (!empty($c['parent_id']) ? '1' : '0') . '">antworten</a>';
+    }
+    if ($me && ((int) $c['user_id'] === (int) $me['id'] || is_admin($me))) {
+        $h .= ' · <form method="post" action="' . e(url('/home/')) . '" class="inline-form" data-confirm="Kommentar löschen?">' . csrf_field()
+            . '<input type="hidden" name="do" value="delete_comment"><input type="hidden" name="id" value="' . (int) $c['id'] . '"><input type="hidden" name="back" value="' . e($back) . '">'
+            . '<button style="background:none;border:0;color:inherit;cursor:pointer;font-size:inherit;padding:0">löschen</button></form>';
+    }
+    return $h . '</span></div></div>';
 }
 
 function render_post(array $p, bool $allComments = false, string $back = '/home/'): string
@@ -136,22 +159,34 @@ function render_post(array $p, bool $allComments = false, string $back = '/home/
                 <?php if (!$allComments && (int) $p['comment_count'] > count($comments)): ?>
                     <a class="small text-link" href="<?= e($postUrl) ?>">Alle <?= (int) $p['comment_count'] ?> Kommentare ansehen</a>
                 <?php endif; ?>
-                <?php foreach ($comments as $c): ?>
-                    <div class="comment" data-key="c<?= (int) $c['id'] ?>">
-                        <a href="<?= e(profile_url($c)) ?>"><?= avatar($c, 'sm') ?></a>
-                        <div class="comment-bubble">
-                            <a href="<?= e(profile_url($c)) ?>"><strong><?= e($c['display_name']) ?></strong></a><?= rich_text($c['body']) ?>
-                            <span class="when"><?= e(time_ago((int) $c['created_at'])) ?>
-                                <?php if ($me && ((int) $c['user_id'] === (int) $me['id'] || is_admin($me))): ?>
-                                    · <form method="post" action="<?= e(url('/home/')) ?>" class="inline-form" data-confirm="Kommentar löschen?">
-                                        <?= csrf_field() ?><input type="hidden" name="do" value="delete_comment"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="back" value="<?= e($back) ?>">
-                                        <button style="background:none;border:0;color:inherit;cursor:pointer;font-size:inherit;padding:0">löschen</button>
-                                    </form>
-                                <?php endif; ?>
-                            </span>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
+                <?php if (!$allComments):
+                    // short list under a post: the newest comments, answers marked with whom they answer
+                    foreach ($comments as $c) {
+                        echo render_comment($c, $me, (int) $p['id'], $back, true);
+                    }
+                else:
+                    // whole post: answers below the comment they belong to
+                    $ids = array_map('intval', array_column($comments, 'id'));
+                    $answers = [];
+                    foreach ($comments as $c) {
+                        if (!empty($c['parent_id']) && in_array((int) $c['parent_id'], $ids, true)) {
+                            $answers[(int) $c['parent_id']][] = $c;
+                        }
+                    }
+                    foreach ($comments as $c) {
+                        if (!empty($c['parent_id']) && in_array((int) $c['parent_id'], $ids, true)) {
+                            continue;
+                        }
+                        echo render_comment($c, $me, (int) $p['id'], $back, false);
+                        if (!empty($answers[(int) $c['id']])) {
+                            echo '<div class="comment-replies">';
+                            foreach ($answers[(int) $c['id']] as $a) {
+                                echo render_comment($a, $me, (int) $p['id'], $back, false);
+                            }
+                            echo '</div>';
+                        }
+                    }
+                endif; ?>
             </div>
         <?php endif; ?>
         <?php if ($me): ?>
@@ -160,7 +195,19 @@ function render_post(array $p, bool $allComments = false, string $back = '/home/
                 <input type="hidden" name="do" value="comment">
                 <input type="hidden" name="post" value="<?= (int) $p['id'] ?>">
                 <input type="hidden" name="back" value="<?= e($back) ?>#post-<?= (int) $p['id'] ?>">
-                <input type="text" name="body" id="comment-<?= (int) $p['id'] ?>" maxlength="<?= COMMENT_MAX ?>" placeholder="Kommentieren…" autocomplete="off" required>
+                <?php
+                // "antworten" without JavaScript: ?post=…&reply=… opens the post with the answer prepared
+                $replyTo = $allComments ? input_int('reply') : 0;
+                $replyRow = null;
+                foreach ($replyTo ? $comments : [] as $c) {
+                    if ((int) $c['id'] === $replyTo) {
+                        $replyRow = $c;
+                    }
+                }
+                ?>
+                <input type="hidden" name="parent" value="<?= $replyRow ? (int) ($replyRow['parent_id'] ?: $replyRow['id']) : '' ?>">
+                <?php if ($replyRow): ?><span class="replying">↩ <?= e($replyRow['display_name']) ?></span><?php endif; ?>
+                <input type="text" name="body" id="comment-<?= (int) $p['id'] ?>" maxlength="<?= COMMENT_MAX ?>" placeholder="<?= $replyRow ? 'Antworten…' : 'Kommentieren…' ?>" autocomplete="off" required<?= $replyRow ? ' autofocus' : '' ?>>
                 <button class="icon-btn" aria-label="Kommentar senden" style="color:var(--brand)"><?= icon('send') ?></button>
             </form>
         <?php endif; ?>

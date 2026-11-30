@@ -660,6 +660,21 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '16')");
     }
+    if ($version < 17) {
+        // v17: replies — to a chat message (quoted above the answer) and to a comment (shown below it)
+        foreach ([
+            'ALTER TABLE messages ADD COLUMN reply_to INTEGER NULL',
+            'ALTER TABLE group_messages ADD COLUMN reply_to INTEGER NULL',
+            'ALTER TABLE comments ADD COLUMN parent_id INTEGER NULL',
+        ] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {   // column exists already
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '17')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

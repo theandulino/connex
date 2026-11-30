@@ -526,6 +526,7 @@
     let lastId = Number(log.dataset.last || 0);
     let lastDay = log.dataset.lastDay || '';
     let busy = false;
+    let setReply = () => {};   // answer a message (set up with the message form below)
 
     const scrollDown = () => { log.scrollTop = log.scrollHeight; };
     scrollDown();
@@ -563,6 +564,12 @@
         const f = el('div', 'bubble-from', m.from.name);
         f.style.color = m.from.color;
         b.appendChild(f);
+      }
+      if (m.reply) {
+        const q = el('button', 'bubble-reply');
+        q.type = 'button'; q.dataset.jump = m.reply.id;
+        q.append(el('b', '', m.reply.name), el('span', '', m.reply.text));
+        b.appendChild(q);
       }
       if (m.kind === 'image') {
         const a = el('a', 'bubble-photo');
@@ -744,6 +751,12 @@
         });
         menu.appendChild(btn);
       });
+      if (form) {
+        const rep = el('button', 'react-reply');
+        rep.type = 'button'; rep.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>'; rep.setAttribute('aria-label', 'Antworten');
+        rep.addEventListener('click', () => { closeMenu(); setReply(b); });
+        menu.appendChild(rep);
+      }
       const own = b.classList.contains('mine');
       if (own || log.dataset.admin === '1') {   // admins may delete any message they can see
         const del = el('button', 'react-del');
@@ -778,7 +791,37 @@
       if (pressed) { pressed = false; e.preventDefault(); }   // after a long press: don't also open the photo
     });
     log.addEventListener('contextmenu', (e) => { const b = e.target.closest('.bubble'); if (b && pressable(e.target)) { e.preventDefault(); openMenu(b); } });
-    log.addEventListener('dblclick', (e) => { const b = e.target.closest('.bubble'); if (b) openMenu(b); });
+    log.addEventListener('dblclick', (e) => { const b = e.target.closest('.bubble'); if (b && !e.target.closest('.bubble-reply')) openMenu(b); });
+    log.addEventListener('click', (e) => {
+      const q = e.target.closest('.bubble-reply');
+      if (!q) return;
+      const orig = log.querySelector(`.bubble[data-mid="${CSS.escape(q.dataset.jump)}"]`);
+      if (!orig) { toast('Die Nachricht ist weiter oben – älter als hier geladen.'); return; }
+      orig.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      orig.classList.remove('flash'); void orig.offsetWidth; orig.classList.add('flash');
+    });
+    let swipe = null;
+    log.addEventListener('touchstart', (e) => {
+      const b = e.target.closest('.bubble');
+      swipe = form && b && !b.querySelector('.bubble-deleted') && e.touches.length === 1 ? { b, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 } : null;
+    }, { passive: true });
+    log.addEventListener('touchmove', (e) => {
+      if (!swipe) return;
+      const dx = e.touches[0].clientX - swipe.x;
+      const dy = e.touches[0].clientY - swipe.y;
+      if (Math.abs(dy) > Math.abs(dx) && !swipe.dx) { swipe = null; return; }   // scrolling
+      swipe.dx = Math.max(0, Math.min(80, dx));
+      swipe.b.style.transform = `translateX(${swipe.dx}px)`;
+      swipe.b.classList.toggle('swipe-ready', swipe.dx > 56);
+    }, { passive: true });
+    log.addEventListener('touchend', () => {
+      if (!swipe) return;
+      const { b, dx } = swipe;
+      swipe = null;
+      b.classList.add('swipe-back'); b.style.transform = '';
+      setTimeout(() => b.classList.remove('swipe-back', 'swipe-ready'), 220);
+      if (dx > 56) { navigator.vibrate?.(10); setReply(b); }
+    }, { passive: true });
     document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
     log.addEventListener('scroll', () => { if (menu) closeMenu(); }, { passive: true });
 
@@ -797,10 +840,38 @@
       });
       sync();
 
+      let replyTo = null;
+      const replyBar = el('div', 'chat-replybar');
+      replyBar.hidden = true;
+      replyBar.setAttribute('data-live-skip', '');
+      form.before(replyBar);
+      const clearReply = () => { replyTo = null; replyBar.hidden = true; replyBar.replaceChildren(); };
+      setReply = (b) => {
+        replyTo = b.dataset.mid;
+        const name = b.classList.contains('mine') ? 'dir selbst' : (b.querySelector('.bubble-from')?.textContent || log.dataset.peer || '');
+        const text = b.querySelector('.bubble-text')?.textContent.trim()
+          || (b.querySelector('.bubble-photo') ? '📷 Foto' : b.querySelector('.voice') ? '🎤 Sprachnachricht' : '');
+        const x = el('button', 'icon-btn');
+        x.type = 'button'; x.setAttribute('aria-label', 'Antwort abbrechen');
+        x.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+        x.addEventListener('click', () => { clearReply(); input.focus(); });
+        const q = el('div', 'chat-replybar-text');
+        q.append(el('b', '', `Antwort an ${name}`), el('span', '', text));
+        replyBar.replaceChildren(q, x);
+        replyBar.hidden = false;
+        input.focus();
+      };
+      const withReply = (data) => {
+        if (!replyTo) return data;
+        if (data instanceof FormData) data.append('reply_to', replyTo); else data.reply_to = replyTo;
+        return data;
+      };
+
       const sending = async (fn) => {
         sendBtn.disabled = true;
         try {
           const res = await fn();
+          clearReply();
           render(res.message);
           scrollDown();
           return true;
@@ -816,7 +887,7 @@
         e.preventDefault();
         const text = input.value.trim();
         if (!text) return;
-        if (await sending(() => postJSON(api({ action: 'send' }), { ...who, body: text }))) {
+        if (await sending(() => postJSON(api({ action: 'send' }), withReply({ ...who, body: text })))) {
           input.value = '';
           grow(input);
           sync();
@@ -840,6 +911,7 @@
         const fd = new FormData();
         Object.entries(who).forEach(([k, v]) => fd.append(k, v));
         fd.append('kind', 'image');
+        withReply(fd);
         fd.append('file', small, small.name || 'foto.jpg');
         fd.append('body', input.value.trim());
         toast('Foto wird gesendet …');
@@ -897,6 +969,7 @@
             const fd = new FormData();
             Object.entries(who).forEach(([k, v]) => fd.append(k, v));
             fd.append('kind', 'voice');
+            withReply(fd);
             fd.append('dur', dur);
             fd.append('file', blob, `sprachnachricht.${ext}`);
             await sending(() => postJSON(api({ action: 'send_file' }), fd));
@@ -1588,6 +1661,31 @@
       })
       .catch(() => {});
   }
+
+  /* ---------- Answer a comment: "antworten" prepares the comment field of that post ---------- */
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('.comment-reply-link');
+    const form = link?.closest('.post')?.querySelector('.comment-form');
+    if (!form) return;
+    e.preventDefault();
+    const field = form.querySelector('input[name="body"]');
+    form.querySelector('input[name="parent"]').value = link.dataset.reply;
+    form.dataset.liveDirty = '1';   // the live update must not reset it
+    let chip = form.querySelector('.replying');
+    if (!chip) { chip = document.createElement('span'); chip.className = 'replying'; field.before(chip); }
+    const x = document.createElement('button');
+    x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Antwort abbrechen');
+    x.addEventListener('click', () => {
+      form.querySelector('input[name="parent"]').value = '';
+      chip.remove(); field.placeholder = 'Kommentieren…'; delete form.dataset.liveDirty; field.focus();
+    });
+    chip.replaceChildren(document.createTextNode(`↩ ${link.dataset.name}`), x);
+    field.placeholder = 'Antworten…';
+    // answering an answer: the thread stays one level deep, so say whom you mean
+    if (link.dataset.nested === '1' && !field.value.startsWith('@')) field.value = `@${link.dataset.user} `;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  });
 
   /* ---------- Timetable on the phone: tap a day or swipe sideways ---------- */
   function ttShow(tt, day, dir) {

@@ -163,6 +163,46 @@ function chat_reactions(string $scope, array $ids, int $meId): array
     return array_map('array_values', $out);
 }
 
+/** Rows of answered messages, loaded once per request: scope:id => [sender_id, display_name, kind, body] */
+function &chat_reply_cache(): array
+{
+    static $cache = [];
+    return $cache;
+}
+
+/** Loads the answered messages of many messages at once (for a whole conversation). */
+function chat_reply_prefetch(string $scope, array $ids): void
+{
+    $cache = &chat_reply_cache();
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0 && !array_key_exists($scope . ':' . $id, $cache))));
+    if (!$ids) {
+        return;
+    }
+    $table = $scope === 'd' ? 'messages' : 'group_messages';
+    foreach (q_all("SELECT m.id, m.sender_id, m.kind, m.body, u.display_name FROM $table m JOIN users u ON u.id = m.sender_id
+                    WHERE m.id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
+        $cache[$scope . ':' . $r['id']] = $r;
+    }
+    foreach ($ids as $id) {
+        $cache[$scope . ':' . $id] ??= null;   // gone
+    }
+}
+
+/** The quoted message above an answer: ['id', 'name', 'text']. */
+function chat_reply_info(string $scope, int $id, int $meId): array
+{
+    chat_reply_prefetch($scope, [$id]);
+    $r = chat_reply_cache()[$scope . ':' . $id] ?? null;
+    if (!$r) {
+        return ['id' => $id, 'name' => '', 'text' => 'Nachricht nicht mehr da'];
+    }
+    return [
+        'id' => $id,
+        'name' => (int) $r['sender_id'] === $meId ? 'Du' : (string) $r['display_name'],
+        'text' => str_cut(trim(preg_replace('/\s+/', ' ', chat_preview($r))), 90),
+    ];
+}
+
 /**
  * One message as JSON for the browser (also used to render the page).
  * $m: row from messages (scope d) or group_messages joined with the sender (scope g).
@@ -184,6 +224,9 @@ function chat_json(string $scope, array $m, int $meId, array $reactions = [], ?i
         'day_label' => day_label($ts),
         'reactions' => $reactions,
     ];
+    if (!empty($m['reply_to']) && $kind !== 'deleted') {
+        $out['reply'] = chat_reply_info($scope, (int) $m['reply_to'], $meId);
+    }
     if ($kind === 'deleted' && !empty($meta['admin'])) {
         $out['by_admin'] = true;   // removed by an admin, not by the sender
     }
@@ -218,6 +261,7 @@ function chat_history(string $scope, int $target, int $meId, int $afterId = 0, i
         $readUpTo = chat_group_min_reads($target)[$meId] ?? null;
     }
     $rows = array_reverse($rows);
+    chat_reply_prefetch($scope, array_column($rows, 'reply_to'));
     $reactions = chat_reactions($scope, array_column($rows, 'id'), $meId);
     return array_map(fn($m) => chat_json($scope, $m, $meId, $reactions[(int) $m['id']] ?? [], $readUpTo), $rows);
 }
@@ -229,6 +273,9 @@ function chat_bubble(array $j, bool $group): string
     $h = '<div class="' . $cls . '" data-mid="' . $j['id'] . '" data-s="' . $j['s'] . '">';
     if ($group && !$j['mine']) {
         $h .= '<div class="bubble-from" style="color:' . e($j['from']['color']) . '">' . e($j['from']['name']) . '</div>';
+    }
+    if (!empty($j['reply'])) {
+        $h .= '<button type="button" class="bubble-reply" data-jump="' . (int) $j['reply']['id'] . '"><b>' . e($j['reply']['name']) . '</b><span>' . e($j['reply']['text']) . '</span></button>';
     }
     if ($j['kind'] === 'image') {
         $h .= '<a class="bubble-photo" href="' . e($j['file']) . '" data-lightbox="chat"><img src="' . e($j['thumb']) . '" alt="Foto" loading="lazy" width="' . $j['w'] . '" height="' . $j['h'] . '"></a>';

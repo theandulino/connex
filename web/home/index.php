@@ -82,9 +82,22 @@ if (is_post()) {
         $postId = input_int('post');
         $body = input('body');
         if ($body !== '' && str_len($body) <= COMMENT_MAX && q_val('SELECT id FROM posts WHERE id = ?', [$postId])) {
-            q_exec('INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [$postId, $meId, $body, time()]);
+            // An answer belongs to the first comment of its thread (answers to answers too).
+            $parent = input_int('parent') ? q_one('SELECT id, post_id, parent_id, user_id FROM comments WHERE id = ?', [input_int('parent')]) : null;
+            $parent = $parent && (int) $parent['post_id'] === $postId ? $parent : null;
+            $parentId = $parent ? (int) ($parent['parent_id'] ?: $parent['id']) : null;
+            q_exec('INSERT INTO comments (post_id, user_id, body, parent_id, created_at) VALUES (?, ?, ?, ?, ?)', [$postId, $meId, $body, $parentId, time()]);
             $author = (int) q_val('SELECT user_id FROM posts WHERE id = ?', [$postId]);
-            if ($author !== $meId) {
+            $answered = $parent ? (int) $parent['user_id'] : 0;
+            if ($answered && $answered !== $meId) {
+                push_queue([$answered], 'comments', [
+                    'title' => $me['display_name'] . ' hat auf deinen Kommentar geantwortet',
+                    'body' => $body,
+                    'url' => url('/home/', ['post' => $postId]) . '#post-' . $postId,
+                    'tag' => 'comment-' . $postId,
+                ]);
+            }
+            if ($author !== $meId && $author !== $answered) {
                 push_queue([$author], 'comments', [
                     'title' => $me['display_name'] . ' hat deinen Beitrag kommentiert',
                     'body' => $body,

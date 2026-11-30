@@ -5590,3 +5590,159 @@ input::-ms-clear {
   from { transform: translateY(100%); }
   to { transform: none; }
 }
+
+/* =========================================================
+   Replies: quoted message in the chat, answers to comments
+   ========================================================= */
+.react-reply {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  transition: transform .15s, background .15s;
+}
+
+.react-reply:hover {
+  background: var(--surface-2);
+  transform: scale(1.15);
+}
+
+.bubble-reply {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 140px;
+  margin: 2px 0 6px;
+  padding: 5px 10px;
+  border: 0;
+  border-left: 3px solid var(--brand);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .06);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bubble-reply b {
+  color: var(--brand);
+  font-size: 12px;
+}
+
+.bubble-reply span {
+  opacity: .85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bubble.mine .bubble-reply {
+  background: rgba(255, 255, 255, .16);
+  border-left-color: #fff;
+}
+
+.bubble.mine .bubble-reply b {
+  color: #fff;
+}
+
+.bubble.flash {
+  animation: bubble-flash 1.2s ease;
+}
+
+@keyframes bubble-flash {
+  0%, 40% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 35%, transparent); }
+  100% { box-shadow: 0 0 0 4px transparent; }
+}
+
+.bubble.swipe-back {
+  transition: transform .2s ease;
+}
+
+.bubble.swipe-ready::before {
+  content: '↩';
+  position: absolute;
+  left: -30px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--brand);
+  font-size: 18px;
+}
+
+.chat-replybar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.chat-replybar-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-left: 10px;
+  border-left: 3px solid var(--brand);
+  font-size: 13px;
+}
+
+.chat-replybar-text b {
+  color: var(--brand);
+  font-size: 12px;
+}
+
+.chat-replybar-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.comment-replies {
+  margin-left: 38px;
+}
+
+.comment .reply-to {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.comment-reply-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.comment-form .replying {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 45%;
+  font-size: 12px;
+  color: var(--brand);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.comment-form .replying button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 2px;
+}

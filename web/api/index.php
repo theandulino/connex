@@ -6,7 +6,7 @@
  *   POST ?action=push_subscribe / push_unsubscribe   → push notifications
  *   GET  ?action=badges                       → unread messages + friend requests
  *   GET  ?action=messages&with=ID|g=ID&after=ID → new chat messages (marks them read)
- *   POST ?action=send      to|g, body         → send chat message
+ *   POST ?action=send      to|g, body[, reply_to] → send chat message (optionally answering one)
  *   POST ?action=send_file to|g, kind=image|voice, file, dur, body → photo / voice message
  *   POST ?action=react     s, id, emoji       → reaction on a message (again = remove)
  *   POST ?action=unsend    s, id              → delete own message (admins: any message they can see)
@@ -147,11 +147,20 @@ switch ($action) {
                 $meta = json_encode(['w' => $img['width'], 'h' => $img['height']]);
             }
         }
+        // Answer to a message of the same conversation (quoted above the new one)
+        $replyTo = null;
+        if (input_int('reply_to') > 0) {
+            $rm = chat_find($scope, input_int('reply_to'));
+            $same = $rm && ($scope === 'd'
+                ? in_array([(int) $rm['sender_id'], (int) $rm['recipient_id']], [[$meId, $target], [$target, $meId]], true)
+                : (int) $rm['group_id'] === $target);
+            $replyTo = $same ? (int) $rm['id'] : null;
+        }
         if ($scope === 'd') {
-            q_exec('INSERT INTO messages (sender_id, recipient_id, body, kind, file, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [$meId, $target, $body, $kind, $file, $meta, time()]);
+            q_exec('INSERT INTO messages (sender_id, recipient_id, body, kind, file, meta, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$meId, $target, $body, $kind, $file, $meta, $replyTo, time()]);
             $row = q_one('SELECT * FROM messages WHERE id = ?', [db_last_id()]);
         } else {
-            q_exec('INSERT INTO group_messages (group_id, sender_id, body, kind, file, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [$target, $meId, $body, $kind, $file, $meta, time()]);
+            q_exec('INSERT INTO group_messages (group_id, sender_id, body, kind, file, meta, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$target, $meId, $body, $kind, $file, $meta, $replyTo, time()]);
             $row = q_one('SELECT * FROM group_messages WHERE id = ?', [db_last_id()]);
             q_exec('UPDATE chat_members SET last_read = ? WHERE group_id = ? AND user_id = ?', [(int) $row['id'], $target, $meId]);
         }
