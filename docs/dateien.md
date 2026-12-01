@@ -7,6 +7,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | Datei | Beschreibung |
 |---|---|
 | `README.md` | Projektbeschreibung, Schnellstart |
+| `CHANGELOG.md` | alle Versionen mit ihren Neuerungen; erscheint in der App unter Hilfe → Was ist neu |
 | `.env.example` | Vorlage der Konfiguration ([konfiguration.md](konfiguration.md)) |
 | `.gitignore` | ignoriert `.env`, `web/data/*` (außer `.htaccess`), `web/.well-known/assetlinks.json` |
 | `.gitattributes` | Zeilenenden: `.sh` LF, `.bat` CRLF, PNG binär |
@@ -130,6 +131,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | Datei | Beschreibung |
 |---|---|
 | `help/index.php` | Hilfe mit Schritt-für-Schritt-Anleitungen |
+| `help/neu/index.php` | „Was ist neu“: zeigt `CHANGELOG.md` an |
 | `install/index.php` | „App installieren“ |
 | `legal/index.php` | Übersicht Rechtliches |
 | `legal/impressum/index.php` | Impressum |

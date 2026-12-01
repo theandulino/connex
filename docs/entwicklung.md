@@ -47,6 +47,13 @@ Bei einem Release an diesen Stellen erhöhen (alle auf dieselbe Nummer):
 
 Prüfen: `grep -rn '?v=' web/sw.js web/index.html web/offline.html` und `grep APP_VERSION web/includes/bootstrap.php`.
 
+Und einen Eintrag ganz oben in **`CHANGELOG.md`** schreiben (`## 2.3.0 – TT.MM.JJJJ`, darunter Stichpunkte).
+Die Datei erscheint automatisch in der App unter Hilfe → **Was ist neu** (`/help/neu/`), deshalb in verständlicher
+Sprache für Schüler:innen und Lehrkräfte schreiben; nur `**fett**`, `` `code` ``, Listen mit `- ` (eine Ebene eingerückt) und Absätze.
+
+Nummerierung: neue Funktion → mittlere Zahl (2.2.0 → 2.3.0), nur Fehlerbehebung/Kleinigkeit → letzte Zahl (2.2.0 → 2.2.1),
+großer Umbau → erste Zahl.
+
 ## Konventionen im Code
 
 - **Kein Framework, kein Composer.** Jede Seite ist ein `index.php` in ihrem Ordner (saubere URLs wie `/home/app/termine/`).

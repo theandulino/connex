@@ -115,6 +115,12 @@ layout_start('Hilfe', ['back' => url($user ? '/home/app/' : '/'), 'narrow' => tr
 ?>
 <div class="page-head keep"><div><h1>Hilfe &amp; Anleitungen</h1><p>Schritt für Schritt erklärt – tippe auf ein Thema.</p></div></div>
 
+<a class="panel" href="<?= e(url('/help/neu/')) ?>" style="display:flex;gap:12px;align-items:center">
+    <span class="tile-icon" style="margin:0"><?= icon('info') ?></span>
+    <span style="flex:1"><strong>Was ist neu?</strong><br><span class="muted small">Alle Neuerungen von CONNEX – aktuell v<?= e(APP_VERSION) ?></span></span>
+    <?= icon('chevron', 'chev') ?>
+</a>
+
 <div class="help-index chips">
     <?php foreach ($guides as [$id, $ic, $title]): ?>
         <a class="chip" href="#<?= e($id) ?>"><?= e($title) ?></a>

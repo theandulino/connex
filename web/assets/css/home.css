@@ -6048,3 +6048,32 @@ input::-ms-clear {
   font-weight: 700;
   font-size: 14px;
 }
+
+/* ---------- Was ist neu (changelog) ---------- */
+.changelog h2 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+
+.changelog ul {
+  margin: 0 0 6px;
+  padding-left: 20px;
+}
+
+.changelog ul ul {
+  margin-top: 4px;
+}
+
+.changelog li {
+  margin: 4px 0;
+  line-height: 1.5;
+}
+
+.changelog p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.changelog-latest {
+  border-left: 4px solid var(--brand);
+}
