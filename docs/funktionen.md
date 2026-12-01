@@ -20,6 +20,7 @@ Die Anleitungen für Nutzer:innen stehen in der App unter **Hilfe** (`/help/`).
 |---|---|---|
 | Registrieren | `/account/register/` | Benutzername 3–24 (a–z 0–9 . _ -), Name 2–64, E-Mail optional, Passwort ≥ 8, Klasse aus der Admin-Liste (oder frei, wenn keine Liste), Schul-Code falls gesetzt, AGB/Datenschutz bestätigen. Kann vom Admin geschlossen werden. **Erstes Konto = Admin** |
 | Anmelden | `/account/login/` | mit Benutzername oder E-Mail; Sperren siehe [architektur.md](architektur.md#sicherheit); `?next=` für die Rückkehr |
+| Mit Microsoft anmelden | `/account/microsoft/` | nur Schulkonten @lbs1.salzburg.at; zusätzlich zu Benutzername + Passwort; erstes Mal: neues Konto (mit Passwort) erstellen oder vorhandenes verbinden. Admin-Schalter „Neue Konten nur über Microsoft“. Siehe [microsoft-login.md](microsoft-login.md) |
 | Zweiter Schritt | `/account/login/code/` | 6-stelliger Code oder Wiederherstellungscode, 10 min Zeit |
 | Passwort vergessen | `/account/forgot-password/` | Link per E-Mail (nur mit hinterlegter E-Mail), 1 h gültig; ohne E-Mail erzeugt ein Admin den Link |
 | Abmelden | `/account/logout/` | nur POST |
@@ -32,7 +33,7 @@ Die Anleitungen für Nutzer:innen stehen in der App unter **Hilfe** (`/help/`).
 |---|---|---|
 | Übersicht | `/home/app/mylbs/` | |
 | Profil ansehen | `/home/app/mylbs/profile/?u=<benutzername>` | Beiträge der Person, Freundschaftsstatus |
-| Einstellungen | `/home/app/mylbs/settings/` | Profilbild, Name, Klasse, Profiltext (300), E-Mail, Farbe, Design (System/Hell/Dunkel), Navigationsstil (Liquid Glass/normal), Push-Benachrichtigungen pro Typ, Passwort ändern, **Zwei-Faktor** (`#zwei-faktor`), **Meine Daten herunterladen** (`#export`, ZIP), **Konto löschen** (löscht alles sofort) |
+| Einstellungen | `/home/app/mylbs/settings/` | Profilbild, Name, Klasse, Profiltext (300), E-Mail, Farbe, Design (System/Hell/Dunkel), Navigationsstil (Liquid Glass/normal), Push-Benachrichtigungen pro Typ, Passwort ändern, **Microsoft-Konto** verbinden/trennen (`#microsoft`), **Zwei-Faktor** (`#zwei-faktor`), **Meine Daten herunterladen** (`#export`, ZIP), **Konto löschen** (löscht alles sofort) |
 | Meine Stunden | `/home/app/mylbs/mylessons/` | WebUntis verbinden (Klasse oder iCal-Link), synchronisieren, trennen, oder selbst eintragen. Handy: ein Tag mit Zeitachse, wischen; Desktop: Wochenspalten. Antippen zeigt Raum, Lehrkraft, Schulbuch, Termine des Tages, Lernmaterial des Fachs |
 
 ## Feed
@@ -89,8 +90,8 @@ Zugang nur für Admins **mit eingeschalteter Zwei-Faktor-Anmeldung** (sonst Weit
 | Seite | URL | Inhalt |
 |---|---|---|
 | Übersicht | `/home/app/admin/` | Zahlen (Mitglieder, aktiv, Beiträge, Nachrichten, Materialien, Lernräume, offenes Feedback), Version, PHP, Datenbank, Speicherplatz |
-| Benutzer & Moderation | `/home/app/admin/overview/` | Tabs **Benutzer** (suchen, Name/Benutzername/E-Mail/Klasse ändern, Rolle, sperren, löschen, Passwort-Link erzeugen, 2FA zurücksetzen), **Feedback** (erledigt/offen, löschen), **Beiträge** |
-| Einstellungen | `/home/app/admin/settings/` | Ankündigung (Banner + Push an alle), Registrierung offen/zu, Schul-Code, Klassenliste, **Android-App** (Paketname + SHA-256-Fingerabdrücke → `/.well-known/assetlinks.json`) |
+| Benutzer & Moderation | `/home/app/admin/overview/` | Tabs **Benutzer** (suchen, Name/Benutzername/E-Mail/Klasse ändern, Rolle, sperren, löschen, Passwort-Link erzeugen, 2FA zurücksetzen, Microsoft-Verbindung trennen), **Feedback** (erledigt/offen, löschen), **Beiträge** |
+| Einstellungen | `/home/app/admin/settings/` | Ankündigung (Banner + Push an alle), Registrierung offen/zu, Schul-Code, **Anmeldung mit Microsoft** (Status, Redirect-URI, „Neue Konten nur über Microsoft“), Klassenliste, **Android-App** (Paketname + SHA-256-Fingerabdrücke → `/.well-known/assetlinks.json`) |
 
 Admins können sich selbst nicht sperren, löschen oder die Rolle ändern.
 
@@ -106,4 +107,4 @@ Admins können sich selbst nicht sperren, löschen oder die Rolle ändern.
 
 `/legal/` mit Impressum, Datenschutzerklärung, Nutzungsbedingungen und Verantwortliche. Bei neuen Funktionen, die
 personenbezogene Daten speichern oder an Dritte schicken, **die Datenschutzerklärung anpassen**
-(`web/legal/datenschutz/index.php`) – sie zählt derzeit Hetzner, Cloudflare und SMTP2GO als Dienstleister auf.
+(`web/legal/datenschutz/index.php`) – sie zählt derzeit Hetzner, Cloudflare und SMTP2GO als Dienstleister auf und beschreibt die Anmeldung mit Microsoft.

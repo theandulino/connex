@@ -35,6 +35,17 @@ Nach einer Änderung auf dem Server reicht meist das nächste Laden der Seite. F
 
 Testen: `sudo -u www-data php bin/connex-mail-test.php du@example.com`
 
+## Anmeldung mit Microsoft
+
+Anleitung: [microsoft-login.md](microsoft-login.md). Ohne `MS_CLIENT_ID` und `MS_CLIENT_SECRET` ist die Funktion aus.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `MS_CLIENT_ID` | leer | Anwendungs-ID der App-Registrierung in Microsoft Entra |
+| `MS_CLIENT_SECRET` | leer | geheimer Clientschlüssel (läuft ab – Datum notieren!) |
+| `MS_TENANT` | `lbs1.salzburg.at` | Mandant (Domain oder ID); nur dessen Konten kommen herein |
+| `MS_ALLOWED_DOMAINS` | `lbs1.salzburg.at` | erlaubte E-Mail-Domains, kommagetrennt |
+
 ## WebUntis
 
 | Schlüssel | Standard | Bedeutung |

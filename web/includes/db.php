@@ -705,6 +705,17 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '19')");
     }
+    if ($version < 20) {
+        // v20: sign in with Microsoft — "<tenant id>:<object id>" of the linked Microsoft account
+        foreach (['ALTER TABLE users ADD COLUMN ms_id VARCHAR(80) NULL', 'CREATE UNIQUE INDEX idx_users_ms_id ON users (ms_id)'] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {   // already applied
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '20')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

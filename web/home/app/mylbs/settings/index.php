@@ -94,6 +94,11 @@ if (is_post()) {
         }
     }
 
+    if ($do === 'ms_unlink' && !empty($me['ms_id'])) {
+        q_exec('UPDATE users SET ms_id = NULL WHERE id = ?', [$meId]);
+        flash('success', 'Die Verbindung zu Microsoft ist getrennt. Melde dich ab jetzt mit Benutzername und Passwort an.');
+        redirect(url('/home/app/mylbs/settings/') . '#microsoft');
+    }
     /* ---------- two-factor login ---------- */
     $tfa = url('/home/app/mylbs/settings/') . '#zwei-faktor';
     if ($do === '2fa_start' && !totp_enabled($me)) {
@@ -302,6 +307,23 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
     </form>
 </div>
 
+
+<?php if (ms_enabled()): ?>
+<div class="panel" id="microsoft">
+    <h2>Microsoft-Konto <?= !empty($me['ms_id']) ? '<span class="badge badge-ok">Verbunden</span>' : '' ?></h2>
+    <?php if (!empty($me['ms_id'])): ?>
+        <p class="muted small">Du kannst dich mit deinem Microsoft-Schulkonto anmelden – oder wie bisher mit Benutzername und Passwort.</p>
+        <form method="post" data-confirm="Verbindung zu Microsoft trennen? Danach meldest du dich nur noch mit Benutzername und Passwort an.">
+            <?= csrf_field() ?>
+            <input type="hidden" name="do" value="ms_unlink">
+            <button class="btn btn-ghost btn-sm">Verbindung trennen</button>
+        </form>
+    <?php else: ?>
+        <p class="muted small">Verbinde dein Konto mit deinem Schulkonto @<?= e(implode(', @', ms_allowed_domains())) ?> – dann meldest du dich mit einem Tipp über Microsoft an.</p>
+        <a class="btn btn-sm ms-btn" href="<?= e(url('/account/microsoft/', ['go' => 'link', 't' => csrf_token()])) ?>"><?= ms_logo() ?> Mit Microsoft verbinden</a>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
 
 <div class="panel" id="zwei-faktor">
     <h2>Zwei-Faktor-Anmeldung <?= totp_enabled($me) ? '<span class="badge badge-ok">Eingeschaltet</span>' : '' ?></h2>

@@ -67,18 +67,24 @@ layout_start('Anmelden', ['narrow' => true, 'back' => url('/')]);
 
         <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
 
+        <?php if (ms_enabled()): ?>
+            <a class="btn btn-block ms-btn" href="<?= e(url('/account/microsoft/', ['go' => 'login', 'next' => $next])) ?>"><?= ms_logo() ?> Mit Microsoft anmelden</a>
+            <p class="hint" style="text-align:center;margin-top:8px">Mit deinem Schulkonto @<?= e(implode(', @', ms_allowed_domains())) ?></p>
+        <?php endif; ?>
+
+        <?php if (ms_enabled()): ?><p class="ms-or"><span>oder mit Benutzername und Passwort</span></p><?php endif; ?>
         <form method="post" class="form">
             <?= csrf_field() ?>
             <input type="hidden" name="next" value="<?= e($next) ?>">
             <div class="field">
                 <label for="login">Benutzername oder E-Mail</label>
-                <input type="text" id="login" name="login" value="<?= e($login) ?>" autocomplete="username" autocapitalize="none" required autofocus>
+                <input type="text" id="login" name="login" value="<?= e($login) ?>" autocomplete="username" autocapitalize="none" required<?= ms_enabled() ? '' : ' autofocus' ?>>
             </div>
             <div class="field">
                 <label for="password">Passwort</label>
                 <input type="password" id="password" name="password" autocomplete="current-password" required>
             </div>
-            <button class="btn btn-block" type="submit">Anmelden</button>
+            <button class="btn btn-block<?= ms_enabled() ? ' btn-secondary' : '' ?>" type="submit">Anmelden</button>
         </form>
 
         <p class="auth-foot"><a href="<?= e(url('/account/forgot-password/')) ?>">Passwort vergessen?</a></p>
