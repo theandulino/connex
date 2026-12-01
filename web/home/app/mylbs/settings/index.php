@@ -308,6 +308,22 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
 </div>
 
 
+<?php $mySanctions = q_all("SELECT * FROM sanctions WHERE user_id = ? AND kind = 'warn' ORDER BY id DESC LIMIT 20", [$meId]); ?>
+<?php if ($mySanctions): ?>
+<div class="panel sanction-history" id="verwarnungen">
+    <h2>Verwarnungen</h2>
+    <p class="muted small">Hinweise der Administration an dich. Sie werden nach einem Jahr gelöscht.</p>
+    <?php foreach ($mySanctions as $s): ?>
+        <div class="sanction-item">
+            <strong><?= e(SANCTION_REASONS[$s['reason']] ?? SANCTION_REASONS['other']) ?></strong><span class="muted small"> · <?= e(date('d.m.Y', (int) $s['created_at'])) ?></span>
+            <?php if ($s['ref_label'] !== ''): ?><div class="small"><?= e($s['ref_label']) ?></div><?php endif; ?>
+            <?php if ($s['ref_excerpt'] !== ''): ?><blockquote class="report-quote"><?= e($s['ref_excerpt']) ?></blockquote><?php endif; ?>
+            <?php if ($s['message'] !== ''): ?><p class="small"><?= e($s['message']) ?></p><?php endif; ?>
+        </div>
+    <?php endforeach; ?>
+</div>
+<?php endif; ?>
+
 <?php if (ms_enabled()): ?>
 <div class="panel" id="microsoft">
     <h2>Microsoft-Konto <?= !empty($me['ms_id']) ? '<span class="badge badge-ok">Verbunden</span>' : '' ?></h2>

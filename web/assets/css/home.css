@@ -6048,3 +6048,75 @@ input::-ms-clear {
   font-weight: 700;
   font-size: 14px;
 }
+
+/* ---------- Was ist neu (changelog) ---------- */
+.changelog h2 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+
+.changelog ul {
+  margin: 0 0 6px;
+  padding-left: 20px;
+}
+
+.changelog ul ul {
+  margin-top: 4px;
+}
+
+.changelog li {
+  margin: 4px 0;
+  line-height: 1.5;
+}
+
+.changelog p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.changelog-latest {
+  border-left: 4px solid var(--brand);
+}
+
+/* ---------- Warnings (popup) and ban notice ---------- */
+.sanction-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.sanction-dialog {
+  width: min(480px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: 0;
+  border-top: 4px solid var(--danger);
+}
+
+.sanction-dialog h2 {
+  margin-bottom: 6px;
+}
+
+.sanction-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.sanction-item p,
+.sanction-box p {
+  margin: 6px 0 0;
+}
+
+.sanction-box .report-quote {
+  margin: 8px 0 0;
+}
+
+.sanction-history .report-quote {
+  margin: 6px 0;
+}

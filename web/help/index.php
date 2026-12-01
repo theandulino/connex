@@ -106,7 +106,9 @@ $guides = [
     ['safety', 'shield', 'Sicherheit und Privatsphäre', [
         'Teile dein Passwort mit niemandem – auch nicht mit Freund:innen.',
         'Poste keine Fotos von anderen Personen ohne deren Erlaubnis.',
-        'Etwas Unangenehmes gesehen? Melde es über <strong>Feedback → „Inhalt melden“</strong>. Admins kümmern sich darum.',
+        'Etwas Unangenehmes gesehen? Tippe darunter auf <strong>„melden“</strong> – bei Beiträgen, Kommentaren, am Schwarzen Brett, beim Lernmaterial und im Profil einer Person (z. B. unangebrachter Name oder Profilbild).',
+        'Eine <strong>private Nachricht</strong> melden: im Chat lange auf die Nachricht drücken und <strong>⚑</strong> wählen. Nur die Admins sehen die gemeldete Nachricht – nicht deinen ganzen Chat – und niemand erfährt, wer gemeldet hat.',
+        'Bei Verstößen können Admins verwarnen oder ein Konto sperren. Eine Verwarnung siehst du beim nächsten Öffnen von CONNEX – mit Grund und worum es geht; alle findest du unter <strong>MyLBS → Einstellungen</strong>.',
         'Am Schul-PC: Melde dich am Ende ab (<strong>MyLBS → Abmelden</strong>).',
     ], ''],
 ];
@@ -114,6 +116,12 @@ $guides = [
 layout_start('Hilfe', ['back' => url($user ? '/home/app/' : '/'), 'narrow' => true, 'active' => $user ? 'apps' : '']);
 ?>
 <div class="page-head keep"><div><h1>Hilfe &amp; Anleitungen</h1><p>Schritt für Schritt erklärt – tippe auf ein Thema.</p></div></div>
+
+<a class="panel" href="<?= e(url('/help/neu/')) ?>" style="display:flex;gap:12px;align-items:center">
+    <span class="tile-icon" style="margin:0"><?= icon('info') ?></span>
+    <span style="flex:1"><strong>Was ist neu?</strong><br><span class="muted small">Alle Neuerungen von CONNEX – aktuell v<?= e(APP_VERSION) ?></span></span>
+    <?= icon('chevron', 'chev') ?>
+</a>
 
 <div class="help-index chips">
     <?php foreach ($guides as [$id, $ic, $title]): ?>

@@ -197,8 +197,9 @@ function ms_find_user(string $msId): ?array
 /** Signs in after Microsoft (or after linking), with the second factor first if the account has one. */
 function ms_login(array $user, string $next): never
 {
+    $user = ban_expire($user);
     if ((int) $user['banned'] === 1) {
-        flash('error', 'Dieses Konto wurde gesperrt. Wende dich an die Administration.');
+        $_SESSION['ban_notice'] = (int) $user['id'];   // the login page shows the reason
         redirect(url('/account/login/'));
     }
     unset($_SESSION['ms_pending']);

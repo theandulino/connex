@@ -56,6 +56,7 @@ layout_start($isMe ? 'Mein Profil' : $user['display_name'], [
         <?php endif; ?>
     </div>
     <p class="muted small" style="margin-top:14px"><?= is_online($user) ? '🟢 online' : 'zuletzt aktiv ' . e(time_ago((int) $user['last_seen'])) ?> · dabei seit <?= e(date('m/Y', (int) $user['created_at'])) ?></p>
+    <?php if (!$isMe): ?><p class="small" style="margin-top:6px"><?= report_link_html('user', $uid, profile_url($user)) ?> <span class="muted">(z. B. unangebrachter Name oder Profilbild)</span></p><?php endif; ?>
 </div>
 
 <h2 class="section-title">Beiträge</h2>

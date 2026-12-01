@@ -774,6 +774,33 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '21')");
     }
+    if ($version < 22) {
+        // v22: warnings and bans with a reason (shown to the person), temporary bans
+        $db->run("CREATE TABLE IF NOT EXISTS sanctions (
+            id $pk,
+            user_id $int NOT NULL,
+            kind VARCHAR(8) NOT NULL,
+            reason VARCHAR(16) NOT NULL DEFAULT 'other',
+            message VARCHAR(500) NOT NULL DEFAULT '',
+            ref_kind VARCHAR(12) NULL,
+            ref_id $int NULL,
+            ref_label VARCHAR(200) NOT NULL DEFAULT '',
+            ref_excerpt VARCHAR(400) NOT NULL DEFAULT '',
+            until_at $ts NULL,
+            admin_id $int NULL,
+            created_at $ts NOT NULL,
+            seen_at $ts NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        foreach (["ALTER TABLE users ADD COLUMN banned_until $ts NULL", 'CREATE INDEX idx_sanctions_user ON sanctions (user_id, id)'] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {   // already applied
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '22')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

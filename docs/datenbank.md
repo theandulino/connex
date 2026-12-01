@@ -33,6 +33,7 @@
 | v18 | angepinnte Nachricht pro Gruppe (`chat_groups.pinned_id/pinned_by`) |
 | v19 | Zwei-Faktor-Anmeldung (`users.totp_secret/totp_recovery/totp_last`) |
 | v20 | Anmeldung mit Microsoft (`users.ms_id`, eindeutig) |
+| v22 | Verwarnungen/Sperren (`sanctions`), befristete Sperren (`users.banned_until`) |
 | v21 | Lehrgänge (`courses`, `class_courses`, `course_id` auf `posts`, `board_items`, `help_rooms`, `materials`, `events`), Meldungen (`reports`), Admin-Protokoll (`admin_log`) |
 
 ## Tabellen
@@ -41,7 +42,7 @@
 
 | Tabelle | Spalten (Auswahl) | Hinweise |
 |---|---|---|
-| `users` | `username` (unique, a–z0–9._-, 3–24), `email` (optional, unique), `password_hash`, `display_name`, `class_name` (groß geschrieben), `bio`, `role` (`user`/`teacher`/`admin`), `avatar_color`, `avatar`, `theme`, `nav_style`, `banned`, `created_at`, `last_seen`, `push_off` (CSV), `untis_*`, `totp_*`, `ms_id` (`<Mandanten-ID>:<Objekt-ID>` des verbundenen Microsoft-Kontos) | Löschen eines Kontos löscht per `ON DELETE CASCADE` fast alles Zugehörige; Dateien löscht `delete_user_files()` |
+| `users` | `username` (unique, a–z0–9._-, 3–24), `email` (optional, unique), `password_hash`, `display_name`, `class_name` (groß geschrieben), `bio`, `role` (`user`/`teacher`/`admin`), `avatar_color`, `avatar`, `theme`, `nav_style`, `banned`, `banned_until` (Ende einer befristeten Sperre), `created_at`, `last_seen`, `push_off` (CSV), `untis_*`, `totp_*`, `ms_id` (`<Mandanten-ID>:<Objekt-ID>` des verbundenen Microsoft-Kontos) | Löschen eines Kontos löscht per `ON DELETE CASCADE` fast alles Zugehörige; Dateien löscht `delete_user_files()` |
 | `password_resets` | `user_id`, `token_hash`, `expires_at`, `used` | 1 h gültig |
 | `rate_hits` | `k` (Art + gekürzter SHA-256 von IP/Konto), `t` | wird nach 24 h aufgeräumt |
 | `push_subs` | `user_id`, `endpoint_hash` (unique), `endpoint`, `p256dh`, `auth`, `ua`, `last_used` | max. 10 pro Person |
@@ -98,6 +99,7 @@
 | `courses` | die 4 Lehrgänge: `name`, `starts_on`, `ends_on` (`YYYY-MM-DD`), `sort` |
 | `class_courses` | Klasse → Lehrgang (`class_name` PK, `course_id`) |
 | `reports` | Meldungen: `kind` (`post`, `comment`, `board`, `material`, `msg_d`, `msg_g`), `item_id`, `reporter_id`, `reason`, `status` `open`/`done`, `handled_by`, `handled_at`; erledigte nach 180 Tagen gelöscht |
+| `sanctions` | Verwarnungen und Sperren: `user_id`, `kind` `warn`/`ban`, `reason`, `message`, `ref_kind`/`ref_id`/`ref_label`/`ref_excerpt` (Kopie des betroffenen Inhalts), `until_at`, `admin_id`, `seen_at` (Popup bestätigt); Verwarnungen nach 365 Tagen gelöscht |
 | `admin_log` | Admin-Protokoll: `admin_id`, `action`, `target_id`, `detail`; nach 365 Tagen gelöscht |
 
 `course_id` auf Inhalten (siehe [lehrgaenge.md](lehrgaenge.md)): `0` = für alle, `-1` = ohne Lehrgang, `n` = Lehrgang n.

@@ -102,6 +102,8 @@ architecture, database, configuration, every feature and every file.
 Live: **<https://lbs1-salzburg.connex.schule>** — every commit on `main` is installed there automatically within ~10 minutes
 (see [docs/server.md](docs/server.md)).
 
+What changed in which version: [CHANGELOG.md](CHANGELOG.md) (also in the app under Hilfe → Was ist neu).
+
 ## Configuration
 
 Copy `.env.example` to `.env`. Important keys: `APP_URL`, `DB_DRIVER` (`sqlite` / `mysql`), `MAIL_FROM` and `SMTP2GO_API_KEY` (password-reset e-mails). All keys: [docs/konfiguration.md](docs/konfiguration.md).

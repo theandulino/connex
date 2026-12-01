@@ -41,6 +41,6 @@ layout_start('Administration', ['active' => 'apps', 'back' => url('/home/app/')]
 
 <div class="panel" style="margin-top:16px">
     <h2>System</h2>
-    <p class="small muted">CONNEX v<?= e(APP_VERSION) ?> · PHP <?= e(PHP_VERSION) ?> · Datenbank: <?= e($dbInfo) ?> · Uploads: <?= e(format_bytes($storage)) ?></p>
+    <p class="small muted">CONNEX v<?= e(APP_VERSION) ?> (<a class="text-link" href="<?= e(url('/help/neu/')) ?>">was ist neu</a>) · PHP <?= e(PHP_VERSION) ?> · Datenbank: <?= e($dbInfo) ?> · Uploads: <?= e(format_bytes($storage)) ?></p>
 </div>
 <?php layout_end();

@@ -12,7 +12,11 @@ function current_user(): ?array
         return $user = null;
     }
     $user = q_one('SELECT * FROM users WHERE id = ?', [$id]);
+    $user = $user ? ban_expire($user) : null;   // a temporary ban that is over ends here
     if (!$user || (int) $user['banned'] === 1) {
+        if ($user) {
+            $_SESSION['ban_notice'] = (int) $user['id'];   // the login page then says why
+        }
         unset($_SESSION['user_id'], $_SESSION['username']);
         return $user = null;
     }
