@@ -9,7 +9,7 @@ require dirname(__DIR__, 4) . '/includes/bootstrap.php';
 $me = require_login();
 $meId = (int) $me['id'];
 $room = q_one('SELECT h.*, u.display_name AS host_name FROM help_rooms h JOIN users u ON u.id = h.user_id WHERE h.id = ?', [input_int('id')]);
-if (!$room) {
+if (!$room || !course_visible((int) $room['course_id'])) {   // Lehrgänge
     flash('info', 'Dieser Call ist schon beendet.');
     redirect(url('/home/app/lernhilfe/'));
 }

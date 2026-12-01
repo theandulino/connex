@@ -7,7 +7,7 @@ $meId = (int) $me['id'];
 if (is_post()) {
     $target = q_one('SELECT * FROM users WHERE id = ? AND banned = 0', [input_int('user')]);
     $back = input('back', '/home/app/mylbs/friends/add/');
-    if (!$target || (int) $target['id'] === $meId) {
+    if (!$target || (int) $target['id'] === $meId || !users_meet($me, $target)) {
         redirect($back);
     }
     $state = friend_state((int) $target['id']);
@@ -42,22 +42,23 @@ if (is_post()) {
 
 $q = input('q');
 $like = like_pattern($q);
+[$cw, $cp] = course_people_filter('u');   // Lehrgänge: only people of the own Lehrgang (+ teachers)
 
 if ($q !== '') {
     $results = q_all(
-        "SELECT * FROM users WHERE banned = 0 AND id != ?
-         AND (username LIKE ? ESCAPE '!' OR display_name LIKE ? ESCAPE '!' OR class_name LIKE ? ESCAPE '!')
-         ORDER BY display_name LIMIT 50",
-        [$meId, $like, $like, $like]
+        "SELECT * FROM users u WHERE u.banned = 0 AND u.id != ? AND $cw
+         AND (u.username LIKE ? ESCAPE '!' OR u.display_name LIKE ? ESCAPE '!' OR u.class_name LIKE ? ESCAPE '!')
+         ORDER BY u.display_name LIMIT 50",
+        array_merge([$meId], $cp, [$like, $like, $like])
     );
     $heading = count($results) . ' Ergebnis' . (count($results) === 1 ? '' : 'se');
 } else {
     // Suggestions: same class first, then newest members, excluding existing friends/requests.
     $results = q_all(
-        "SELECT * FROM users u WHERE u.banned = 0 AND u.id != ?
+        "SELECT * FROM users u WHERE u.banned = 0 AND u.id != ? AND $cw
          AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.requester_id = ? AND f.addressee_id = u.id) OR (f.addressee_id = ? AND f.requester_id = u.id))
          ORDER BY CASE WHEN u.class_name = ? AND u.class_name != '' THEN 0 ELSE 1 END, u.last_seen DESC LIMIT 30",
-        [$meId, $meId, $meId, $me['class_name']]
+        array_merge([$meId], $cp, [$meId, $meId, $me['class_name']])
     );
     $heading = 'Vorschläge';
 }

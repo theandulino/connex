@@ -54,13 +54,14 @@ function can_edit_events(array $user, string $class): bool
 function events_for(array $user, int $from, int $to, ?string $class = null): array
 {
     $class ??= (string) $user['class_name'];
+    [$cw, $cp] = course_filter('ev.course_id', $user);   // Lehrgänge: whole-school dates of the own Lehrgang
     return q_all(
         "SELECT ev.*, u.display_name, u.username, u.role,
                 (SELECT 1 FROM event_done d WHERE d.event_id = ev.id AND d.user_id = ?) AS done
          FROM events ev LEFT JOIN users u ON u.id = ev.created_by
-         WHERE ev.starts_at >= ? AND ev.starts_at < ? AND (ev.class_name = '' OR ev.class_name = ?)
+         WHERE ev.starts_at >= ? AND ev.starts_at < ? AND ((ev.class_name = '' AND $cw) OR ev.class_name = ?)
          ORDER BY ev.starts_at, ev.all_day DESC, ev.id",
-        [(int) $user['id'], $from, $to, $class]
+        array_merge([(int) $user['id'], $from, $to], $cp, [$class])
     );
 }
 
@@ -91,8 +92,8 @@ function event_when(array $ev): string
 /** User ids an event concerns (for push): the class, or everybody for whole-school dates. */
 function event_audience(array $ev): array
 {
-    $rows = $ev['class_name'] === ''
-        ? q_all('SELECT id FROM users WHERE banned = 0')
-        : q_all('SELECT id FROM users WHERE banned = 0 AND class_name = ?', [$ev['class_name']]);
-    return array_map(fn($r) => (int) $r['id'], $rows);
+    if ($ev['class_name'] === '') {
+        return course_user_ids((int) ($ev['course_id'] ?? 0));   // whole school, or one Lehrgang
+    }
+    return array_map(fn($r) => (int) $r['id'], q_all('SELECT id FROM users WHERE banned = 0 AND class_name = ?', [$ev['class_name']]));
 }

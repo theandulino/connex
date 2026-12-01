@@ -45,8 +45,9 @@ if (is_post()) {
                 }
                 flash('error', $error);
             } else {
-                db_tx(function () use ($meId, $body, $saved, $pollOptions) {
-                    q_exec('INSERT INTO posts (user_id, body, created_at) VALUES (?, ?, ?)', [$meId, $body, time()]);
+                $course = course_for_new($me);
+                db_tx(function () use ($meId, $body, $saved, $pollOptions, $course) {
+                    q_exec('INSERT INTO posts (user_id, body, created_at, course_id) VALUES (?, ?, ?, ?)', [$meId, $body, time(), $course]);
                     $postId = db_last_id();
                     if ($pollOptions) {
                         q_exec('INSERT INTO polls (post_id, multi) VALUES (?, ?)', [$postId, input('poll_multi') === '1' ? 1 : 0]);
@@ -81,7 +82,7 @@ if (is_post()) {
     if ($do === 'comment') {
         $postId = input_int('post');
         $body = input('body');
-        if ($body !== '' && str_len($body) <= COMMENT_MAX && q_val('SELECT id FROM posts WHERE id = ?', [$postId])) {
+        if ($body !== '' && str_len($body) <= COMMENT_MAX && post_visible($postId)) {
             // An answer belongs to the first comment of its thread (answers to answers too).
             $parent = input_int('parent') ? q_one('SELECT id, post_id, parent_id, user_id FROM comments WHERE id = ?', [input_int('parent')]) : null;
             $parent = $parent && (int) $parent['post_id'] === $postId ? $parent : null;
@@ -161,9 +162,11 @@ $onboarding = [
 ];
 $onboardingDone = count(array_filter(array_column($onboarding, 1)));
 // Lernhilfe calls running right now (newest first) and the ones starting within 30 minutes.
-$liveCalls = q_all('SELECT id, title, subject, live_count, live_since FROM help_rooms WHERE live_count > 0 ORDER BY live_since DESC, id DESC LIMIT 5');
-$soonCalls = q_all('SELECT id, title, subject, starts_at FROM help_rooms WHERE live_count = 0 AND starts_at BETWEEN ? AND ? ORDER BY starts_at LIMIT 3', [time() - 600, time() + 1800]);
-$newMembers = q_all('SELECT username, display_name, avatar_color, avatar, class_name, last_seen, role FROM users WHERE banned = 0 AND id != ? ORDER BY id DESC LIMIT 5', [$meId]);
+[$hw, $hp] = course_filter('course_id');   // Lehrgänge
+$liveCalls = q_all("SELECT id, title, subject, live_count, live_since FROM help_rooms WHERE live_count > 0 AND $hw ORDER BY live_since DESC, id DESC LIMIT 5", $hp);
+$soonCalls = q_all("SELECT id, title, subject, starts_at FROM help_rooms WHERE live_count = 0 AND starts_at BETWEEN ? AND ? AND $hw ORDER BY starts_at LIMIT 3", array_merge([time() - 600, time() + 1800], $hp));
+[$uw, $up] = course_people_filter('u');
+$newMembers = q_all("SELECT u.username, u.display_name, u.avatar_color, u.avatar, u.class_name, u.last_seen, u.role FROM users u WHERE u.banned = 0 AND u.id != ? AND $uw ORDER BY u.id DESC LIMIT 5", array_merge([$meId], $up));
 $hour = (int) date('G');
 $greeting = $hour < 11 ? 'Guten Morgen' : ($hour < 18 ? 'Hallo' : 'Guten Abend');
 
@@ -250,6 +253,7 @@ layout_start('Feed', [
                 <input type="hidden" name="do" value="post">
                 <textarea name="body" id="composer" maxlength="<?= POST_MAX ?>" placeholder="Teile etwas mit deiner Schule…" data-autogrow data-counter="#composer-count"<?= input('compose') === '1' ? ' autofocus data-compose' : '' ?>><?= e(str_cut(input('draft'), POST_MAX - 1)) ?></textarea>
                 <div class="photo-preview" id="post-photos"></div>
+                <?= course_select_field($me) ?>
                 <details class="poll-editor" id="poll-editor">
                     <summary class="visually-hidden">Umfrage</summary>
                     <div class="poll-fields">

@@ -66,6 +66,13 @@ function render_poll(int $postId, array $poll, string $back): string
     return $h . '</form>';
 }
 
+/** Does the post exist and may the signed-in person see it (Lehrgang)? */
+function post_visible(int $postId): bool
+{
+    $c = q_val('SELECT course_id FROM posts WHERE id = ?', [$postId]);
+    return $c !== null && course_visible((int) $c);
+}
+
 function fetch_posts(string $where = '1=1', array $params = [], int $limit = 20, int $beforeId = 0): array
 {
     $me = user_id();
@@ -73,23 +80,28 @@ function fetch_posts(string $where = '1=1', array $params = [], int $limit = 20,
         $where .= ' AND p.id < ?';
         $params[] = $beforeId;
     }
+    [$cw, $cp] = course_filter('p.course_id');   // Lehrgänge: only the own one (and posts for everybody)
+    [$pw, $pp] = course_people_filter('cu');     // … and under posts for everybody only comments of the own Lehrgang
+    $where .= " AND $cw";
+    $params = array_merge($params, $cp);
     $sql = "SELECT p.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, u.class_name, u.last_seen,
                 (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count,
                 (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked,
-                (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count
+                (SELECT COUNT(*) FROM comments c JOIN users cu ON cu.id = c.user_id WHERE c.post_id = p.id AND $pw) AS comment_count
             FROM posts p JOIN users u ON u.id = p.user_id
             WHERE u.banned = 0 AND $where
             ORDER BY p.id DESC LIMIT $limit";
-    return q_all($sql, array_merge([$me], $params));
+    return q_all($sql, array_merge([$me], $pp, $params));
 }
 
 function fetch_comments(int $postId, int $limit = 0): array
 {
-    $sql = 'SELECT c.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, pu.display_name AS parent_name
+    [$pw, $pp] = course_people_filter('u');   // Lehrgänge: comments of people one may see
+    $sql = "SELECT c.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, pu.display_name AS parent_name
             FROM comments c JOIN users u ON u.id = c.user_id
             LEFT JOIN comments pc ON pc.id = c.parent_id LEFT JOIN users pu ON pu.id = pc.user_id
-            WHERE c.post_id = ? AND u.banned = 0 ORDER BY c.id DESC' . ($limit > 0 ? " LIMIT $limit" : '');
-    return array_reverse(q_all($sql, [$postId]));
+            WHERE c.post_id = ? AND u.banned = 0 AND $pw ORDER BY c.id DESC" . ($limit > 0 ? " LIMIT $limit" : '');
+    return array_reverse(q_all($sql, array_merge([$postId], $pp)));
 }
 
 /** One comment with its "antworten" link. $label: show whom it answers (in the short list under a post). */
@@ -105,6 +117,9 @@ function render_comment(array $c, ?array $me, int $postId, string $back, bool $l
     if ($me) {
         $h .= ' · <a class="comment-reply-link" href="' . e($replyUrl) . '" data-reply="' . (int) ($c['parent_id'] ?: $c['id']) . '"'
             . ' data-name="' . e($c['display_name']) . '" data-user="' . e($c['username']) . '" data-nested="' . (!empty($c['parent_id']) ? '1' : '0') . '">antworten</a>';
+    }
+    if ($me && (int) $c['user_id'] !== (int) $me['id']) {
+        $h .= ' · ' . report_link_html('comment', (int) $c['id'], $back);
     }
     if ($me && ((int) $c['user_id'] === (int) $me['id'] || is_admin($me))) {
         $h .= ' · <form method="post" action="' . e(url('/home/')) . '" class="inline-form" data-confirm="Kommentar löschen?">' . csrf_field()
@@ -128,7 +143,7 @@ function render_post(array $p, bool $allComments = false, string $back = '/home/
             <a href="<?= e(profile_url($p)) ?>"><?= avatar($p) ?></a>
             <div class="who">
                 <a class="name" href="<?= e(profile_url($p)) ?>"><?= e($p['display_name']) ?> <?= role_badge($p) ?></a>
-                <a class="when" href="<?= e($postUrl) ?>">@<?= e($p['username']) ?><?= $p['class_name'] !== '' ? ' · ' . e($p['class_name']) : '' ?> · <?= e(time_ago((int) $p['created_at'])) ?></a>
+                <a class="when" href="<?= e($postUrl) ?>">@<?= e($p['username']) ?><?= $p['class_name'] !== '' ? ' · ' . e($p['class_name']) : '' ?> · <?= e(time_ago((int) $p['created_at'])) ?></a> <?= course_badge((int) ($p['course_id'] ?? 0)) ?>
             </div>
             <?php if ($canDelete): ?>
                 <form method="post" action="<?= e(url('/home/')) ?>" data-confirm="Beitrag wirklich löschen?">
@@ -144,6 +159,7 @@ function render_post(array $p, bool $allComments = false, string $back = '/home/
         <?= render_post_images((int) $p['id']) ?>
         <?php if ($poll = fetch_poll((int) $p['id'], (int) ($me['id'] ?? 0))): ?><?= render_poll((int) $p['id'], $poll, $back) ?><?php endif; ?>
         <div class="post-actions">
+            <?php if ($me && (int) $p['user_id'] !== (int) $me['id']): ?><span class="post-report"><?= report_link_html('post', (int) $p['id'], $back . '#post-' . (int) $p['id']) ?></span><?php endif; ?>
             <form method="post" action="<?= e(url('/api/', ['action' => 'like'])) ?>" class="like-form">
                 <?= csrf_field() ?>
                 <input type="hidden" name="post" value="<?= (int) $p['id'] ?>">

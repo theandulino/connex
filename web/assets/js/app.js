@@ -49,6 +49,13 @@
     if (e.target.matches?.('select[data-autosubmit-select]')) e.target.form?.requestSubmit ? e.target.form.requestSubmit() : e.target.form?.submit();
   });
 
+  /* ---------- "Alle auswählen": checks every checkbox with that name (also ones linked by form="…") ---------- */
+  document.addEventListener('change', (e) => {
+    const all = e.target.closest?.('input[data-check-all]');
+    if (!all) return;
+    document.querySelectorAll(`input[type=checkbox][name="${CSS.escape(all.dataset.checkAll)}"]`).forEach((c) => { c.checked = all.checked; });
+  });
+
   /* ---------- Page enter animation runs once, never for content added later ---------- */
   setTimeout(() => document.documentElement.classList.remove('enter'), 900);
 
@@ -799,6 +806,16 @@
         menu.appendChild(pin);
       }
       const own = b.classList.contains('mine');
+      if (!own && !b.classList.contains('kind-deleted')) {   // report someone else's message to the admins
+        const flag = el('button', 'react-reply', '⚑');
+        flag.type = 'button'; flag.setAttribute('aria-label', 'Melden'); flag.title = 'Melden';
+        flag.addEventListener('click', () => {
+          closeMenu();
+          const q = new URLSearchParams({ k: b.dataset.s === 'g' ? 'msg_g' : 'msg_d', id: b.dataset.mid, back: location.pathname + location.search });
+          location.href = `${document.body.dataset.base || ''}/account/report/?${q}`;
+        });
+        menu.appendChild(flag);
+      }
       if (own || log.dataset.admin === '1') {   // admins may delete any message they can see
         const del = el('button', 'react-del');
         del.type = 'button'; del.innerHTML = svg('trash'); del.setAttribute('aria-label', own ? 'Für alle löschen' : 'Als Admin löschen');

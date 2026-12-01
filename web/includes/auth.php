@@ -147,6 +147,9 @@ function friend_state(int $otherId): string
 
 function are_friends(int $a, int $b): bool
 {
+    if (courses_enabled() && !users_meet_ids($a, $b)) {
+        return false;   // Lehrgänge are kept apart: friendships across them are paused
+    }
     return (int) q_val(
         "SELECT COUNT(*) FROM friendships WHERE status = 'accepted'
          AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?))",
@@ -161,7 +164,20 @@ function friend_ids(int $userId): array
          FROM friendships WHERE status = 'accepted' AND (requester_id = ? OR addressee_id = ?)",
         [$userId, $userId, $userId]
     );
-    return array_map(fn($r) => (int) $r['fid'], $rows);
+    $ids = array_map(fn($r) => (int) $r['fid'], $rows);
+    if (!courses_enabled() || !$ids) {
+        return $ids;
+    }
+    $me = q_one('SELECT id, role, class_name FROM users WHERE id = ?', [$userId]);
+    $others = q_all('SELECT id, role, class_name FROM users WHERE id IN (' . implode(',', $ids) . ')');
+    return $me ? array_values(array_map(fn($u) => (int) $u['id'], array_filter($others, fn($u) => users_meet($me, $u)))) : [];
+}
+
+/** users_meet() for two user ids. */
+function users_meet_ids(int $a, int $b): bool
+{
+    $rows = array_column(q_all('SELECT id, role, class_name FROM users WHERE id IN (?, ?)', [$a, $b]), null, 'id');
+    return isset($rows[$a], $rows[$b]) && users_meet($rows[$a], $rows[$b]);
 }
 
 function unread_count(int $userId): int
@@ -171,6 +187,10 @@ function unread_count(int $userId): int
 
 function pending_requests_count(int $userId): int
 {
+    if (courses_enabled() && ($viewer = q_one('SELECT id, role, class_name FROM users WHERE id = ?', [$userId]))) {
+        [$cw, $cp] = course_people_filter('u', $viewer);
+        return (int) q_val("SELECT COUNT(*) FROM friendships f JOIN users u ON u.id = f.requester_id WHERE f.addressee_id = ? AND f.status = 'pending' AND $cw", array_merge([$userId], $cp));
+    }
     return (int) q_val("SELECT COUNT(*) FROM friendships WHERE addressee_id = ? AND status = 'pending'", [$userId]);
 }
 

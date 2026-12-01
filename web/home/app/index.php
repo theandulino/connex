@@ -15,12 +15,14 @@ foreach ($today as $l) {
         break;
     }
 }
+[$cw, $cp] = course_filter('m.course_id');   // Lehrgänge
 $newMaterials = q_all(
-    'SELECT ' . MATERIAL_LIST_COLUMNS . ' FROM materials m JOIN users u ON u.id = m.user_id ORDER BY m.id DESC LIMIT 4'
+    'SELECT ' . MATERIAL_LIST_COLUMNS . " FROM materials m JOIN users u ON u.id = m.user_id WHERE $cw ORDER BY m.id DESC LIMIT 4", $cp
 );
 $upcoming = events_for($me, strtotime('today'), strtotime('today') + 86400 * 8);
 $upcoming = array_slice(array_values(array_filter($upcoming, fn($e) => !$e['done'])), 0, 3);
-$openRooms = (int) q_val('SELECT COUNT(*) FROM help_rooms WHERE starts_at IS NULL OR starts_at > ?', [time() - 7200]);
+[$hw, $hp] = course_filter('course_id');
+$openRooms = (int) q_val("SELECT COUNT(*) FROM help_rooms WHERE (starts_at IS NULL OR starts_at > ?) AND $hw", array_merge([time() - 7200], $hp));
 
 $lunch = menu_today();
 $dueCards = (int) q_val(
@@ -51,7 +53,7 @@ $sections = [
     ],
 ];
 if (is_admin($me)) {
-    $sections['Verwaltung'] = [['/home/app/admin/', 'shield', 'Administration', 'Benutzer, Meldungen und Einstellungen.']];
+    $sections['Verwaltung'] = [['/home/app/admin/', 'shield', 'Administration', (reports_open_count() ? reports_open_count() . ' offene Meldungen · ' : '') . 'Benutzer, Lehrgänge und Einstellungen.']];
 }
 
 layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books', 'help', 'events', 'menu', 'cards', 'worksheets']]);

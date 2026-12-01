@@ -5,11 +5,12 @@ require APP_ROOT . '/includes/materials.php';
 
 $me = require_login();
 $class = strtoupper(input('c'));
+[$cw, $cp] = course_filter('course_id');   // Lehrgänge
 
 if ($class !== '') {
     $materials = q_all(
-        'SELECT ' . MATERIAL_LIST_COLUMNS . ' FROM materials m JOIN users u ON u.id = m.user_id WHERE m.class_name = ? ORDER BY m.subject, m.id DESC',
-        [$class]
+        'SELECT ' . MATERIAL_LIST_COLUMNS . " FROM materials m JOIN users u ON u.id = m.user_id WHERE m.class_name = ? AND $cw ORDER BY m.subject, m.id DESC",
+        array_merge([$class], $cp)
     );
     $members = (int) q_val('SELECT COUNT(*) FROM users WHERE class_name = ? AND banned = 0', [$class]);
     $bySubject = [];
@@ -38,9 +39,9 @@ if ($class !== '') {
 }
 
 $classes = q_all(
-    "SELECT class_name, COUNT(*) AS n, MAX(created_at) AS last FROM materials WHERE class_name != '' GROUP BY class_name ORDER BY class_name"
+    "SELECT class_name, COUNT(*) AS n, MAX(created_at) AS last FROM materials WHERE class_name != '' AND $cw GROUP BY class_name ORDER BY class_name", $cp
 );
-$general = (int) q_val("SELECT COUNT(*) FROM materials WHERE class_name = ''");
+$general = (int) q_val("SELECT COUNT(*) FROM materials WHERE class_name = '' AND $cw", $cp);
 
 layout_start('Nach Klasse', ['active' => 'apps', 'back' => url('/home/app/'), 'narrow' => true]);
 ?>

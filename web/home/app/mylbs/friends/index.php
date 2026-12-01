@@ -7,6 +7,9 @@ $meId = (int) $me['id'];
 // Accept a request
 if (is_post() && input('do') === 'accept') {
     $requester = (int) q_val("SELECT requester_id FROM friendships WHERE id = ? AND addressee_id = ? AND status = 'pending'", [input_int('id'), $meId]);
+    if ($requester && !users_meet_ids($meId, $requester)) {
+        redirect(url('/home/app/mylbs/friends/'));   // other Lehrgang
+    }
     $changed = q_exec(
         "UPDATE friendships SET status = 'accepted' WHERE id = ? AND addressee_id = ? AND status = 'pending'",
         [input_int('id'), $meId]
@@ -24,22 +27,23 @@ if (is_post() && input('do') === 'accept') {
     redirect(input('back', '/home/app/mylbs/friends/'));
 }
 
+[$cw, $cp] = course_people_filter('u');   // Lehrgänge: only people of the own Lehrgang (+ teachers)
 $friends = q_all(
     "SELECT u.*, f.id AS fid FROM friendships f
      JOIN users u ON u.id = CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END
-     WHERE f.status = 'accepted' AND (f.requester_id = ? OR f.addressee_id = ?) AND u.banned = 0
+     WHERE f.status = 'accepted' AND (f.requester_id = ? OR f.addressee_id = ?) AND u.banned = 0 AND $cw
      ORDER BY u.last_seen DESC",
-    [$meId, $meId, $meId]
+    array_merge([$meId, $meId, $meId], $cp)
 );
 $incoming = q_all(
     "SELECT u.*, f.id AS fid, f.created_at AS req_at FROM friendships f JOIN users u ON u.id = f.requester_id
-     WHERE f.addressee_id = ? AND f.status = 'pending' AND u.banned = 0 ORDER BY f.id DESC",
-    [$meId]
+     WHERE f.addressee_id = ? AND f.status = 'pending' AND u.banned = 0 AND $cw ORDER BY f.id DESC",
+    array_merge([$meId], $cp)
 );
 $outgoing = q_all(
     "SELECT u.*, f.id AS fid FROM friendships f JOIN users u ON u.id = f.addressee_id
-     WHERE f.requester_id = ? AND f.status = 'pending' AND u.banned = 0 ORDER BY f.id DESC",
-    [$meId]
+     WHERE f.requester_id = ? AND f.status = 'pending' AND u.banned = 0 AND $cw ORDER BY f.id DESC",
+    array_merge([$meId], $cp)
 );
 
 layout_start('Freunde', [

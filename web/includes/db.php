@@ -716,6 +716,64 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '20')");
     }
+    if ($version < 21) {
+        // v21: Lehrgänge (each class belongs to one; content is kept apart per Lehrgang), reports, admin log
+        $db->run("CREATE TABLE IF NOT EXISTS courses (
+            id $pk,
+            name VARCHAR(60) NOT NULL,
+            starts_on VARCHAR(10) NOT NULL DEFAULT '',
+            ends_on VARCHAR(10) NOT NULL DEFAULT '',
+            sort $int NOT NULL DEFAULT 0
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS class_courses (
+            class_name VARCHAR(32) PRIMARY KEY,
+            course_id $int NOT NULL
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS reports (
+            id $pk,
+            kind VARCHAR(12) NOT NULL,
+            item_id $int NOT NULL,
+            reporter_id $int NULL,
+            reason VARCHAR(300) NOT NULL DEFAULT '',
+            status VARCHAR(8) NOT NULL DEFAULT 'open',
+            handled_by $int NULL,
+            handled_at $ts NULL,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE SET NULL
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS admin_log (
+            id $pk,
+            admin_id $int NULL,
+            action VARCHAR(32) NOT NULL,
+            target_id $int NULL,
+            detail VARCHAR(300) NOT NULL DEFAULT '',
+            created_at $ts NOT NULL
+        )$tail");
+        // course_id on content: 0 = everybody (teachers, admins, older content), -1 = students without Lehrgang
+        foreach (['posts', 'board_items', 'help_rooms', 'materials', 'events'] as $t) {
+            try {
+                $db->run("ALTER TABLE $t ADD COLUMN course_id $int NOT NULL DEFAULT 0");
+            } catch (Throwable) {   // already applied
+            }
+        }
+        foreach ([
+            'CREATE INDEX idx_posts_course ON posts (course_id, id)',
+            "CREATE INDEX idx_reports_status ON reports (status, id)",
+            'CREATE INDEX idx_admin_log ON admin_log (created_at)',
+        ] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+            }
+        }
+        if (!(int) ($db->run('SELECT COUNT(*) AS n FROM courses')[0]['n'] ?? 0)) {
+            foreach ([1, 2, 3, 4] as $n) {
+                $db->run('INSERT INTO courses (name, sort) VALUES (?, ?)', [$n . '. Lehrgang', $n]);
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '21')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

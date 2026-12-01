@@ -33,6 +33,7 @@
 | v18 | angepinnte Nachricht pro Gruppe (`chat_groups.pinned_id/pinned_by`) |
 | v19 | Zwei-Faktor-Anmeldung (`users.totp_secret/totp_recovery/totp_last`) |
 | v20 | Anmeldung mit Microsoft (`users.ms_id`, eindeutig) |
+| v21 | Lehrgänge (`courses`, `class_courses`, `course_id` auf `posts`, `board_items`, `help_rooms`, `materials`, `events`), Meldungen (`reports`), Admin-Protokoll (`admin_log`) |
 
 ## Tabellen
 
@@ -94,6 +95,12 @@
 | `settings` | Schlüssel/Wert, siehe unten |
 | `live_revs` | Änderungsmarker für Live-Updates (`all`, `u:<id>`) |
 | `feedback` | Kategorie, Nachricht, optional Kontakt, `status` `open`/`done` |
+| `courses` | die 4 Lehrgänge: `name`, `starts_on`, `ends_on` (`YYYY-MM-DD`), `sort` |
+| `class_courses` | Klasse → Lehrgang (`class_name` PK, `course_id`) |
+| `reports` | Meldungen: `kind` (`post`, `comment`, `board`, `material`, `msg_d`, `msg_g`), `item_id`, `reporter_id`, `reason`, `status` `open`/`done`, `handled_by`, `handled_at`; erledigte nach 180 Tagen gelöscht |
+| `admin_log` | Admin-Protokoll: `admin_id`, `action`, `target_id`, `detail`; nach 365 Tagen gelöscht |
+
+`course_id` auf Inhalten (siehe [lehrgaenge.md](lehrgaenge.md)): `0` = für alle, `-1` = ohne Lehrgang, `n` = Lehrgang n.
 
 ## Einstellungen (`settings`)
 
@@ -103,6 +110,7 @@
 | `registration_open` | Admin → Einstellungen | `1`/`0`; die allererste Registrierung geht immer |
 | `registration_code` | Admin → Einstellungen | Schul-Code bei der Registrierung (leer = keiner) |
 | `announcement` | Admin → Einstellungen | Banner oben auf jeder Seite (max. 300 Zeichen); neuer Text → Push „news“ an alle |
+| `courses_enabled` | Admin → Lehrgänge | `1` = Lehrgänge voneinander getrennt |
 | `register_ms_only` | Admin → Einstellungen | `1` = neue Konten nur über Microsoft (Anmelden mit Passwort geht weiter) |
 | `classes` | Admin → Einstellungen | Klassenliste (eine pro Zeile); leer = Klasse frei eintippbar |
 | `android_package`, `android_sha256` | Admin → Einstellungen → Android-App | Daraus wird `web/.well-known/assetlinks.json` erzeugt |

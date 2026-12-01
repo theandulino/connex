@@ -51,7 +51,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `bootstrap.php` | Einstieg jeder Seite: Konfiguration, alle Includes, Header, Session, CSRF, `APP_VERSION` |
 | `config.php` | `.env` lesen, `config()` |
 | `helpers.php` | `e()`, `url()`, `redirect()`, `input()`, `json_out()`, CSRF, Flash, Zeitformate, `rich_text()`, Klassenliste, Konstanten (Fächer, Rollen, Farben) |
-| `db.php` | Datenbank-Klasse (SQLite/MySQL), `q_*`, `setting()`, **Migrationen v1–v20** |
+| `db.php` | Datenbank-Klasse (SQLite/MySQL), `q_*`, `setting()`, **Migrationen v1–v21** |
 | `auth.php` | angemeldete Person, Rollen, Login/Logout, Reset-Link, Freundschaften, Badge-Zähler |
 | `security.php` | echte IP hinter Cloudflare, Rate-Limits, Content-Security-Policy |
 | `layout.php` | Seitenrahmen (`layout_start`/`layout_end`), Avatare, Rollen-Badges, leere Zustände |
@@ -68,6 +68,8 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `push.php` | Web Push (VAPID, Verschlüsselung, Versand) |
 | `worksheets.php` | Arbeitsblätter: Felder, Auswertung, PDF-Umwandlung, Abgabe-Termin |
 | `export.php` | „Meine Daten herunterladen“ als ZIP |
+| `courses.php` | Lehrgänge: Zuordnung Klasse → Lehrgang, Filter für Inhalte und Personen, Auswahlfeld für Lehrkräfte |
+| `moderation.php` | Meldungen (Inhalt finden, Vorschau, entfernen) und Admin-Protokoll |
 | `microsoft.php` | Anmeldung mit Microsoft (OpenID Connect): Start, Rücksprung prüfen, Konto finden/anmelden |
 | `totp.php` | Zwei-Faktor-Anmeldung, Wiederherstellungscodes, QR-Code-Generator |
 
@@ -85,6 +87,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `index.php` | leitet zu MyLBS |
 | `login/index.php` | Anmeldung |
 | `login/code/index.php` | zweiter Schritt (2FA) |
+| `report/index.php` | „Melden“-Formular |
 | `microsoft/index.php` | Anmeldung mit Microsoft: Start, Rücksprung (Redirect-URI), neues Konto / Konto verbinden |
 | `register/index.php` | Registrierung |
 | `forgot-password/index.php` | Passwort zurücksetzen |
@@ -98,8 +101,10 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `index.php` | Feed |
 | `app/index.php` | Bereiche (Kachel-Übersicht) |
 | `app/admin/index.php` | Admin: Übersicht |
-| `app/admin/overview/index.php` | Admin: Benutzer, Feedback, Beiträge |
-| `app/admin/settings/index.php` | Admin: Einstellungen, Android-App |
+| `app/admin/overview/index.php` | Admin: Benutzer (mit Mehrfachauswahl), Meldungen, Feedback, Beiträge, Protokoll |
+| `app/admin/settings/index.php` | Admin: Einstellungen, Microsoft, Android-App |
+| `app/admin/lehrgaenge/index.php` | Admin: Lehrgänge (Termine, Klassen, Trennung) |
+| `app/admin/statistik/index.php` | Admin: Statistik pro Lehrgang/Klasse, CSV-Export |
 | `app/arbeitsblaetter/index.php` | Arbeitsblätter |
 | `app/assets/index.php` | Lernmaterial |
 | `app/books/index.php` | Schulbücher |
