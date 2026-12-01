@@ -75,8 +75,8 @@ Then open <http://localhost:8000>. **The first account you register becomes admi
 On a fresh Debian 12+ / Ubuntu 22.04+ server:
 
 ```bash
-git clone https://github.com/theandulino/connex.github.io.git
-cd connex.github.io
+git clone https://github.com/theandulino/connex.git
+cd connex
 sudo bash install.sh --domain connex.example.at --email you@example.at
 # Next to other websites on the same server (own port, existing sites untouched):
 sudo bash install.sh --domain 1.2.3.4 --port 8080
@@ -93,6 +93,14 @@ sudo bash /var/www/connex/install.sh update
 > HTTPS is required for installing the app on phones. GitHub Pages can't run PHP, so the full platform needs a PHP host.
 
 Before going live, fill in the highlighted placeholders in `web/legal/impressum/` and `web/legal/datenschutz/`.
+
+## Documentation
+
+The full documentation (German) is in [`docs/`](docs/README.md): production server and automatic deployment,
+architecture, database, configuration, every feature and every file.
+
+Live: **<https://lbs1-salzburg.connex.schule>** — every commit on `main` is installed there automatically within ~10 minutes
+(see [docs/server.md](docs/server.md)).
 
 ## Configuration
 
