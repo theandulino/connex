@@ -76,6 +76,4 @@ Ohne `TURN_HOST`/`TURN_SECRET` funktionieren Calls nur, wenn direkte Verbindunge
 
 ## Nicht mehr verwendet
 
-| Schlüssel | |
-|---|---|
-| `JITSI_URL` | steht noch in `.env.example` und wird von `install.sh` geschrieben, der Code nutzt ihn aber nicht mehr – Lernhilfe-Calls laufen inzwischen über eigenes WebRTC |
+`JITSI_URL` aus älteren Installationen kann in der `.env` stehen bleiben oder gelöscht werden – Lernhilfe-Calls laufen über eigenes WebRTC.

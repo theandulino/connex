@@ -37,16 +37,15 @@ und die geänderten Seiten im Browser durchklicken (Handy-Ansicht nicht vergesse
 
 ## Versionsnummer
 
-Bei einem Release an **zwei** Stellen erhöhen:
+Bei einem Release an diesen Stellen erhöhen (alle auf dieselbe Nummer):
 
 | Stelle | Wofür |
 |---|---|
-| `web/includes/bootstrap.php` → `APP_VERSION` | Cache-Busting `?v=` für `home.css`/`app.js`, Anzeige im Admin-Bereich |
-| `web/sw.js` → `VERSION` | neuer Service-Worker-Cache, alte Caches werden gelöscht |
+| `web/includes/bootstrap.php` → `APP_VERSION` | Cache-Busting `?v=` für `home.css`/`app.js` auf allen PHP-Seiten, Anzeige im Admin-Bereich |
+| `web/sw.js` → `VERSION` und die `?v=` in `PRECACHE` | neuer Service-Worker-Cache (alte werden gelöscht); die vorab gespeicherten Dateien müssen genau so heißen wie in den Seiten |
+| `web/index.html`, `web/offline.html` → `?v=` | statische Seiten, die `home.css`/`app.js` laden |
 
-> Aufgefallen: `sw.js` cached vorab `home.css?v=1.9.8` / `app.js?v=1.9.8`, die Seiten laden aber `?v=2.0.4`.
-> Das Vorab-Cachen dieser beiden Dateien bringt deshalb nichts (sie werden beim ersten Aufruf trotzdem normal gecacht).
-> Ebenso lädt die statische Startseite `web/index.html` noch `app.js?v=1.9.8`. Beim nächsten Release angleichen.
+Prüfen: `grep -rn '?v=' web/sw.js web/index.html web/offline.html` und `grep APP_VERSION web/includes/bootstrap.php`.
 
 ## Konventionen im Code
 

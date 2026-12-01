@@ -119,10 +119,8 @@ sudo rm /var/lib/connex/skip-commit    # gescheiterten Commit doch noch einmal v
 sudo bash /var/www/connex/install.sh update   # Update ohne Timer (holt selbst von GitHub)
 ```
 
-> Hinweis: Als Standard-Repository steht in `install.sh` noch `https://github.com/theandulino/connex.github.io.git`.
-> Das Repository heißt inzwischen `theandulino/connex`; GitHub leitet umbenannte Repositories weiter.
-> ⚠️ Prüfen mit `git -C /var/www/connex remote -v` und bei Gelegenheit umstellen:
-> `git -C /var/www/connex remote set-url origin https://github.com/theandulino/connex.git`.
+> Das Repository hieß früher `theandulino/connex.github.io`. `install.sh update` stellt die Git-Adresse einer
+> bestehenden Installation automatisch auf `https://github.com/theandulino/connex.git` um (prüfen: `git -C /var/www/connex remote -v`).
 
 ## Backups
 
