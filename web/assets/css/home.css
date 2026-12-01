@@ -5953,3 +5953,46 @@ input::-ms-clear {
   font-size: 14px;
   color: var(--brand);
 }
+
+/* ---------- Sign in with Microsoft ---------- */
+.btn.ms-btn {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn.ms-btn:hover {
+  background: var(--surface-2);
+}
+
+.ms-logo {
+  flex: none;
+}
+
+.ms-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ms-or::before,
+.ms-or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.ms-pw-login {
+  margin-top: 18px;
+}
+
+.ms-pw-login > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  margin-bottom: 12px;
+}

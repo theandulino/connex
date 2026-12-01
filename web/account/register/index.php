@@ -5,7 +5,8 @@ if (current_user()) {
     redirect(url('/home/'));
 }
 
-$open = setting('registration_open', '1') === '1';
+$regOpen = setting('registration_open', '1') === '1';
+$open = $regOpen && !ms_only();   // only Microsoft: new accounts are created through Microsoft
 $needsCode = setting('registration_code') !== '';
 $isFirst = (int) q_val('SELECT COUNT(*) FROM users') === 0;
 $classes = school_classes();   // set by the admin; empty = free text as before
@@ -91,7 +92,13 @@ layout_start('Registrieren', ['narrow' => true, 'back' => url('/account/login/')
             <p>Werde Teil der LBS1-Community</p>
         </div>
 
-        <?php if (!$open && !$isFirst): ?>
+        <?php if (ms_enabled() && ($regOpen || $isFirst)): ?>
+            <a class="btn btn-block ms-btn" href="<?= e(url('/account/microsoft/', ['go' => 'login'])) ?>"><?= ms_logo() ?> Mit Microsoft registrieren</a>
+            <p class="hint" style="text-align:center;margin-top:8px">Mit deinem Schulkonto @<?= e(implode(', @', ms_allowed_domains())) ?> – ohne neues Passwort.</p>
+            <?php if ($open || $isFirst): ?><p class="ms-or"><span>oder mit Passwort</span></p><?php endif; ?>
+        <?php endif; ?>
+        <?php if (ms_only() && $regOpen && !$isFirst): ?>
+        <?php elseif (!$open && !$isFirst): ?>
             <div class="alert">Die Registrierung ist im Moment geschlossen. Bitte wende dich an die Administration.</div>
         <?php else: ?>
             <?php if ($isFirst): ?>

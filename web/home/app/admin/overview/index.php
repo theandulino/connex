@@ -16,6 +16,9 @@ if (is_post()) {
             q_exec('UPDATE users SET role = ? WHERE id = ?', [input('role'), $target['id']]);
             chat_sync_class(['role' => input('role')] + $target);   // in or out of the teachers' group right away
             flash('success', $target['display_name'] . ' ist jetzt ' . ROLE_LABELS[input('role')] . '.');
+        } elseif ($do === 'ms_unlink') {
+            q_exec('UPDATE users SET ms_id = NULL WHERE id = ?', [$target['id']]);
+            flash('success', 'Microsoft-Verbindung von ' . $target['display_name'] . ' getrennt. Beim nächsten Microsoft-Login kann ein Konto neu verbunden werden.');
         } elseif ($do === 'reset_2fa') {
             q_exec('UPDATE users SET totp_secret = NULL, totp_recovery = NULL, totp_last = NULL WHERE id = ?', [$target['id']]);
             flash('success', 'Zwei-Faktor-Anmeldung von ' . $target['display_name'] . ' zurückgesetzt – die Anmeldung geht jetzt wieder nur mit Passwort.');
@@ -116,8 +119,15 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
                 <p class="hint">Zwei-Faktor-Anmeldung ist eingeschaltet. Handy verloren und keine Wiederherstellungscodes mehr?
                     <button class="btn btn-sm btn-ghost" form="reset-2fa" data-confirm="Zwei-Faktor-Anmeldung von <?= e($edit['display_name']) ?> zurücksetzen? Danach reicht wieder das Passwort.">Zurücksetzen</button></p>
             <?php endif; ?>
+            <?php if (!empty($edit['ms_id']) && (int) $edit['id'] !== $meId): ?>
+                <p class="hint">Mit einem Microsoft-Konto verbunden. Falsches Konto verbunden?
+                    <button class="btn btn-sm btn-ghost" form="ms-unlink" data-confirm="Microsoft-Verbindung von <?= e($edit['display_name']) ?> trennen?">Trennen</button></p>
+            <?php endif; ?>
             <div style="display:flex;gap:8px"><button class="btn"><?= icon('check') ?> Speichern</button><a class="btn btn-secondary" href="<?= e(url('/home/app/admin/overview/', ['tab' => 'users', 'q' => $q])) ?>">Abbrechen</a></div>
         </form>
+    <?php endif; ?>
+    <?php if ($edit && !empty($edit['ms_id']) && (int) $edit['id'] !== $meId): ?>
+        <form method="post" id="ms-unlink" hidden><?= csrf_field() ?><input type="hidden" name="do" value="ms_unlink"><input type="hidden" name="user" value="<?= (int) $edit['id'] ?>"></form>
     <?php endif; ?>
     <?php if ($edit && totp_enabled($edit) && (int) $edit['id'] !== $meId): ?>
         <form method="post" id="reset-2fa" hidden><?= csrf_field() ?><input type="hidden" name="do" value="reset_2fa"><input type="hidden" name="user" value="<?= (int) $edit['id'] ?>"></form>

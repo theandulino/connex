@@ -51,7 +51,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `bootstrap.php` | Einstieg jeder Seite: Konfiguration, alle Includes, Header, Session, CSRF, `APP_VERSION` |
 | `config.php` | `.env` lesen, `config()` |
 | `helpers.php` | `e()`, `url()`, `redirect()`, `input()`, `json_out()`, CSRF, Flash, Zeitformate, `rich_text()`, Klassenliste, Konstanten (Fächer, Rollen, Farben) |
-| `db.php` | Datenbank-Klasse (SQLite/MySQL), `q_*`, `setting()`, **Migrationen v1–v19** |
+| `db.php` | Datenbank-Klasse (SQLite/MySQL), `q_*`, `setting()`, **Migrationen v1–v20** |
 | `auth.php` | angemeldete Person, Rollen, Login/Logout, Reset-Link, Freundschaften, Badge-Zähler |
 | `security.php` | echte IP hinter Cloudflare, Rate-Limits, Content-Security-Policy |
 | `layout.php` | Seitenrahmen (`layout_start`/`layout_end`), Avatare, Rollen-Badges, leere Zustände |
@@ -68,6 +68,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `push.php` | Web Push (VAPID, Verschlüsselung, Versand) |
 | `worksheets.php` | Arbeitsblätter: Felder, Auswertung, PDF-Umwandlung, Abgabe-Termin |
 | `export.php` | „Meine Daten herunterladen“ als ZIP |
+| `microsoft.php` | Anmeldung mit Microsoft (OpenID Connect): Start, Rücksprung prüfen, Konto finden/anmelden |
 | `totp.php` | Zwei-Faktor-Anmeldung, Wiederherstellungscodes, QR-Code-Generator |
 
 ### `web/api/`
@@ -84,6 +85,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `index.php` | leitet zu MyLBS |
 | `login/index.php` | Anmeldung |
 | `login/code/index.php` | zweiter Schritt (2FA) |
+| `microsoft/index.php` | Anmeldung mit Microsoft: Start, Rücksprung (Redirect-URI), neues Konto / Konto verbinden |
 | `register/index.php` | Registrierung |
 | `forgot-password/index.php` | Passwort zurücksetzen |
 | `logout/index.php` | Abmelden (POST) |

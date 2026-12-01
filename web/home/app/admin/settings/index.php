@@ -76,6 +76,9 @@ if (is_post()) {
         set_setting('registration_open', empty($_POST['registration_open']) ? '0' : '1');
         set_setting('registration_code', $code);
         set_setting('classes', implode("\n", parse_classes(input('classes'))));
+        if (ms_enabled()) {
+            set_setting('login_ms_only', empty($_POST['login_ms_only']) ? '0' : '1');
+        }
         flash('success', 'Einstellungen gespeichert.');
     }
     redirect(url('/home/app/admin/settings/'));
@@ -108,6 +111,17 @@ layout_start('Einstellungen', ['active' => 'apps', 'back' => url('/home/app/admi
                 <p class="hint">Nur wer diesen Code kennt, kann sich registrieren – z. B. im Unterricht verteilen.</p>
             </div>
         </div>
+    </div>
+    <div class="panel" id="microsoft">
+        <h2>Anmeldung mit Microsoft</h2>
+        <?php if (ms_enabled()): ?>
+            <p class="muted small">Eingerichtet für den Mandanten <code><?= e(ms_tenant()) ?></code>, erlaubt sind nur Adressen <strong>@<?= e(implode(', @', ms_allowed_domains())) ?></strong>.</p>
+            <label class="check"><input type="checkbox" name="login_ms_only" value="1" <?= setting('login_ms_only', '0') === '1' ? 'checked' : '' ?>>
+                <span><strong>Nur noch mit Microsoft anmelden</strong><br><span class="muted small">Schüler:innen und Lehrkräfte melden sich dann nur über Microsoft an, neue Konten entstehen nur dort. Admins können sich zur Sicherheit weiter mit Passwort + Zwei-Faktor anmelden (falls Microsoft ausfällt). Bestehende Konten verbinden sich beim ersten Microsoft-Login einmal mit ihrem Passwort.</span></span></label>
+        <?php else: ?>
+            <p class="muted small">Noch nicht eingerichtet. Dafür in der <code>.env</code> auf dem Server <code>MS_CLIENT_ID</code> und <code>MS_CLIENT_SECRET</code> eintragen (Anleitung: <code>docs/microsoft-login.md</code>).</p>
+        <?php endif; ?>
+        <p class="hint">Redirect-URI für die App-Registrierung in Microsoft Entra: <code><?= e(ms_redirect_uri()) ?></code></p>
     </div>
     <div class="panel">
         <h2>Klassen</h2>

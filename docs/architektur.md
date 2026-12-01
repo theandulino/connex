@@ -49,6 +49,7 @@ Hilfsfunktionen: `is_admin()`, `is_teacher()` (Lehrkraft **oder** Admin), `requi
 | Login-Bremse | 5 Fehlversuche/Session, 8 pro Konto in 15 min, 200 pro IP in 15 min (eine ganze Schule teilt eine IP); in der DB gespeichert, Cookie löschen hilft nicht; gleiche Antwortzeit für unbekannte Konten | `account/login`, `security.php` |
 | Weitere Limits | Registrierung 60/h pro IP, 2FA-Codes 8 in 15 min, Datenexport 5/h, Beiträge 1 pro 10 s, Chat 15 Nachrichten pro 10 s | diverse |
 | Zwei-Faktor (TOTP) | RFC 6238, ±30 s, kein Wiederverwenden eines Codes; Geheimnis mit libsodium verschlüsselt (Schlüssel aus `live.key`), 8 Wiederherstellungscodes als SHA-256; QR-Code als SVG ohne externe Bibliothek; **Pflicht für Admins** | `totp.php`, `account/login/code`, `mylbs/settings` |
+| Microsoft-Anmeldung | OpenID Connect mit PKCE, nur Mandant `MS_TENANT` und E-Mail-Domains aus `MS_ALLOWED_DOMAINS`, Verknüpfung über die Objekt-ID; siehe [microsoft-login.md](microsoft-login.md) | `microsoft.php`, `account/microsoft` |
 | Passwort-Reset | Einmal-Link, 1 h gültig, nur Hash in der DB; per E-Mail oder vom Admin erzeugt | `auth.php`, `account/forgot-password` |
 | CSRF | Token pro Session, jeder POST geprüft | `bootstrap.php`, `helpers.php` |
 | XSS | `e()` überall, CSP mit Nonce, `rich_text()` | `helpers.php`, `security.php` |

@@ -32,6 +32,7 @@
 | v17 | Antworten (`messages.reply_to`, `group_messages.reply_to`, `comments.parent_id`) |
 | v18 | angepinnte Nachricht pro Gruppe (`chat_groups.pinned_id/pinned_by`) |
 | v19 | Zwei-Faktor-Anmeldung (`users.totp_secret/totp_recovery/totp_last`) |
+| v20 | Anmeldung mit Microsoft (`users.ms_id`, eindeutig) |
 
 ## Tabellen
 
@@ -39,7 +40,7 @@
 
 | Tabelle | Spalten (Auswahl) | Hinweise |
 |---|---|---|
-| `users` | `username` (unique, a–z0–9._-, 3–24), `email` (optional, unique), `password_hash`, `display_name`, `class_name` (groß geschrieben), `bio`, `role` (`user`/`teacher`/`admin`), `avatar_color`, `avatar`, `theme`, `nav_style`, `banned`, `created_at`, `last_seen`, `push_off` (CSV), `untis_*`, `totp_*` | Löschen eines Kontos löscht per `ON DELETE CASCADE` fast alles Zugehörige; Dateien löscht `delete_user_files()` |
+| `users` | `username` (unique, a–z0–9._-, 3–24), `email` (optional, unique), `password_hash`, `display_name`, `class_name` (groß geschrieben), `bio`, `role` (`user`/`teacher`/`admin`), `avatar_color`, `avatar`, `theme`, `nav_style`, `banned`, `created_at`, `last_seen`, `push_off` (CSV), `untis_*`, `totp_*`, `ms_id` (`<Mandanten-ID>:<Objekt-ID>` des verbundenen Microsoft-Kontos) | Löschen eines Kontos löscht per `ON DELETE CASCADE` fast alles Zugehörige; Dateien löscht `delete_user_files()` |
 | `password_resets` | `user_id`, `token_hash`, `expires_at`, `used` | 1 h gültig |
 | `rate_hits` | `k` (Art + gekürzter SHA-256 von IP/Konto), `t` | wird nach 24 h aufgeräumt |
 | `push_subs` | `user_id`, `endpoint_hash` (unique), `endpoint`, `p256dh`, `auth`, `ua`, `last_used` | max. 10 pro Person |
@@ -102,6 +103,7 @@
 | `registration_open` | Admin → Einstellungen | `1`/`0`; die allererste Registrierung geht immer |
 | `registration_code` | Admin → Einstellungen | Schul-Code bei der Registrierung (leer = keiner) |
 | `announcement` | Admin → Einstellungen | Banner oben auf jeder Seite (max. 300 Zeichen); neuer Text → Push „news“ an alle |
+| `login_ms_only` | Admin → Einstellungen | `1` = Anmeldung nur mit Microsoft (Admins behalten Passwort + 2FA) |
 | `classes` | Admin → Einstellungen | Klassenliste (eine pro Zeile); leer = Klasse frei eintippbar |
 | `android_package`, `android_sha256` | Admin → Einstellungen → Android-App | Daraus wird `web/.well-known/assetlinks.json` erzeugt |
 | `untis_watch\|<md5>` | `connex-jobs.php` | Klasse wird auf Stundenplan-Änderungen beobachtet seit … |
