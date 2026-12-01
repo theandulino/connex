@@ -1,6 +1,7 @@
 # Anmeldung mit Microsoft (Schulkonto)
 
-CONNEX kann sich mit den Microsoft-365-Schulkonten verbinden. Hineinkommen nur Konten, die
+CONNEX kann sich mit den Microsoft-365-Schulkonten verbinden. **Die Anmeldung mit Benutzername und Passwort bleibt
+für alle erhalten** – Microsoft ist ein zusätzlicher Weg. Über Microsoft kommen nur Konten herein, die
 
 1. im Microsoft-Mandanten `MS_TENANT` liegen (Standard `lbs1.salzburg.at`) **und**
 2. eine E-Mail-Adresse mit einer Domain aus `MS_ALLOWED_DOMAINS` haben (Standard `lbs1.salzburg.at`).
@@ -68,7 +69,8 @@ https://login.microsoftonline.com/lbs1.salzburg.at/adminconsent?client_id=<Anwen
 
 1. Ausprobieren: Abmelden → **Mit Microsoft anmelden**.
 2. Wer schon ein CONNEX-Konto hat, verbindet es beim ersten Mal mit seinem Passwort (oder vorher unter MyLBS → Einstellungen → Microsoft-Konto).
-3. Wenn alles läuft: **Administration → Einstellungen → „Nur noch mit Microsoft anmelden“**.
+3. Wenn alles läuft und sich nur noch Personen mit Schuladresse registrieren sollen:
+   **Administration → Einstellungen → „Neue Konten nur über Microsoft“**.
 
 ## Abläufe
 
@@ -81,19 +83,20 @@ https://login.microsoftonline.com/lbs1.salzburg.at/adminconsent?client_id=<Anwen
 | Angemeldet, MyLBS → Einstellungen → „Mit Microsoft verbinden“ | verbindet das aktuelle Konto |
 | Falsches Konto verbunden | Admin → Benutzer → bearbeiten → Microsoft-Verbindung „Trennen“ |
 
-Neue Konten über Microsoft bekommen ein zufälliges Passwort, das niemand kennt. Der Schul-Code gilt bei Microsoft-Konten
-nicht – die Schul-Domain ersetzt ihn.
+Wer ein neues Konto über Microsoft erstellt, legt dabei auch ein **Passwort** fest und kann sich danach auf beide Arten
+anmelden. Der Schul-Code gilt bei Microsoft-Konten nicht – die Schul-Domain ersetzt ihn.
 
-### „Nur noch mit Microsoft anmelden“
+### „Neue Konten nur über Microsoft“
 
-- Schüler:innen und Lehrkräfte können sich nicht mehr mit Passwort anmelden, neue Konten entstehen nur über Microsoft.
-- **Admins können sich weiter mit Passwort + Zwei-Faktor anmelden** („Anmeldung mit Passwort (nur Admins)“ auf der Anmeldeseite),
-  damit niemand ausgesperrt ist, wenn Microsoft ausfällt oder der Clientschlüssel abläuft.
-- Verbindungen können dann nur Admins trennen.
+- Registrieren geht dann nur noch über „Mit Microsoft registrieren“ – also nur mit einer Schuladresse.
+  Das Formular mit Passwort auf `/account/register/` verschwindet (außer für das allererste Konto).
+- **Anmelden geht weiter für alle mit Benutzername und Passwort oder mit Microsoft.** Bestehende Konten ohne Schuladresse
+  bleiben also nutzbar.
+- Fällt Microsoft aus oder läuft der Clientschlüssel ab, kann sich trotzdem jede:r mit Passwort anmelden; nur neue Konten gehen dann nicht.
 
 ## Technik
 
-- Datei: `web/includes/microsoft.php`, Seite: `web/account/microsoft/index.php`, Datenbank: `users.ms_id` (Migration v20), Einstellung `login_ms_only`.
+- Datei: `web/includes/microsoft.php`, Seite: `web/account/microsoft/index.php`, Datenbank: `users.ms_id` (Migration v20), Einstellung `register_ms_only`.
 - OpenID Connect, Authorization-Code-Flow mit **PKCE**, `state` und `nonce` in der Session, Rücksprung per GET (`response_mode=query`),
   damit das `SameSite=Lax`-Sitzungscookie mitkommt.
 - Das ID-Token kommt direkt vom Token-Endpunkt (TLS + Clientschlüssel); laut OpenID Connect Core 3.1.3.7 ersetzt das die

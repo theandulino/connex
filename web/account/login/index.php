@@ -32,9 +32,6 @@ if (is_post()) {
             rate_clear($accountKey);
             if ((int) $user['banned'] === 1) {
                 $error = 'Dieses Konto wurde gesperrt. Wende dich an die Administration.';
-            } elseif (ms_only() && !is_admin($user)) {
-                // Only Microsoft: the password stays as a way in for admins, in case Microsoft is down.
-                $error = 'Bitte melde dich mit deinem Microsoft-Schulkonto an.';
             } else {
                 if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
                     q_exec('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
@@ -75,7 +72,7 @@ layout_start('Anmelden', ['narrow' => true, 'back' => url('/')]);
             <p class="hint" style="text-align:center;margin-top:8px">Mit deinem Schulkonto @<?= e(implode(', @', ms_allowed_domains())) ?></p>
         <?php endif; ?>
 
-        <?php if (ms_only()): ?><details class="ms-pw-login"<?= $error !== '' ? ' open' : '' ?>><summary>Anmeldung mit Passwort (nur Admins)</summary><?php elseif (ms_enabled()): ?><p class="ms-or"><span>oder mit Passwort</span></p><?php endif; ?>
+        <?php if (ms_enabled()): ?><p class="ms-or"><span>oder mit Benutzername und Passwort</span></p><?php endif; ?>
         <form method="post" class="form">
             <?= csrf_field() ?>
             <input type="hidden" name="next" value="<?= e($next) ?>">
@@ -89,14 +86,9 @@ layout_start('Anmelden', ['narrow' => true, 'back' => url('/')]);
             </div>
             <button class="btn btn-block<?= ms_enabled() ? ' btn-secondary' : '' ?>" type="submit">Anmelden</button>
         </form>
-        <?php if (ms_only()): ?></details><?php endif; ?>
 
-        <?php if (!ms_only()): ?>
-            <p class="auth-foot"><a href="<?= e(url('/account/forgot-password/')) ?>">Passwort vergessen?</a></p>
-            <p class="auth-foot">Noch kein Konto? <a href="<?= e(url('/account/register/')) ?>">Jetzt registrieren</a></p>
-        <?php else: ?>
-            <p class="auth-foot">Noch kein Konto? Einfach mit Microsoft anmelden – das Konto wird dabei erstellt.</p>
-        <?php endif; ?>
+        <p class="auth-foot"><a href="<?= e(url('/account/forgot-password/')) ?>">Passwort vergessen?</a></p>
+        <p class="auth-foot">Noch kein Konto? <a href="<?= e(url('/account/register/')) ?>">Jetzt registrieren</a></p>
     </div>
 </div>
 <?php layout_end();

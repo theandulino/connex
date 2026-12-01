@@ -4,7 +4,8 @@
  *   ?go=login[&next=…]   → off to Microsoft
  *   ?go=link&t=<csrf>    → connect the signed-in account with Microsoft
  *   ?code=…&state=…      → Microsoft sends the browser back here (redirect URI)
- * Without a linked CONNEX account the person then chooses: create a new account or connect an existing one.
+ * Without a linked CONNEX account the person then chooses: create a new account (with a password, so
+ * username + password works too) or connect an existing one.
  */
 require dirname(__DIR__, 2) . '/includes/bootstrap.php';
 
@@ -135,6 +136,12 @@ if (is_post() && input('do') === 'create' && $open && !$sameEmail) {
     } elseif (str_len($class) > 32) {
         $errors[] = 'Die Klasse darf höchstens 32 Zeichen haben.';
     }
+    $password = (string) ($_POST['password'] ?? '');
+    if (strlen($password) < 8) {
+        $errors[] = 'Das Passwort muss mindestens 8 Zeichen lang sein.';
+    } elseif ($password !== (string) ($_POST['password2'] ?? '')) {
+        $errors[] = 'Die Passwörter stimmen nicht überein.';
+    }
     if (empty($_POST['terms'])) {
         $errors[] = 'Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung.';
     }
@@ -148,7 +155,7 @@ if (is_post() && input('do') === 'create' && $open && !$sameEmail) {
             [
                 $v['username'],
                 $pending['email'],
-                password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT),   // nobody knows it: sign-in goes through Microsoft
+                password_hash($password, PASSWORD_DEFAULT),   // sign in with Microsoft or with username + password
                 $v['display_name'],
                 $class,
                 $isFirst ? 'admin' : 'user',
@@ -212,7 +219,7 @@ layout_start('Mit Microsoft anmelden', ['narrow' => true, 'back' => url('/accoun
 
         <?php if ($sameEmail): ?>
             <p>Es gibt schon ein CONNEX-Konto mit dieser Adresse: <strong>@<?= e($sameEmail['username']) ?></strong>.
-                Gib einmal dessen Passwort ein – danach meldest du dich nur noch mit Microsoft an.</p>
+                Gib einmal dessen Passwort ein – danach kannst du dich mit Microsoft oder wie bisher mit Passwort anmelden.</p>
             <form method="post" class="form">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="link">
@@ -248,6 +255,17 @@ layout_start('Mit Microsoft anmelden', ['narrow' => true, 'back' => url('/accoun
                             <?php endif; ?>
                         </div>
                     </div>
+                    <div class="form-row">
+                        <div class="field">
+                            <label for="ms-new-pw">Passwort</label>
+                            <input type="password" id="ms-new-pw" name="password" minlength="8" autocomplete="new-password" required>
+                        </div>
+                        <div class="field">
+                            <label for="ms-new-pw2">Passwort wiederholen</label>
+                            <input type="password" id="ms-new-pw2" name="password2" minlength="8" autocomplete="new-password" required>
+                        </div>
+                    </div>
+                    <p class="hint">Damit kannst du dich auch ohne Microsoft mit Benutzername und Passwort anmelden. Mindestens 8 Zeichen.</p>
                     <label class="check">
                         <input type="checkbox" name="terms" value="1" required>
                         <span>Ich akzeptiere die <a class="text-link" href="<?= e(url('/legal/terms-of-service/')) ?>" target="_blank">Nutzungsbedingungen</a> und habe die <a class="text-link" href="<?= e(url('/legal/datenschutz/')) ?>" target="_blank">Datenschutzerklärung</a> gelesen.</span>
@@ -260,7 +278,7 @@ layout_start('Mit Microsoft anmelden', ['narrow' => true, 'back' => url('/accoun
 
             <details style="margin-top:18px"<?= $errors && input('do') === 'link' ? ' open' : '' ?>>
                 <summary><strong>Ich habe schon ein CONNEX-Konto</strong></summary>
-                <p class="muted small" style="margin:8px 0">Einmal mit Benutzername und Passwort bestätigen – danach meldest du dich mit Microsoft an.</p>
+                <p class="muted small" style="margin:8px 0">Einmal mit Benutzername und Passwort bestätigen – danach geht beides: Microsoft oder Passwort.</p>
                 <form method="post" class="form">
                     <?= csrf_field() ?>
                     <input type="hidden" name="do" value="link">

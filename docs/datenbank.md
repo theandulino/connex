@@ -103,7 +103,7 @@
 | `registration_open` | Admin → Einstellungen | `1`/`0`; die allererste Registrierung geht immer |
 | `registration_code` | Admin → Einstellungen | Schul-Code bei der Registrierung (leer = keiner) |
 | `announcement` | Admin → Einstellungen | Banner oben auf jeder Seite (max. 300 Zeichen); neuer Text → Push „news“ an alle |
-| `login_ms_only` | Admin → Einstellungen | `1` = Anmeldung nur mit Microsoft (Admins behalten Passwort + 2FA) |
+| `register_ms_only` | Admin → Einstellungen | `1` = neue Konten nur über Microsoft (Anmelden mit Passwort geht weiter) |
 | `classes` | Admin → Einstellungen | Klassenliste (eine pro Zeile); leer = Klasse frei eintippbar |
 | `android_package`, `android_sha256` | Admin → Einstellungen → Android-App | Daraus wird `web/.well-known/assetlinks.json` erzeugt |
 | `untis_watch\|<md5>` | `connex-jobs.php` | Klasse wird auf Stundenplan-Änderungen beobachtet seit … |

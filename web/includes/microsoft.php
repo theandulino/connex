@@ -22,10 +22,13 @@ function ms_enabled(): bool
     return (string) config('MS_CLIENT_ID', '') !== '' && (string) config('MS_CLIENT_SECRET', '') !== '';
 }
 
-/** Only Microsoft for everybody (admins keep their password + 2FA as a way in if Microsoft fails). */
-function ms_only(): bool
+/**
+ * New accounts only through Microsoft (= only school addresses get in). Signing in with
+ * username + password keeps working for everybody.
+ */
+function ms_register_only(): bool
 {
-    return ms_enabled() && setting('login_ms_only', '0') === '1';
+    return ms_enabled() && setting('register_ms_only', '0') === '1';
 }
 
 function ms_tenant(): string

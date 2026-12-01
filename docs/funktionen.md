@@ -20,7 +20,7 @@ Die Anleitungen für Nutzer:innen stehen in der App unter **Hilfe** (`/help/`).
 |---|---|---|
 | Registrieren | `/account/register/` | Benutzername 3–24 (a–z 0–9 . _ -), Name 2–64, E-Mail optional, Passwort ≥ 8, Klasse aus der Admin-Liste (oder frei, wenn keine Liste), Schul-Code falls gesetzt, AGB/Datenschutz bestätigen. Kann vom Admin geschlossen werden. **Erstes Konto = Admin** |
 | Anmelden | `/account/login/` | mit Benutzername oder E-Mail; Sperren siehe [architektur.md](architektur.md#sicherheit); `?next=` für die Rückkehr |
-| Mit Microsoft anmelden | `/account/microsoft/` | nur Schulkonten @lbs1.salzburg.at; erstes Mal: neues Konto erstellen oder vorhandenes verbinden. Admin-Schalter „Nur noch mit Microsoft“. Siehe [microsoft-login.md](microsoft-login.md) |
+| Mit Microsoft anmelden | `/account/microsoft/` | nur Schulkonten @lbs1.salzburg.at; zusätzlich zu Benutzername + Passwort; erstes Mal: neues Konto (mit Passwort) erstellen oder vorhandenes verbinden. Admin-Schalter „Neue Konten nur über Microsoft“. Siehe [microsoft-login.md](microsoft-login.md) |
 | Zweiter Schritt | `/account/login/code/` | 6-stelliger Code oder Wiederherstellungscode, 10 min Zeit |
 | Passwort vergessen | `/account/forgot-password/` | Link per E-Mail (nur mit hinterlegter E-Mail), 1 h gültig; ohne E-Mail erzeugt ein Admin den Link |
 | Abmelden | `/account/logout/` | nur POST |
@@ -91,7 +91,7 @@ Zugang nur für Admins **mit eingeschalteter Zwei-Faktor-Anmeldung** (sonst Weit
 |---|---|---|
 | Übersicht | `/home/app/admin/` | Zahlen (Mitglieder, aktiv, Beiträge, Nachrichten, Materialien, Lernräume, offenes Feedback), Version, PHP, Datenbank, Speicherplatz |
 | Benutzer & Moderation | `/home/app/admin/overview/` | Tabs **Benutzer** (suchen, Name/Benutzername/E-Mail/Klasse ändern, Rolle, sperren, löschen, Passwort-Link erzeugen, 2FA zurücksetzen, Microsoft-Verbindung trennen), **Feedback** (erledigt/offen, löschen), **Beiträge** |
-| Einstellungen | `/home/app/admin/settings/` | Ankündigung (Banner + Push an alle), Registrierung offen/zu, Schul-Code, **Anmeldung mit Microsoft** (Status, Redirect-URI, „Nur noch mit Microsoft“), Klassenliste, **Android-App** (Paketname + SHA-256-Fingerabdrücke → `/.well-known/assetlinks.json`) |
+| Einstellungen | `/home/app/admin/settings/` | Ankündigung (Banner + Push an alle), Registrierung offen/zu, Schul-Code, **Anmeldung mit Microsoft** (Status, Redirect-URI, „Neue Konten nur über Microsoft“), Klassenliste, **Android-App** (Paketname + SHA-256-Fingerabdrücke → `/.well-known/assetlinks.json`) |
 
 Admins können sich selbst nicht sperren, löschen oder die Rolle ändern.
 

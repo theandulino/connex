@@ -6,7 +6,7 @@ if (current_user()) {
 }
 
 $regOpen = setting('registration_open', '1') === '1';
-$open = $regOpen && !ms_only();   // only Microsoft: new accounts are created through Microsoft
+$open = $regOpen && !ms_register_only();   // new accounts only through Microsoft (school addresses)
 $needsCode = setting('registration_code') !== '';
 $isFirst = (int) q_val('SELECT COUNT(*) FROM users') === 0;
 $classes = school_classes();   // set by the admin; empty = free text as before
@@ -97,7 +97,7 @@ layout_start('Registrieren', ['narrow' => true, 'back' => url('/account/login/')
             <p class="hint" style="text-align:center;margin-top:8px">Mit deinem Schulkonto @<?= e(implode(', @', ms_allowed_domains())) ?> – ohne neues Passwort.</p>
             <?php if ($open || $isFirst): ?><p class="ms-or"><span>oder mit Passwort</span></p><?php endif; ?>
         <?php endif; ?>
-        <?php if (ms_only() && $regOpen && !$isFirst): ?>
+        <?php if (ms_register_only() && $regOpen && !$isFirst): ?>
         <?php elseif (!$open && !$isFirst): ?>
             <div class="alert">Die Registrierung ist im Moment geschlossen. Bitte wende dich an die Administration.</div>
         <?php else: ?>

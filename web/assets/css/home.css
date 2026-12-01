@@ -5985,14 +5985,3 @@ input::-ms-clear {
   border-top: 1px solid var(--border);
 }
 
-.ms-pw-login {
-  margin-top: 18px;
-}
-
-.ms-pw-login > summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 14px;
-  text-align: center;
-  margin-bottom: 12px;
-}
