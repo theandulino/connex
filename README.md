@@ -104,7 +104,7 @@ Live: **<https://lbs1-salzburg.connex.schule>** — every commit on `main` is in
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Important keys: `APP_URL`, `DB_DRIVER` (`sqlite` / `mysql`), `MAIL_FROM` (password-reset e-mails), `JITSI_URL` (video rooms).
+Copy `.env.example` to `.env`. Important keys: `APP_URL`, `DB_DRIVER` (`sqlite` / `mysql`), `MAIL_FROM` and `SMTP2GO_API_KEY` (password-reset e-mails). All keys: [docs/konfiguration.md](docs/konfiguration.md).
 Admins can set an announcement banner, open/close registration and require a school code under **Bereiche → Administration → Einstellungen**.
 
 ## Project Structure

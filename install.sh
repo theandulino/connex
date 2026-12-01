@@ -47,7 +47,7 @@ EMAIL=""
 DB="sqlite"
 WEBSERVER="nginx"
 DIR="/var/www/connex"
-REPO="https://github.com/theandulino/connex.github.io.git"
+REPO="https://github.com/theandulino/connex.git"
 BRANCH="main"
 SSL="yes"
 PORT="80"
@@ -459,6 +459,15 @@ UNIT
 # Every 10 minutes: if GitHub has a newer version, back up the database, update,
 # check that the site still answers — and roll back automatically if it doesn't.
 setup_autoupdate() {
+    # The repository was renamed (connex.github.io → connex). GitHub redirects the old address,
+    # but an installation should follow the real one.
+    if [ -d "$DIR/.git" ]; then
+        case "$(git -C "$DIR" remote get-url origin 2>/dev/null || true)" in
+            */theandulino/connex.github.io|*/theandulino/connex.github.io.git)
+                git -C "$DIR" remote set-url origin "https://github.com/theandulino/connex.git" \
+                    && ok "Git-Adresse auf github.com/theandulino/connex umgestellt" ;;
+        esac
+    fi
     mkdir -p /etc/connex
     cat > /etc/connex/connex.conf <<CONF
 # CONNEX — written by install.sh, read by connex-autoupdate
@@ -694,7 +703,6 @@ APP_TIMEZONE=Europe/Vienna
 APP_DEBUG=0
 $DB_LINES
 MAIL_FROM=noreply@$DOMAIN
-JITSI_URL=https://meet.jit.si
 ENV
     ok ".env erstellt"
 fi
