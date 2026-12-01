@@ -52,6 +52,7 @@ if (is_post() && input('do') === 'android') {
     } else {
         set_setting('android_package', $package);
         set_setting('android_sha256', implode("\n", $fps));
+        admin_log('android', null, $package . ' · ' . count($fps) . ' Fingerabdrücke');
         flash('success', $fps ? 'Android-Verknüpfung gespeichert – ' . count($fps) . ' Fingerabdruck' . (count($fps) > 1 ? 'e' : '') . ' veröffentlicht.' : 'Android-Verknüpfung entfernt.');
     }
     redirect(url('/home/app/admin/settings/') . '#android');
@@ -79,6 +80,7 @@ if (is_post()) {
         if (ms_enabled()) {
             set_setting('register_ms_only', empty($_POST['register_ms_only']) ? '0' : '1');
         }
+        admin_log('settings', null, 'Registrierung ' . (empty($_POST['registration_open']) ? 'zu' : 'offen') . ($announcement !== '' ? ' · Ankündigung: ' . str_cut($announcement, 120) : ''));
         flash('success', 'Einstellungen gespeichert.');
     }
     redirect(url('/home/app/admin/settings/'));

@@ -6,9 +6,9 @@
  */
 
 /** Columns that link a row to a person. */
-const EXPORT_USER_COLUMNS = ['user_id', 'sender_id', 'recipient_id', 'owner_id', 'created_by', 'requester_id', 'addressee_id', 'updated_by', 'pinned_by'];
+const EXPORT_USER_COLUMNS = ['user_id', 'sender_id', 'recipient_id', 'owner_id', 'created_by', 'requester_id', 'addressee_id', 'updated_by', 'pinned_by', 'reporter_id'];
 /** Tables without personal content worth exporting (security tokens, counters, internal state). */
-const EXPORT_SKIP_TABLES = ['password_resets', 'rate_hits', 'live_revs', 'settings'];
+const EXPORT_SKIP_TABLES = ['password_resets', 'rate_hits', 'live_revs', 'settings', 'admin_log', 'class_courses', 'courses'];
 /** Secrets that never leave the server, not even to their owner. */
 const EXPORT_HIDDEN_COLUMNS = ['password_hash', 'p256dh', 'auth', 'endpoint', 'endpoint_hash', 'invite_hash', 'token_hash', 'totp_secret', 'totp_recovery', 'totp_last'];
 

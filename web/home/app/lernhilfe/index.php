@@ -41,8 +41,8 @@ if (is_post()) {
     } else {
         $slug = 'CONNEX-LBS1-' . bin2hex(random_bytes(6));
         q_exec(
-            'INSERT INTO help_rooms (user_id, kind, subject, title, description, room_slug, starts_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$meId, $kind, $subject, $title, $desc, $slug, $startsAt, time()]
+            'INSERT INTO help_rooms (user_id, kind, subject, title, description, room_slug, starts_at, created_at, course_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$meId, $kind, $subject, $title, $desc, $slug, $startsAt, time(), course_for_new($me)]
         );
         flash('success', 'Lernraum erstellt.');
         redirect(url('/home/app/lernhilfe/'));
@@ -54,11 +54,12 @@ if (is_post()) {
 q_exec('DELETE FROM help_rooms WHERE live_count = 0 AND ((starts_at IS NOT NULL AND starts_at < ?) OR (starts_at IS NULL AND created_at < ?))', [time() - 86400, time() - 86400 * 14]);
 
 $filter = input('k');
-$where = in_array($filter, ['offer', 'request'], true) ? 'WHERE h.kind = ?' : '';
+[$cw, $cp] = course_filter('h.course_id');   // Lehrgänge
+$where = 'WHERE ' . $cw . (in_array($filter, ['offer', 'request'], true) ? ' AND h.kind = ?' : '');
 $rooms = q_all(
     "SELECT h.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, u.last_seen FROM help_rooms h JOIN users u ON u.id = h.user_id $where
      ORDER BY CASE WHEN h.live_count > 0 THEN 0 ELSE 1 END, h.live_since DESC, CASE WHEN h.starts_at IS NULL THEN 1 ELSE 0 END, h.starts_at, h.id DESC LIMIT 60",
-    $where ? [$filter] : []
+    in_array($filter, ['offer', 'request'], true) ? array_merge($cp, [$filter]) : $cp
 );
 
 layout_start('Lernhilfe', [
@@ -111,6 +112,7 @@ layout_start('Lernhilfe', [
     <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
     <form method="post" class="form">
         <?= csrf_field() ?>
+        <?= course_select_field($me) ?>
         <div class="segmented">
             <label><input type="radio" name="kind" value="offer" checked><span>🙋 Ich biete Hilfe</span></label>
             <label><input type="radio" name="kind" value="request"><span>❓ Ich suche Hilfe</span></label>

@@ -24,6 +24,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li><strong>Nutzung:</strong> Zeitpunkt der letzten Aktivität (für die „online“-Anzeige).</li>
         <li><strong>Benachrichtigungen:</strong> die Push-Adresse deines Geräts und welche Benachrichtigungen du ausgeschaltet hast.</li>
         <li><strong>Feedback:</strong> Inhalt deiner Nachricht und optional deine Kontaktangabe.</li>
+        <li><strong>Meldungen:</strong> Wenn du einen Inhalt meldest: was du gemeldet hast, den Grund, deine Anmerkung und wann. Wer gemeldet hat, sehen nur die Admins – nicht die gemeldete Person.</li>
         <li><strong>Schutz vor Missbrauch:</strong> Um z. B. zu viele Anmeldeversuche zu bremsen, speichern wir einen gekürzten, nicht umkehrbaren Hash deiner IP-Adresse für höchstens 24 Stunden.</li>
         <li><strong>Server-Logs:</strong> Der Webserver protokolliert technisch bedingt IP-Adresse, Zeitpunkt, aufgerufene Seite und Browser-Kennung.</li>
     </ul>
@@ -61,7 +62,8 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li>Umfragen sind anonym: Angezeigt wird nur, wie viele Stimmen eine Antwort hat, nicht wer wie abgestimmt hat.</li>
         <li><strong>Chats:</strong> Einzelchats sehen nur du und die Person, mit der du schreibst. Nachrichten in Gruppen und im Klassenchat sehen alle Mitglieder der Gruppe bzw. Klasse. In die Lehrkräfte-Gruppe kommen nur Lehrkräfte und Admins.</li>
         <li><strong>Arbeitsblätter:</strong> Deine Antworten und deine Abgabe sehen die Lehrkraft, die das Arbeitsblatt erstellt hat, und Admins.</li>
-        <li>Admins können Konten verwalten (z. B. Name, Klasse oder Rolle korrigieren) und gemeldete Inhalte entfernen, lesen aber keine privaten Chats in der Oberfläche.</li>
+        <li>Lehrgänge: Die LBS1 unterrichtet in Lehrgängen. Jede Klasse gehört zu einem Lehrgang. Sind die Lehrgänge getrennt, sehen Schüler:innen Personen, Beiträge, Kommentare, Chats, Schwarzes Brett, Lernhilfe, Lernmaterial und Schultermine nur aus ihrem eigenen Lehrgang (und von Lehrkräften). Lehrkräfte und Admins sehen alle Lehrgänge.</li>
+        <li>Admins können Konten verwalten (z. B. Name, Klasse oder Rolle korrigieren) und gemeldete Inhalte entfernen, lesen aber keine privaten Chats in der Oberfläche. Wird eine Chat-Nachricht gemeldet, sehen sie nur diese eine Nachricht. Was Admins in der Verwaltung ändern (z. B. Rolle, Sperre, Löschung), wird mit Zeitpunkt in einem Protokoll festgehalten, das nur Admins sehen.</li>
         <li>Lernhilfe-Videocalls laufen direkt in CONNEX: Bild und Ton gehen verschlüsselt (WebRTC) direkt zwischen den Geräten der Teilnehmenden und werden nicht aufgezeichnet. Wenn ein Netzwerk keine direkte Verbindung erlaubt, leitet unser eigener Server die verschlüsselten Daten weiter (TURN), ohne sie lesen zu können. CONNEX speichert nur, wie viele Personen gerade im Call sind; der Raum wird 10 Sekunden nach dem Ende gelöscht.</li>
         <li>Anmeldung mit Microsoft: Wenn du „Mit Microsoft anmelden“ wählst, meldest du dich direkt bei Microsoft mit deinem Schulkonto an (Microsoft Entra ID, betrieben von Microsoft für den Schulträger). Microsoft teilt CONNEX danach nur deinen Namen, deine Schul-E-Mail-Adresse und eine eindeutige Kennung deines Kontos mit. Dein Microsoft-Passwort sieht CONNEX nie. CONNEX liest keine weiteren Daten aus deinem Microsoft-Konto (keine E-Mails, Dateien oder Kontakte). Für die Anmeldung bei Microsoft gelten die Datenschutzbestimmungen von Microsoft und deiner Schule.</li>
         <li>Schulbücher öffnen sich auf <a href="https://digi4school.at" target="_blank" rel="noopener">digi4school.at</a> (externer Dienst der österreichischen Schulbuchverlage). CONNEX speichert nur Buchtitel und Links, nie deine digi4school-Zugangsdaten. Auf digi4school gelten deren Datenschutzbestimmungen.</li>
@@ -89,6 +91,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li>Der IP-Hash zum Schutz vor Missbrauch wird nach höchstens 24 Stunden gelöscht.</li>
         <li>Hinweise auf geänderte Stunden aus WebUntis werden 3 Tage nach der Stunde gelöscht.</li>
         <li>Feedback wird gelöscht, sobald es bearbeitet ist und nicht mehr gebraucht wird.</li>
+        <li>Erledigte Meldungen werden nach 180 Tagen gelöscht, Einträge im Admin-Protokoll nach einem Jahr.</li>
     </ul>
 
     <h2>8. Deine Rechte</h2>

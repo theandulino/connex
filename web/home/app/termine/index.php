@@ -45,6 +45,12 @@ if (is_post()) {
     if ($do === 'add') {
         $kind = input('kind');
         $target = $teacher ? input('target', $class) : $myClass;
+        // "@2" = whole Lehrgang 2 (teachers); '' = whole school
+        $evCourse = $teacher ? 0 : user_course($me);
+        if ($teacher && preg_match('/^@(\d+)$/', $target, $mm) && course_by_id((int) $mm[1])) {
+            $evCourse = (int) $mm[1];
+            $target = '';
+        }
         $title = input('title');
         $desc = input('description');
         $date = input('date');
@@ -71,8 +77,8 @@ if (is_post()) {
             $error = 'Du hast heute schon sehr viele Termine eingetragen.';
         } else {
             q_exec(
-                'INSERT INTO events (class_name, kind, title, description, starts_at, all_day, created_by, created_at, reminded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$target, $kind, $title, $desc === '' ? null : $desc, $ts, $time === '' ? 1 : 0, $meId, time(), $ts < strtotime('tomorrow') ? 1 : 0]
+                'INSERT INTO events (class_name, kind, title, description, starts_at, all_day, created_by, created_at, reminded, course_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$target, $kind, $title, $desc === '' ? null : $desc, $ts, $time === '' ? 1 : 0, $meId, time(), $ts < strtotime('tomorrow') ? 1 : 0, $target === '' ? $evCourse : user_course($me)]
             );
             $ev = q_one('SELECT * FROM events WHERE id = ?', [db_last_id()]);
             [$label, $emoji] = event_kind($kind);
@@ -81,7 +87,7 @@ if (is_post()) {
             if ($teacher || $target === '') {
                 push_queue(array_diff(event_audience($ev), [$meId]), 'termine', [
                     'title' => "$emoji $label: $title",
-                    'body' => event_when($ev) . ($target !== '' ? " · Klasse $target" : ' · ganze Schule'),
+                    'body' => event_when($ev) . ($target !== '' ? " · Klasse $target" : ($evCourse > 0 ? ' · ' . course_name($evCourse) : ' · ganze Schule')),
                     'url' => url('/home/app/termine/'),
                     'tag' => 'event-' . $ev['id'],
                 ]);
@@ -146,7 +152,7 @@ layout_start('Termine', [
             <span class="event-emoji" aria-hidden="true"><?= $emoji ?></span>
             <div class="grow">
                 <div class="title"><?= e($ev['title']) ?></div>
-                <div class="sub"><?= e($label) ?><?= (int) $ev['all_day'] ? '' : ' · ' . e(date('H:i', (int) $ev['starts_at'])) . ' Uhr' ?> · <?= $ev['class_name'] === '' ? 'ganze Schule' : 'Klasse ' . e($ev['class_name']) ?><?= $ev['display_name'] ? ' · von ' . e($ev['display_name']) : '' ?></div>
+                <div class="sub"><?= e($label) ?><?= (int) $ev['all_day'] ? '' : ' · ' . e(date('H:i', (int) $ev['starts_at'])) . ' Uhr' ?> · <?= $ev['class_name'] === '' ? ((int) $ev['course_id'] > 0 ? e(course_name((int) $ev['course_id'])) : 'ganze Schule') : 'Klasse ' . e($ev['class_name']) ?><?= $ev['display_name'] ? ' · von ' . e($ev['display_name']) : '' ?></div>
                 <?php if (!empty($ev['description'])): ?><div class="event-desc"><?= rich_text($ev['description']) ?></div><?php endif; ?>
             </div>
             <?php if ($checkable): ?>
@@ -184,7 +190,8 @@ layout_start('Termine', [
             <div class="field">
                 <label for="ev-target">Für</label>
                 <select id="ev-target" name="target">
-                    <option value="">Ganze Schule</option>
+                    <option value="">Ganze Schule<?= courses_enabled() ? ' (alle Lehrgänge)' : '' ?></option>
+                    <?php if (courses_enabled()): foreach (courses() as $co): ?><option value="@<?= $co['id'] ?>"><?= e($co['name']) ?> (ganzer Lehrgang)</option><?php endforeach; endif; ?>
                     <?php foreach ($classes as $c): ?><option value="<?= e($c) ?>" <?= $c === $class ? 'selected' : '' ?>>Klasse <?= e($c) ?></option><?php endforeach; ?>
                 </select>
             </div>

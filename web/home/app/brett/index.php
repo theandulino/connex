@@ -27,6 +27,7 @@ if (is_post()) {
     live_topic('board');
     $do = input('do');
     $item = $itemId ? q_one('SELECT * FROM board_items WHERE id = ?', [$itemId]) : null;
+    $item = $item && course_visible((int) $item['course_id']) ? $item : null;   // Lehrgänge
     $own = $item && ((int) $item['user_id'] === $meId || is_admin($me));
 
     if ($do === 'delete' && $own) {
@@ -91,8 +92,8 @@ if (is_post()) {
                 $error = $img;
             } else {
                 q_exec(
-                    'INSERT INTO board_items (user_id, kind, title, body, price, place, ride_at, stored_name, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                    [$meId, $kind, $title, $body === '' ? null : $body, $price, $place, $rideAt ?: null, $img['stored'] ?? null, $img['width'] ?? 0, $img['height'] ?? 0, time()]
+                    'INSERT INTO board_items (user_id, kind, title, body, price, place, ride_at, stored_name, width, height, created_at, course_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [$meId, $kind, $title, $body === '' ? null : $body, $price, $place, $rideAt ?: null, $img['stored'] ?? null, $img['width'] ?? 0, $img['height'] ?? 0, time(), course_for_new($me)]
                 );
                 flash('success', 'Eintrag veröffentlicht.');
                 redirect(url('/home/app/brett/', ['id' => db_last_id()]));
@@ -119,7 +120,7 @@ $meta = function (array $it): string {
 /* ---------- one entry ---------- */
 if ($itemId && !is_post()) {
     $it = q_one('SELECT b.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, u.last_seen, u.class_name FROM board_items b JOIN users u ON u.id = b.user_id WHERE b.id = ?', [$itemId]);
-    if (!$it) {
+    if (!$it || !course_visible((int) $it['course_id'])) {
         flash('error', 'Diesen Eintrag gibt es nicht mehr.');
         redirect($base);
     }
@@ -140,6 +141,7 @@ if ($itemId && !is_post()) {
         <?php endif; ?>
         <?php if (!empty($it['body'])): ?><div class="post-body"><?= rich_text($it['body']) ?></div><?php endif; ?>
         <a href="<?= e(profile_url($it)) ?>" style="display:flex;gap:10px;align-items:center;margin-top:14px"><?= avatar($it, 'sm') ?><span><strong><?= e($it['display_name']) ?></strong> <?= role_badge($it) ?><br><span class="muted small"><?= $it['class_name'] !== '' ? 'Klasse ' . e($it['class_name']) . ' · ' : '' ?><?= e(time_ago((int) $it['created_at'])) ?></span></span></a>
+        <?php if ((int) $it['user_id'] !== $meId): ?><p class="small" style="margin-top:10px"><?= report_link_html('board', (int) $it['id'], url('/home/app/brett/', ['id' => $it['id']])) ?> <?= course_badge((int) $it['course_id']) ?></p><?php endif; ?>
         <?php if ($own): ?>
             <div style="display:flex;gap:8px;margin-top:14px">
                 <form method="post" action="<?= e(url('/home/app/brett/', ['id' => $it['id']])) ?>" style="flex:1"><?= csrf_field() ?><input type="hidden" name="do" value="done"><button class="btn btn-secondary btn-block"><?= icon('check') ?> <?= (int) $it['done'] ? 'Wieder aktiv' : 'Als erledigt markieren' ?></button></form>
@@ -190,10 +192,11 @@ if (isset(BOARD_KINDS[$filter])) {
 // Car pools that already left are gone from the list.
 $where .= ' AND (b.ride_at IS NULL OR b.ride_at > ?)';
 $params[] = time() - 3600;
+[$cw, $cp] = course_filter('b.course_id');   // Lehrgänge
 $items = q_all(
     "SELECT b.*, u.username, u.display_name, (SELECT COUNT(*) FROM board_replies r WHERE r.item_id = b.id) AS replies
-     FROM board_items b JOIN users u ON u.id = b.user_id WHERE u.banned = 0 AND $where ORDER BY b.id DESC LIMIT 80",
-    $params
+     FROM board_items b JOIN users u ON u.id = b.user_id WHERE u.banned = 0 AND $where AND $cw ORDER BY b.id DESC LIMIT 80",
+    array_merge($params, $cp)
 );
 
 layout_start('Schwarzes Brett', [
@@ -239,6 +242,7 @@ layout_start('Schwarzes Brett', [
     <form method="post" class="form" enctype="multipart/form-data" data-board-form>
         <?= csrf_field() ?>
         <input type="hidden" name="do" value="add">
+        <?= course_select_field($me) ?>
         <div class="field">
             <span class="label">Worum geht's?</span>
             <div class="chips wrap" role="radiogroup">

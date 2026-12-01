@@ -89,11 +89,24 @@ Zugang nur für Admins **mit eingeschalteter Zwei-Faktor-Anmeldung** (sonst Weit
 
 | Seite | URL | Inhalt |
 |---|---|---|
-| Übersicht | `/home/app/admin/` | Zahlen (Mitglieder, aktiv, Beiträge, Nachrichten, Materialien, Lernräume, offenes Feedback), Version, PHP, Datenbank, Speicherplatz |
-| Benutzer & Moderation | `/home/app/admin/overview/` | Tabs **Benutzer** (suchen, Name/Benutzername/E-Mail/Klasse ändern, Rolle, sperren, löschen, Passwort-Link erzeugen, 2FA zurücksetzen, Microsoft-Verbindung trennen), **Feedback** (erledigt/offen, löschen), **Beiträge** |
+| Übersicht | `/home/app/admin/` | Zahlen (Mitglieder, aktiv, Beiträge, Nachrichten, Materialien, Lernräume, offene Meldungen, offenes Feedback), Version, PHP, Datenbank, Speicherplatz |
+| Benutzer & Moderation | `/home/app/admin/overview/` | Tabs **Benutzer** (suchen, nach Lehrgang filtern, Name/Benutzername/E-Mail/Klasse ändern, Rolle, sperren, löschen, Passwort-Link erzeugen, 2FA zurücksetzen, Microsoft-Verbindung trennen; **mehrere auswählen** → Rolle, Klasse/Lehrgang, sperren, entsperren, löschen), **Meldungen** (gemeldete Inhalte entfernen oder ignorieren), **Feedback** (erledigt/offen, löschen), **Beiträge**, **Protokoll** (wer hat wann was geändert, 1 Jahr) |
+| Lehrgänge | `/home/app/admin/lehrgaenge/` | Termine der 4 Lehrgänge, Klassen zuordnen, Trennung an/aus, bestehende Inhalte zuordnen – siehe [lehrgaenge.md](lehrgaenge.md) |
+| Statistik & Export | `/home/app/admin/statistik/` | Schüler:innen, aktive und neue pro Lehrgang und Klasse, Inhalte der letzten 30 Tage; **Benutzerliste als CSV** (Excel, `;`) |
 | Einstellungen | `/home/app/admin/settings/` | Ankündigung (Banner + Push an alle), Registrierung offen/zu, Schul-Code, **Anmeldung mit Microsoft** (Status, Redirect-URI, „Neue Konten nur über Microsoft“), Klassenliste, **Android-App** (Paketname + SHA-256-Fingerabdrücke → `/.well-known/assetlinks.json`) |
 
-Admins können sich selbst nicht sperren, löschen oder die Rolle ändern.
+Admins können sich selbst nicht sperren, löschen oder die Rolle ändern (auch nicht über die Mehrfachauswahl).
+
+## Melden
+
+An Beiträgen, Kommentaren, Brett-Einträgen, Lernmaterial („melden“) und Chat-Nachrichten (lange drücken → ⚑) können alle
+Mitglieder Inhalte melden: Grund + optionale Anmerkung, `/account/report/`. Die Meldung sehen nur Admins (mit Melder:in),
+die gemeldete Person erfährt es nicht. Mehrere Meldungen zum selben Inhalt werden zusammen angezeigt und erledigt.
+Bei Chat-Nachrichten sieht der Admin nur die gemeldete Nachricht, nicht den Chat. Erledigte Meldungen werden nach 180 Tagen gelöscht.
+
+## Lehrgänge
+
+Siehe [lehrgaenge.md](lehrgaenge.md): Mit eingeschalteter Trennung sehen Schüler:innen nur Personen und Inhalte ihres Lehrgangs.
 
 ## App (PWA)
 

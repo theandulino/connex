@@ -80,13 +80,14 @@ if (is_post()) {
                 delete_image_file(IMAGE_DIR, $img['stored']);
             }
         } else {
-            $materialId = db_tx(function () use ($meId, $form, $doc, $savedImages, $bookId, $bookPage) {
+            $course = course_for_new($me);
+            $materialId = db_tx(function () use ($meId, $form, $doc, $savedImages, $bookId, $bookPage, $course) {
                 q_exec(
-                    'INSERT INTO materials (user_id, title, description, subject, class_name, stored_name, original_name, mime, size, created_at, book_id, book_page)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO materials (user_id, title, description, subject, class_name, stored_name, original_name, mime, size, created_at, book_id, book_page, course_id)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [$meId, $form['title'], $form['description'], $form['subject'], $form['class_name'],
                      $doc['stored'] ?? '', $doc['original'] ?? '', $doc['mime'] ?? '',
-                     ($doc['size'] ?? 0) + array_sum(array_column($savedImages, 'size')), time(), $bookId, $bookPage]
+                     ($doc['size'] ?? 0) + array_sum(array_column($savedImages, 'size')), time(), $bookId, $bookPage, $course]
                 );
                 $id = db_last_id();
                 foreach ($savedImages as $sort => $img) {
@@ -110,6 +111,7 @@ if ($id > 0) {
         'SELECT m.*, u.username, u.display_name, u.avatar_color, u.avatar, u.role, u.last_seen FROM materials m JOIN users u ON u.id = m.user_id WHERE m.id = ?',
         [$id]
     );
+    $m = $m && course_visible((int) $m['course_id']) ? $m : null;   // Lehrgänge
     layout_start($m['title'] ?? 'Material', ['active' => 'apps', 'back' => url('/home/app/assets/'), 'narrow' => true, 'topics' => ['materials']]);
     if (!$m) {
         echo empty_state('file', 'Material nicht gefunden', 'Vielleicht wurde es gelöscht.');
@@ -159,6 +161,7 @@ if ($id > 0) {
             <?= avatar($m) ?><span style="flex:1"><span class="muted small">Geteilt von</span><br><strong><?= e($m['display_name']) ?></strong> <?= role_badge($m) ?></span>
             <span class="muted small"><?= e(date('d.m.Y', (int) $m['created_at'])) ?></span>
         </a>
+        <?php if ((int) $m['user_id'] !== $meId): ?><p class="small" style="text-align:center"><?= report_link_html('material', (int) $m['id'], url('/home/app/assets/', ['id' => $m['id']])) ?> <?= course_badge((int) $m['course_id']) ?></p><?php endif; ?>
         <?php if ((int) $m['user_id'] === $meId || is_admin($me)): ?>
             <form method="post" data-confirm="Material endgültig löschen?"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $m['id'] ?>">
                 <button class="btn btn-danger btn-block"><?= icon('trash') ?> Löschen</button></form>
@@ -199,6 +202,9 @@ if ($filterBook) {
     $params[] = (int) $filterBook['id'];
 }
 $myBooks = books_for($me);
+[$cw, $cp] = course_filter('m.course_id');   // Lehrgänge
+$where[] = $cw;
+$params = array_merge($params, $cp);
 $materials = q_all(
     'SELECT ' . MATERIAL_LIST_COLUMNS . ' FROM materials m JOIN users u ON u.id = m.user_id WHERE ' . implode(' AND ', $where) . ' ORDER BY m.id DESC LIMIT 100',
     $params
@@ -268,6 +274,7 @@ layout_start('Lernmaterial', [
             </div>
             <div class="field"><label for="file">Datei <span class="muted">(optional, wenn Fotos gewählt)</span></label><input type="file" id="file" name="file" accept=".<?= e(implode(',.', array_keys(MATERIAL_TYPES))) ?>">
                 <p class="hint">Max. <?= e(format_bytes(max_upload_bytes())) ?> · PDF, Office, OpenDocument, Bilder, Text, ZIP</p></div>
+            <?= course_select_field($me) ?>
             <div class="field"><label for="title">Titel</label><input type="text" id="title" name="title" value="<?= e($form['title']) ?>" maxlength="160" required placeholder="z. B. Zusammenfassung Ohmsches Gesetz"></div>
             <div class="form-row">
                 <div class="field"><label for="subject">Fach</label><input type="text" id="subject" name="subject" value="<?= e($form['subject']) ?>" maxlength="64" list="subjects"></div>

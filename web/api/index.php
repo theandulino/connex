@@ -262,7 +262,7 @@ switch ($action) {
             json_out(['ok' => false, 'error' => 'POST erforderlich.'], 405);
         }
         $postId = input_int('post');
-        if (!q_val('SELECT id FROM posts WHERE id = ?', [$postId])) {
+        if (!post_visible($postId)) {
             json_out(['ok' => false, 'error' => 'Beitrag nicht gefunden.'], 404);
         }
         $removed = q_exec('DELETE FROM post_likes WHERE post_id = ? AND user_id = ?', [$postId, $meId]);
@@ -299,7 +299,7 @@ switch ($action) {
         $postId = input_int('post');
         $opt = q_one('SELECT * FROM poll_options WHERE id = ? AND post_id = ?', [input_int('option'), $postId]);
         $poll = q_one('SELECT * FROM polls WHERE post_id = ?', [$postId]);
-        if (!$opt || !$poll) {
+        if (!$opt || !$poll || !post_visible($postId)) {
             json_out(['ok' => false, 'error' => 'Diese Umfrage gibt es nicht mehr.'], 404);
         }
         // Tapping your answer again takes it back; with one answer only, a new choice replaces the old one.
@@ -320,7 +320,7 @@ switch ($action) {
     case 'download':
         $file = q_one('SELECT * FROM materials WHERE id = ?', [(int) ($_GET['id'] ?? 0)]);
         $path = $file ? UPLOAD_DIR . '/' . basename($file['stored_name']) : '';
-        if (!$file || !is_file($path)) {
+        if (!$file || !is_file($path) || !course_visible((int) $file['course_id'])) {
             http_response_code(404);
             header('Content-Type: text/plain; charset=utf-8');
             exit('Datei nicht gefunden.');
@@ -352,8 +352,18 @@ switch ($action) {
             'ws' => 'worksheet_pages',
             default => 'material_images',
         };
-        $img = q_one("SELECT stored_name FROM $table WHERE id = ?", [(int) ($_GET['id'] ?? 0)]);
-        if (!$img || !preg_match(IMAGE_NAME_RE, $img['stored_name'])) {
+        $img = q_one("SELECT * FROM $table WHERE id = ?", [(int) ($_GET['id'] ?? 0)]);
+        if (!$img || !preg_match(IMAGE_NAME_RE, (string) $img['stored_name'])) {
+            serve_not_found();
+        }
+        // Lehrgänge: photos of posts, Brett entries and materials only for those who see them
+        $course = match ($table) {
+            'post_images' => q_val('SELECT course_id FROM posts WHERE id = ?', [$img['post_id']]),
+            'board_items' => $img['course_id'],
+            'material_images' => q_val('SELECT course_id FROM materials WHERE id = ?', [$img['material_id']]),
+            default => 0,
+        };
+        if (!course_visible((int) $course)) {
             serve_not_found();
         }
         $name = $img['stored_name'];

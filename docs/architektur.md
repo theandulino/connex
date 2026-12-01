@@ -60,6 +60,13 @@ Hilfsfunktionen: `is_admin()`, `is_teacher()` (Lehrkraft **oder** Admin), `requi
 | Logout | nur per POST; `Clear-Site-Data: "cache"` löscht offline gespeicherte Seiten (geteilte Schul-PCs) | `auth.php` |
 | Sperren | gesperrte Konten werden bei jeder Anfrage abgemeldet | `auth.php` |
 
+## Lehrgänge
+
+Inhalte bekommen beim Erstellen den Lehrgang ihrer Verfasser:in (`course_id`), Personen haben den Lehrgang ihrer Klasse.
+Alle Listen filtern mit `course_filter()` / `course_people_filter()`, Einzelzugriffe (Beitrag öffnen, liken, kommentieren,
+Datei/Foto laden, Profil, Chat) prüfen `course_visible()` / `users_meet()`. Lehrkräfte und Admins sind nie gefiltert.
+Details: [lehrgaenge.md](lehrgaenge.md).
+
 ## Live-Updates
 
 Ziel: Neue Beiträge, Likes, Chat-Nachrichten usw. erscheinen sofort bei allen, ohne Neuladen.

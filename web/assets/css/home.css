@@ -5985,3 +5985,66 @@ input::-ms-clear {
   border-top: 1px solid var(--border);
 }
 
+
+/* ---------- Lehrgänge, reports ---------- */
+.course-badge {
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+.post-report {
+  order: 9;
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.report-link {
+  color: var(--muted);
+  font-size: inherit;
+}
+
+.report-link:hover {
+  color: var(--danger);
+}
+
+.report-quote {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.bulk-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.bulk-bar select {
+  width: auto;
+}
+
+.course-box {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px 4px;
+  margin: 12px 0 0;
+}
+
+.course-box legend {
+  padding: 0 6px;
+  font-weight: 700;
+  font-size: 14px;
+}

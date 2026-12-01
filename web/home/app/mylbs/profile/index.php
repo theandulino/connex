@@ -4,7 +4,7 @@ require dirname(__DIR__, 4) . '/includes/bootstrap.php';
 $me = require_login();
 $user = input('u') !== '' ? find_user(input('u')) : $me;
 
-if (!$user) {
+if (!$user || !users_meet($me, $user)) {   // other Lehrgang: not visible
     http_response_code(404);
     layout_start('Profil', ['active' => 'me', 'back' => url('/home/')]);
     echo empty_state('user', 'Profil nicht gefunden', 'Diese Person gibt es nicht (mehr).', '<a class="btn" href="' . e(url('/home/')) . '">Zum Feed</a>');

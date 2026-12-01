@@ -220,7 +220,7 @@ if ($withName !== '' || $groupId) {
         $headAvatar = '<span class="group-avatar">' . icon('group') . '</span>';
     } else {
         $other = find_user($withName);
-        if (!$other) {
+        if (!$other || !users_meet($me, $other)) {   // other Lehrgang: not reachable
             flash('error', 'Diese Person gibt es nicht.');
             redirect($chatUrl);
         }
@@ -357,6 +357,9 @@ $rows = [];
 if ($ids) {
     $in = implode(',', array_fill(0, count($ids), '?'));
     foreach (q_all("SELECT * FROM users WHERE banned = 0 AND id IN ($in)", array_values($ids)) as $u) {
+        if (!users_meet($me, $u)) {
+            continue;   // Lehrgänge are kept apart
+        }
         $m = $lastBy[(int) $u['id']] ?? null;
         $rows[] = ['type' => 'd', 'user' => $u, 'last' => $m, 'unread' => $unreadBy[(int) $u['id']] ?? 0, 'ts' => $m ? (int) $m['created_at'] : 0, 'name' => $u['display_name']];
     }
