@@ -3,6 +3,19 @@
 Alle Versionen von CONNEX. Die neueste steht oben. In der App: **Hilfe → Was ist neu** (`/help/neu/`).
 Die Versionsnummer steht in `web/includes/bootstrap.php` (`APP_VERSION`) und `web/sw.js` – siehe [docs/entwicklung.md](docs/entwicklung.md#versionsnummer).
 
+## 2.3.0 – 01.12.2026
+
+- **Verwarnen und Sperren mit Grund:** Admins können verwarnen oder sperren – mit Grund (z. B. unangebrachte Chat-Nachricht,
+  Beitrag, Benutzername, Profilbild, Mobbing, Spam) und einer Nachricht. Sperren gehen für 1, 3, 7 oder 30 Tage oder dauerhaft
+  und enden automatisch.
+- **Hinweis beim Öffnen der App:** Wer verwarnt wurde, sieht beim nächsten Öffnen ein Fenster mit Grund, Nachricht und
+  worum es geht – z. B. welche Nachricht in welchem Chat. Alle Verwarnungen stehen unter MyLBS → Einstellungen.
+- Gesperrte Personen sehen beim Anmelden, warum und bis wann sie gesperrt sind.
+- **Profil melden:** unangebrachte Namen, Benutzernamen oder Profilbilder können gemeldet werden.
+- Aus einer Meldung direkt verwarnen oder sperren – der gemeldete Inhalt wird dabei angezeigt und kann gleich entfernt werden.
+- Private Nachrichten melden: im Chat lange auf die Nachricht drücken → ⚑ (jetzt auch in der Hilfe erklärt).
+- Datenbank v22.
+
 ## 2.2.1 – 01.12.2026
 
 - **Was ist neu:** Dieser Changelog ist jetzt auch in der App zu sehen (Hilfe → Was ist neu, Administration → Übersicht).

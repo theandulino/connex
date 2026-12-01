@@ -24,6 +24,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li><strong>Nutzung:</strong> Zeitpunkt der letzten Aktivität (für die „online“-Anzeige).</li>
         <li><strong>Benachrichtigungen:</strong> die Push-Adresse deines Geräts und welche Benachrichtigungen du ausgeschaltet hast.</li>
         <li><strong>Feedback:</strong> Inhalt deiner Nachricht und optional deine Kontaktangabe.</li>
+        <li><strong>Verwarnungen und Sperren:</strong> Wenn die Administration dich verwarnt oder sperrt: Grund, ihre Nachricht an dich, Dauer der Sperre und – falls es um einen Inhalt geht – eine kurze Kopie davon (z. B. die betroffene Chat-Nachricht), damit du siehst, worum es geht, auch wenn der Inhalt gelöscht wurde.</li>
         <li><strong>Meldungen:</strong> Wenn du einen Inhalt meldest: was du gemeldet hast, den Grund, deine Anmerkung und wann. Wer gemeldet hat, sehen nur die Admins – nicht die gemeldete Person.</li>
         <li><strong>Schutz vor Missbrauch:</strong> Um z. B. zu viele Anmeldeversuche zu bremsen, speichern wir einen gekürzten, nicht umkehrbaren Hash deiner IP-Adresse für höchstens 24 Stunden.</li>
         <li><strong>Server-Logs:</strong> Der Webserver protokolliert technisch bedingt IP-Adresse, Zeitpunkt, aufgerufene Seite und Browser-Kennung.</li>
@@ -91,7 +92,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li>Der IP-Hash zum Schutz vor Missbrauch wird nach höchstens 24 Stunden gelöscht.</li>
         <li>Hinweise auf geänderte Stunden aus WebUntis werden 3 Tage nach der Stunde gelöscht.</li>
         <li>Feedback wird gelöscht, sobald es bearbeitet ist und nicht mehr gebraucht wird.</li>
-        <li>Erledigte Meldungen werden nach 180 Tagen gelöscht, Einträge im Admin-Protokoll nach einem Jahr.</li>
+        <li>Erledigte Meldungen werden nach 180 Tagen gelöscht, Einträge im Admin-Protokoll und Verwarnungen nach einem Jahr. Sperren bleiben gespeichert, solange das Konto besteht.</li>
     </ul>
 
     <h2>8. Deine Rechte</h2>

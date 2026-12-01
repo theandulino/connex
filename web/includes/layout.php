@@ -151,6 +151,8 @@ function layout_start(string $title, array $o = []): void
     <?php endforeach; ?>
 </div>
 
+<?php if ($user && !is_live_request()): ?><?= sanction_popup_html($user) ?><?php endif; ?>
+
 <main id="main" class="<?= !empty($o['narrow']) ? 'narrow' : '' ?>">
 <?php
     if ($user) {

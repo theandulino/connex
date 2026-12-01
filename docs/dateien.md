@@ -52,7 +52,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `bootstrap.php` | Einstieg jeder Seite: Konfiguration, alle Includes, Header, Session, CSRF, `APP_VERSION` |
 | `config.php` | `.env` lesen, `config()` |
 | `helpers.php` | `e()`, `url()`, `redirect()`, `input()`, `json_out()`, CSRF, Flash, Zeitformate, `rich_text()`, Klassenliste, Konstanten (Fächer, Rollen, Farben) |
-| `db.php` | Datenbank-Klasse (SQLite/MySQL), `q_*`, `setting()`, **Migrationen v1–v21** |
+| `db.php` | Datenbank-Klasse (SQLite/MySQL), `q_*`, `setting()`, **Migrationen v1–v22** |
 | `auth.php` | angemeldete Person, Rollen, Login/Logout, Reset-Link, Freundschaften, Badge-Zähler |
 | `security.php` | echte IP hinter Cloudflare, Rate-Limits, Content-Security-Policy |
 | `layout.php` | Seitenrahmen (`layout_start`/`layout_end`), Avatare, Rollen-Badges, leere Zustände |
@@ -70,7 +70,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `worksheets.php` | Arbeitsblätter: Felder, Auswertung, PDF-Umwandlung, Abgabe-Termin |
 | `export.php` | „Meine Daten herunterladen“ als ZIP |
 | `courses.php` | Lehrgänge: Zuordnung Klasse → Lehrgang, Filter für Inhalte und Personen, Auswahlfeld für Lehrkräfte |
-| `moderation.php` | Meldungen (Inhalt finden, Vorschau, entfernen) und Admin-Protokoll |
+| `moderation.php` | Meldungen, Verwarnungen/Sperren (Gründe, Popup, Sperr-Hinweis, automatisches Ende) und Admin-Protokoll |
 | `microsoft.php` | Anmeldung mit Microsoft (OpenID Connect): Start, Rücksprung prüfen, Konto finden/anmelden |
 | `totp.php` | Zwei-Faktor-Anmeldung, Wiederherstellungscodes, QR-Code-Generator |
 
@@ -89,6 +89,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `login/index.php` | Anmeldung |
 | `login/code/index.php` | zweiter Schritt (2FA) |
 | `report/index.php` | „Melden“-Formular |
+| `notice/index.php` | „Verstanden“ im Verwarnungs-Popup |
 | `microsoft/index.php` | Anmeldung mit Microsoft: Start, Rücksprung (Redirect-URI), neues Konto / Konto verbinden |
 | `register/index.php` | Registrierung |
 | `forgot-password/index.php` | Passwort zurücksetzen |

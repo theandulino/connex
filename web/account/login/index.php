@@ -12,6 +12,12 @@ if (current_user()) {
 
 $error = '';
 $login = '';
+$banned = null;
+// Signed out because of a ban (current_user() noticed it): say why.
+if (!empty($_SESSION['ban_notice'])) {
+    $banned = q_one('SELECT * FROM users WHERE id = ? AND banned = 1', [(int) $_SESSION['ban_notice']]);
+    unset($_SESSION['ban_notice']);
+}
 
 if (is_post()) {
     $login = strtolower(input('login'));
@@ -25,13 +31,14 @@ if (is_post()) {
         $error = 'Zu viele Fehlversuche. Bitte warte 15 Minuten oder setze dein Passwort zurück.';
     } else {
         $user = q_one('SELECT * FROM users WHERE username = ? OR email = ?', [$login, $login]);
+        $user = $user ? ban_expire($user) : null;
         // Unknown account: check against a dummy hash anyway, so the answer takes just as long.
         $hash = $user['password_hash'] ?? password_hash('not-a-real-account', PASSWORD_DEFAULT);
         $ok = is_string($password) && password_verify($password, $hash) && $user;
         if ($ok) {
             rate_clear($accountKey);
             if ((int) $user['banned'] === 1) {
-                $error = 'Dieses Konto wurde gesperrt. Wende dich an die Administration.';
+                $banned = $user;   // shown with reason below
             } else {
                 if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
                     q_exec('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
@@ -65,6 +72,7 @@ layout_start('Anmelden', ['narrow' => true, 'back' => url('/')]);
             <p>Willkommen zurück bei CONNEX</p>
         </div>
 
+        <?php if ($banned): ?><?= ban_notice_html($banned) ?><?php endif; ?>
         <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
 
         <?php if (ms_enabled()): ?>

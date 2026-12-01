@@ -6077,3 +6077,46 @@ input::-ms-clear {
 .changelog-latest {
   border-left: 4px solid var(--brand);
 }
+
+/* ---------- Warnings (popup) and ban notice ---------- */
+.sanction-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.sanction-dialog {
+  width: min(480px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: 0;
+  border-top: 4px solid var(--danger);
+}
+
+.sanction-dialog h2 {
+  margin-bottom: 6px;
+}
+
+.sanction-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.sanction-item p,
+.sanction-box p {
+  margin: 6px 0 0;
+}
+
+.sanction-box .report-quote {
+  margin: 8px 0 0;
+}
+
+.sanction-history .report-quote {
+  margin: 6px 0;
+}

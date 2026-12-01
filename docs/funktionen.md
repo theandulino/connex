@@ -99,10 +99,25 @@ Admins können sich selbst nicht sperren, löschen oder die Rolle ändern (auch 
 
 ## Melden
 
-An Beiträgen, Kommentaren, Brett-Einträgen, Lernmaterial („melden“) und Chat-Nachrichten (lange drücken → ⚑) können alle
+An Beiträgen, Kommentaren, Brett-Einträgen, Lernmaterial, Profilen („melden“) und Chat-Nachrichten – auch privaten (lange drücken → ⚑) – können alle
 Mitglieder Inhalte melden: Grund + optionale Anmerkung, `/account/report/`. Die Meldung sehen nur Admins (mit Melder:in),
 die gemeldete Person erfährt es nicht. Mehrere Meldungen zum selben Inhalt werden zusammen angezeigt und erledigt.
 Bei Chat-Nachrichten sieht der Admin nur die gemeldete Nachricht, nicht den Chat. Erledigte Meldungen werden nach 180 Tagen gelöscht.
+
+## Verwarnen und Sperren
+
+Admins öffnen eine Person (Benutzer → Glocke, oder aus einer Meldung „⚠️ Verwarnen“ / „⛔ Sperren“) und wählen:
+
+| | |
+|---|---|
+| Art | **Verwarnen** (Person sieht es als Fenster beim nächsten Öffnen der App, bestätigt mit „Verstanden“) oder **Sperren** (sofort abgemeldet; beim Anmelden sieht sie Grund und Ende) |
+| Grund | Chat-Nachricht, Beitrag/Kommentar, Inhalt (Brett, Material), Benutzername/Name, Profilbild/-text, Beleidigung/Mobbing, fremde Fotos/Daten, Spam, Sonstiges (`SANCTION_REASONS`) |
+| Dauer | nur Sperre: 1, 3, 7, 30 Tage oder dauerhaft – befristete Sperren enden automatisch beim nächsten Anmeldeversuch |
+| Nachricht | optionaler Text an die Person |
+| Betroffener Inhalt | kommt aus der Meldung; Beschreibung („Deine Nachricht im Chat mit Anna am …“) und Ausschnitt werden mitgespeichert, damit die Person sie sieht, auch wenn der Inhalt gelöscht wird; Häkchen „gleichzeitig entfernen“ |
+
+Verlauf: im Admin-Bearbeiten-Fenster der Person (alle Verwarnungen und Sperren, gelesen/ungelesen) und für die Person selbst
+unter MyLBS → Einstellungen → Verwarnungen. Entsperren: Häkchen-Symbol in der Benutzerliste. Alles steht im Admin-Protokoll.
 
 ## Lehrgänge
 

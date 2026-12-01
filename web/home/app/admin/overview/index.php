@@ -25,11 +25,28 @@ if (is_post()) {
             q_exec('UPDATE users SET totp_secret = NULL, totp_recovery = NULL, totp_last = NULL WHERE id = ?', [$target['id']]);
             admin_log('reset_2fa', (int) $target['id'], $target['username']);
             flash('success', 'Zwei-Faktor-Anmeldung von ' . $target['display_name'] . ' zurückgesetzt – die Anmeldung geht jetzt wieder nur mit Passwort.');
-        } elseif ($do === 'ban') {
-            $ban = (int) $target['banned'] === 1 ? 0 : 1;
-            q_exec('UPDATE users SET banned = ? WHERE id = ?', [$ban, $target['id']]);
-            admin_log($ban ? 'ban' : 'unban', (int) $target['id'], $target['username']);
-            flash('success', $target['display_name'] . ($ban ? ' wurde gesperrt.' : ' wurde entsperrt.'));
+        } elseif ($do === 'unban') {
+            q_exec('UPDATE users SET banned = 0, banned_until = NULL WHERE id = ?', [$target['id']]);
+            admin_log('unban', (int) $target['id'], $target['username']);
+            flash('success', $target['display_name'] . ' wurde entsperrt.');
+        } elseif ($do === 'sanction') {
+            // Warn or ban with a reason the person sees (popup / login page).
+            $kind = input('kind') === 'ban' ? 'ban' : 'warn';
+            $ref = null;
+            if (isset(REPORT_KINDS[input('rk')]) && ($item = report_item(input('rk'), input_int('rid'))) && report_author(input('rk'), $item) === (int) $target['id']) {
+                $ref = [input('rk'), $item];
+            }
+            $days = array_key_exists(input_int('days'), BAN_DAYS) ? input_int('days') : 0;
+            sanction_add($target, $kind, input('reason'), input('message'), $ref, $days);
+            if ($ref && input('remove') === '1') {
+                report_delete_item($ref[0], $ref[1]);
+                admin_log('delete_content', (int) $target['id'], REPORT_KINDS[$ref[0]][0] . ': ' . report_preview($ref[0], $ref[1]));
+            }
+            if ($ref) {   // the report about it is handled with this
+                q_exec("UPDATE reports SET status = 'done', handled_by = ?, handled_at = ? WHERE kind = ? AND item_id = ? AND status = 'open'", [$meId, time(), $ref[0], $ref[1]['id']]);
+            }
+            flash('success', $target['display_name'] . ($kind === 'ban' ? ' wurde gesperrt (' . BAN_DAYS[$days] . ').' : ' wurde verwarnt – sie/er sieht es beim nächsten Öffnen der App.'));
+            redirect(url('/home/app/admin/overview/', $ref ? ['tab' => 'reports'] : ['tab' => 'users', 'edit' => $target['id']]) . ($ref ? '' : '#edit-user'));
         } elseif ($do === 'delete_user') {
             delete_user_files((int) $target['id']);
             q_exec('DELETE FROM users WHERE id = ?', [$target['id']]);
@@ -104,7 +121,12 @@ if (is_post()) {
             $label = 'Klasse → ' . ($class !== '' ? $class : 'keine');
         } elseif ($act === 'ban' || $act === 'unban') {
             foreach ($targets as $t) {
-                $done += q_exec('UPDATE users SET banned = ? WHERE id = ?', [$act === 'ban' ? 1 : 0, $t['id']]);
+                if ($act === 'ban') {
+                    sanction_add($t, 'ban', 'other', '');
+                    $done++;
+                } else {
+                    $done += q_exec('UPDATE users SET banned = 0, banned_until = NULL WHERE id = ?', [$t['id']]);
+                }
             }
             $label = $act === 'ban' ? 'gesperrt' : 'entsperrt';
         } elseif ($act === 'delete') {
@@ -206,6 +228,57 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
             <?php endif; ?>
             <div style="display:flex;gap:8px"><button class="btn"><?= icon('check') ?> Speichern</button><a class="btn btn-secondary" href="<?= e(url('/home/app/admin/overview/', ['tab' => 'users', 'q' => $q])) ?>">Abbrechen</a></div>
         </form>
+        <?php if ((int) $edit['id'] !== $meId):
+            // Warn / ban: from a report (?rk=post&rid=12&kind=ban) the reported thing is attached and shown to the person.
+            $sRef = isset(REPORT_KINDS[input('rk')]) ? report_item(input('rk'), input_int('rid')) : null;
+            $sRef = $sRef && report_author(input('rk'), $sRef) === (int) $edit['id'] ? $sRef : null;
+            $sKind = input('kind') === 'ban' ? 'ban' : 'warn';
+            $history = q_all('SELECT s.*, a.display_name AS admin_name FROM sanctions s LEFT JOIN users a ON a.id = s.admin_id WHERE s.user_id = ? ORDER BY s.id DESC LIMIT 20', [$edit['id']]); ?>
+        <form method="post" class="panel form" id="sanction">
+            <?= csrf_field() ?>
+            <input type="hidden" name="do" value="sanction"><input type="hidden" name="user" value="<?= (int) $edit['id'] ?>">
+            <h2>Verwarnen oder sperren</h2>
+            <?php if ($sRef): ?>
+                <input type="hidden" name="rk" value="<?= e(input('rk')) ?>"><input type="hidden" name="rid" value="<?= (int) $sRef['id'] ?>">
+                <?php [$refLabel, $refExcerpt] = sanction_ref_info(input('rk'), $sRef); ?>
+                <p class="small">Betrifft: <?= e($refLabel) ?></p>
+                <blockquote class="report-quote"><?= e($refExcerpt) ?></blockquote>
+            <?php endif; ?>
+            <div class="segmented">
+                <label><input type="radio" name="kind" value="warn"<?= $sKind === 'warn' ? ' checked' : '' ?>><span>⚠️ Verwarnen</span></label>
+                <label><input type="radio" name="kind" value="ban"<?= $sKind === 'ban' ? ' checked' : '' ?>><span>⛔ Sperren</span></label>
+            </div>
+            <div class="form-row">
+                <div class="field"><label for="s-reason">Grund</label><select id="s-reason" name="reason">
+                    <?php foreach (SANCTION_REASONS as $k => $label): ?><option value="<?= e($k) ?>"<?= $k === sanction_reason_for($sRef ? input('rk') : '') ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+                </select></div>
+                <div class="field"><label for="s-days">Sperre (nur beim Sperren)</label><select id="s-days" name="days">
+                    <?php foreach (BAN_DAYS as $d => $label): ?><option value="<?= $d ?>"<?= $d === 7 ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+                </select></div>
+            </div>
+            <div class="field"><label for="s-msg">Nachricht an <?= e($edit['display_name']) ?> <span class="muted">(optional)</span></label>
+                <textarea id="s-msg" name="message" rows="2" maxlength="490" placeholder="z. B. Bitte achte auf einen freundlichen Ton im Klassenchat."></textarea></div>
+            <?php if ($sRef && !in_array(input('rk'), ['user'], true)): ?>
+                <label class="check"><input type="checkbox" name="remove" value="1" checked> <span>Gemeldeten Inhalt gleichzeitig entfernen</span></label>
+            <?php endif; ?>
+            <p class="hint">Eine Verwarnung sieht die Person als Hinweis, sobald sie CONNEX öffnet – mit Grund<?= $sRef ? ', dem betroffenen Inhalt' : '' ?> und deiner Nachricht. Bei einer Sperre wird sie abgemeldet und sieht den Grund beim Anmelden.</p>
+            <button class="btn btn-danger" data-confirm="Wirklich ausführen?">Ausführen</button>
+        </form>
+        <?php if ($history): ?>
+            <div class="panel sanction-history">
+                <h2>Verwarnungen &amp; Sperren</h2>
+                <?php foreach ($history as $h): ?>
+                    <div class="sanction-item">
+                        <strong><?= $h['kind'] === 'ban' ? '⛔ Gesperrt' : '⚠️ Verwarnt' ?></strong> · <?= e(SANCTION_REASONS[$h['reason']] ?? $h['reason']) ?>
+                        <span class="muted small"> · <?= e(date('d.m.Y H:i', (int) $h['created_at'])) ?><?= $h['admin_name'] ? ' · von ' . e($h['admin_name']) : '' ?><?= $h['kind'] === 'ban' ? ' · ' . ($h['until_at'] ? 'bis ' . e(date('d.m.Y H:i', (int) $h['until_at'])) : 'dauerhaft') : ($h['seen_at'] ? ' · gelesen' : ' · noch nicht gelesen') ?></span>
+                        <?php if ($h['ref_label'] !== ''): ?><div class="small"><?= e($h['ref_label']) ?></div><?php endif; ?>
+                        <?php if ($h['ref_excerpt'] !== ''): ?><blockquote class="report-quote"><?= e($h['ref_excerpt']) ?></blockquote><?php endif; ?>
+                        <?php if ($h['message'] !== ''): ?><p class="small"><?= e($h['message']) ?></p><?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        <?php endif; ?>
     <?php endif; ?>
     <?php if ($edit && !empty($edit['ms_id']) && (int) $edit['id'] !== $meId): ?>
         <form method="post" id="ms-unlink" hidden><?= csrf_field() ?><input type="hidden" name="do" value="ms_unlink"><input type="hidden" name="user" value="<?= (int) $edit['id'] ?>"></form>
@@ -242,7 +315,7 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
             <?php foreach ($users as $u): $self = (int) $u['id'] === $meId; ?>
                 <tr<?= (int) $u['banned'] ? ' style="opacity:.55"' : '' ?>>
                     <td><?php if (!$self): ?><input type="checkbox" name="ids[]" value="<?= (int) $u['id'] ?>" form="bulk" aria-label="<?= e($u['display_name']) ?> auswählen"><?php endif; ?></td>
-                    <td><a href="<?= e(profile_url($u)) ?>" style="display:flex;gap:8px;align-items:center"><?= avatar($u, 'sm') ?><span><strong><?= e($u['display_name']) ?></strong><br><span class="muted small">@<?= e($u['username']) ?><?= (int) $u['banned'] ? ' · gesperrt' : '' ?></span></span></a></td>
+                    <td><a href="<?= e(profile_url($u)) ?>" style="display:flex;gap:8px;align-items:center"><?= avatar($u, 'sm') ?><span><strong><?= e($u['display_name']) ?></strong><br><span class="muted small">@<?= e($u['username']) ?><?= (int) $u['banned'] ? ' · gesperrt' . ($u['banned_until'] ? ' bis ' . e(date('d.m.', (int) $u['banned_until'])) : '') : '' ?></span></span></a></td>
                     <td class="hide-mobile"><?= e($u['class_name']) ?></td>
                     <td class="hide-mobile small"><?= $u['role'] === 'user' ? e(course_name(user_course($u))) : '<span class="muted">alle</span>' ?></td>
                     <td class="hide-mobile small muted"><?= $u['last_seen'] ? e(time_ago((int) $u['last_seen'])) : '–' ?></td>
@@ -261,8 +334,12 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
                         <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="do" value="reset"><input type="hidden" name="user" value="<?= (int) $u['id'] ?>">
                             <button class="icon-btn" title="Passwort-Link erstellen" aria-label="Passwort-Link erstellen"><?= icon('key') ?></button></form>
                         <?php if (!$self): ?>
-                            <form method="post" class="inline-form" data-confirm="<?= (int) $u['banned'] ? 'Entsperren?' : 'Konto sperren?' ?>"><?= csrf_field() ?><input type="hidden" name="do" value="ban"><input type="hidden" name="user" value="<?= (int) $u['id'] ?>">
-                                <button class="icon-btn" title="<?= (int) $u['banned'] ? 'Entsperren' : 'Sperren' ?>" aria-label="<?= (int) $u['banned'] ? 'Entsperren' : 'Sperren' ?>"><?= icon((int) $u['banned'] ? 'check' : 'x') ?></button></form>
+                            <?php if ((int) $u['banned']): ?>
+                                <form method="post" class="inline-form" data-confirm="<?= e($u['display_name']) ?> entsperren?"><?= csrf_field() ?><input type="hidden" name="do" value="unban"><input type="hidden" name="user" value="<?= (int) $u['id'] ?>">
+                                    <button class="icon-btn" title="Entsperren" aria-label="Entsperren"><?= icon('check') ?></button></form>
+                            <?php else: ?>
+                                <a class="icon-btn" href="<?= e(url('/home/app/admin/overview/', ['tab' => 'users', 'q' => $q, 'edit' => $u['id']])) ?>#sanction" title="Verwarnen oder sperren" aria-label="Verwarnen oder sperren"><?= icon('bell') ?></a>
+                            <?php endif; ?>
                             <form method="post" class="inline-form" data-confirm="Konto von <?= e($u['display_name']) ?> mit allen Inhalten endgültig löschen?"><?= csrf_field() ?><input type="hidden" name="do" value="delete_user"><input type="hidden" name="user" value="<?= (int) $u['id'] ?>">
                                 <button class="icon-btn" title="Löschen" aria-label="Löschen" style="color:var(--danger)"><?= icon('trash') ?></button></form>
                         <?php endif; ?>
@@ -295,7 +372,11 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
                     <span class="small muted"><?= e($r['reason']) ?> · gemeldet von <?= $r['username'] ? e($r['display_name']) : 'gelöschtem Konto' ?><?= (int) $r['times'] > 1 ? ' und ' . ((int) $r['times'] - 1) . ' weiteren' : '' ?> · <?= e(time_ago((int) $r['created_at'])) ?></span></span>
                 <?php if ($r['status'] === 'open'): ?>
                     <span>
-                        <?php if ($item): ?><form method="post" class="inline-form" data-confirm="Diesen Inhalt für alle entfernen?"><?= csrf_field() ?><input type="hidden" name="do" value="report_delete"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><input type="hidden" name="tab" value="reports">
+                        <?php if ($item): $authorId = report_author($r['kind'], $item); ?>
+                            <a class="btn btn-sm btn-secondary" href="<?= e(url('/home/app/admin/overview/', ['tab' => 'users', 'edit' => $authorId, 'rk' => $r['kind'], 'rid' => $r['item_id'], 'kind' => 'warn'])) ?>#sanction">⚠️ Verwarnen</a>
+                            <a class="btn btn-sm btn-secondary" href="<?= e(url('/home/app/admin/overview/', ['tab' => 'users', 'edit' => $authorId, 'rk' => $r['kind'], 'rid' => $r['item_id'], 'kind' => 'ban'])) ?>#sanction">⛔ Sperren</a>
+                        <?php endif; ?>
+                        <?php if ($item && $r['kind'] !== 'user'): ?><form method="post" class="inline-form" data-confirm="Diesen Inhalt für alle entfernen?"><?= csrf_field() ?><input type="hidden" name="do" value="report_delete"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><input type="hidden" name="tab" value="reports">
                             <button class="btn btn-sm btn-danger">Entfernen</button></form><?php endif; ?>
                         <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="do" value="report_done"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><input type="hidden" name="tab" value="reports">
                             <button class="btn btn-sm btn-secondary"><?= $item ? 'Ignorieren' : 'Erledigt' ?></button></form>

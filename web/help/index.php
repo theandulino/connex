@@ -106,7 +106,9 @@ $guides = [
     ['safety', 'shield', 'Sicherheit und Privatsphäre', [
         'Teile dein Passwort mit niemandem – auch nicht mit Freund:innen.',
         'Poste keine Fotos von anderen Personen ohne deren Erlaubnis.',
-        'Etwas Unangenehmes gesehen? Melde es über <strong>Feedback → „Inhalt melden“</strong>. Admins kümmern sich darum.',
+        'Etwas Unangenehmes gesehen? Tippe darunter auf <strong>„melden“</strong> – bei Beiträgen, Kommentaren, am Schwarzen Brett, beim Lernmaterial und im Profil einer Person (z. B. unangebrachter Name oder Profilbild).',
+        'Eine <strong>private Nachricht</strong> melden: im Chat lange auf die Nachricht drücken und <strong>⚑</strong> wählen. Nur die Admins sehen die gemeldete Nachricht – nicht deinen ganzen Chat – und niemand erfährt, wer gemeldet hat.',
+        'Bei Verstößen können Admins verwarnen oder ein Konto sperren. Eine Verwarnung siehst du beim nächsten Öffnen von CONNEX – mit Grund und worum es geht; alle findest du unter <strong>MyLBS → Einstellungen</strong>.',
         'Am Schul-PC: Melde dich am Ende ab (<strong>MyLBS → Abmelden</strong>).',
     ], ''],
 ];
