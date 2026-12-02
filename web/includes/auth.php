@@ -62,8 +62,8 @@ function require_admin(): array
         layout_end();
         exit;
     }
-    // Admins can change everything — their account needs the second factor before they get in here.
-    if (!totp_enabled($user)) {
+    // Optional (Admin → Einstellungen): admins need the second factor before they get in here.
+    if (setting('admin_2fa_required', '0') === '1' && !totp_enabled($user)) {
         flash('error', 'Für den Admin-Bereich brauchst du die Zwei-Faktor-Anmeldung. Richte sie hier ein – dauert eine Minute.');
         redirect(url('/home/app/mylbs/settings/') . '#zwei-faktor');
     }

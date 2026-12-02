@@ -3,6 +3,11 @@
 Alle Versionen von CONNEX. Die neueste steht oben. In der App: **Hilfe → Was ist neu** (`/help/neu/`).
 Die Versionsnummer steht in `web/includes/bootstrap.php` (`APP_VERSION`) und `web/sw.js` – siehe [docs/entwicklung.md](docs/entwicklung.md#versionsnummer).
 
+## 2.4.1 – 02.12.2026
+
+- Die Zwei-Faktor-Anmeldung ist für den Admin-Bereich nicht mehr Pflicht. Wer will, schaltet die Pflicht unter
+  Administration → Einstellungen → Sicherheit wieder ein. 2FA selbst bleibt für alle freiwillig nutzbar.
+
 ## 2.4.0 – 02.12.2026
 
 - **Anmelden direkt auf der Startseite:** statt „App installieren / So geht's“ steht dort jetzt das Login

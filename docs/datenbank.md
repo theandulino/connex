@@ -115,6 +115,7 @@
 | `courses_enabled` | Admin → Lehrgänge | `1` = Lehrgänge voneinander getrennt |
 | `announcement_c<id>` | Admin → Einstellungen | Banner nur für Lehrgang `<id>` |
 | `wordfilter_on`, `wordfilter` | Admin → Einstellungen | Wortfilter an/aus und Wortliste (eine pro Zeile, `*` = Präfix; leer = Standardliste) |
+| `admin_2fa_required` | Admin → Einstellungen → Sicherheit | `1` = Admin-Bereich nur mit Zwei-Faktor-Anmeldung (Standard `0`) |
 | `register_ms_only` | Admin → Einstellungen | `1` = neue Konten nur über Microsoft (Anmelden mit Passwort geht weiter) |
 | `classes` | Admin → Einstellungen | Klassenliste (eine pro Zeile); leer = Klasse frei eintippbar |
 | `android_package`, `android_sha256` | Admin → Einstellungen → Android-App | Daraus wird `web/.well-known/assetlinks.json` erzeugt |

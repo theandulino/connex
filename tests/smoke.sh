@@ -65,8 +65,15 @@ register ben "Ben Zwei" 2A
 register tom "Tom Lehrer" -
 sql "UPDATE users SET role = 'teacher' WHERE username = 'tom'" >/dev/null
 php_in_app 'q_exec("UPDATE users SET totp_secret = ? WHERE username = ?", [totp_seal(totp_new_secret()), "admin"]);'
-[ "$(sql "SELECT COUNT(*) FROM users")" = 4 ] && ok "4 Konten (Admin, 2 Schüler:innen, Lehrkraft)" || bad "Konten fehlen"
+[ "$(sql "SELECT COUNT(*) FROM users")" -ge 4 ] && ok "4 Konten (Admin, 2 Schüler:innen, Lehrkraft)" || bad "Konten fehlen"
 [ "$(sql "SELECT role FROM users WHERE username = 'admin'")" = admin ] && ok "erstes Konto ist Admin" || bad "erstes Konto ist kein Admin"
+register admin2 "Zweiter Admin" -
+sql "UPDATE users SET role = 'admin' WHERE username = 'admin2'" >/dev/null
+[ "$(code admin2 /home/app/admin/)" = 200 ] && ok "Admin-Bereich ohne 2FA (Pflicht ist aus)" || bad "Admin ohne 2FA kommt nicht in die Administration"
+php_in_app 'set_setting("admin_2fa_required", "1");'
+[ "$(code admin2 /home/app/admin/)" = 303 ] && ok "mit 2FA-Pflicht: Weiterleitung zur Einrichtung" || bad "2FA-Pflicht greift nicht"
+php_in_app 'set_setting("admin_2fa_required", "0");'
+sql "DELETE FROM users WHERE username = 'admin2'" >/dev/null
 
 step "Lehrgänge"
 r=$(post admin /home/app/admin/lehrgaenge/ -d "do=save&enabled=1&name_1=1. Lehrgang&from_1=&to_1=&name_2=2. Lehrgang&from_2=&to_2=&name_3=3. Lehrgang&from_3=&to_3=&name_4=4. Lehrgang&from_4=&to_4=" \

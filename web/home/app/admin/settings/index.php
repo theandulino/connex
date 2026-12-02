@@ -89,6 +89,8 @@ if (is_post()) {
             set_setting('announcement_c' . $c['id'], $text);
         }
         set_setting('registration_open', empty($_POST['registration_open']) ? '0' : '1');
+        // Only switched on by someone who has 2FA themselves — otherwise they would lock themselves out.
+        set_setting('admin_2fa_required', !empty($_POST['admin_2fa_required']) && totp_enabled($me) ? '1' : '0');
         set_setting('registration_code', $code);
         set_setting('classes', implode("\n", parse_classes(input('classes'))));
         set_setting('wordfilter_on', empty($_POST['wordfilter_on']) ? '0' : '1');
@@ -148,6 +150,11 @@ layout_start('Einstellungen', ['active' => 'apps', 'back' => url('/home/app/admi
             <p class="muted small">Noch nicht eingerichtet. Dafür in der <code>.env</code> auf dem Server <code>MS_CLIENT_ID</code> und <code>MS_CLIENT_SECRET</code> eintragen (Anleitung: <code>docs/microsoft-login.md</code>).</p>
         <?php endif; ?>
         <p class="hint">Redirect-URI für die App-Registrierung in Microsoft Entra: <code><?= e(ms_redirect_uri()) ?></code></p>
+    </div>
+    <div class="panel" id="sicherheit">
+        <h2>Sicherheit</h2>
+        <label class="check"><input type="checkbox" name="admin_2fa_required" value="1" <?= setting('admin_2fa_required', '0') === '1' ? 'checked' : '' ?><?= totp_enabled($me) ? '' : ' disabled' ?>>
+            <span><strong>Zwei-Faktor-Anmeldung für den Admin-Bereich verlangen</strong><br><span class="muted small">Admins kommen dann nur mit eingeschalteter Zwei-Faktor-Anmeldung in die Administration.<?= totp_enabled($me) ? '' : ' Zum Einschalten musst du sie zuerst selbst unter MyLBS → Einstellungen einrichten.' ?></span></span></label>
     </div>
     <div class="panel" id="wortfilter">
         <h2>Wortfilter</h2>

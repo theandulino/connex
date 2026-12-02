@@ -11,8 +11,8 @@ start-local.bat           # Windows (Doppelklick)
 
 Beide Skripte legen beim ersten Start eine `.env` mit `APP_DEBUG=1` an und starten
 `php -S localhost:8000 -t web router.php`. `router.php` sperrt wie nginx die Ordner `includes/` und `data/`.
-Die **erste registrierte Person wird Admin**. Für den Admin-Bereich verlangt CONNEX die Zwei-Faktor-Anmeldung –
-lokal einfach mit einer Authenticator-App einrichten.
+Die **erste registrierte Person wird Admin**. Verlangt die Einstellung „Zwei-Faktor für den Admin-Bereich“ die
+Zwei-Faktor-Anmeldung, lokal einfach mit einer Authenticator-App einrichten (standardmäßig aus).
 
 Was lokal fehlt: WebSocket-Dienst (Seiten fragen dann alle 4 s), TURN, Hintergrund-Jobs, HTTPS (ohne HTTPS keine
 Push-Benachrichtigungen und keine App-Installation, außer auf `localhost`). Den WebSocket-Dienst kann man von Hand
