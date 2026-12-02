@@ -140,9 +140,9 @@ function layout_start(string $title, array $o = []): void
 </header>
 
 <div id="live-announcement">
-<?php if (($ann = setting('announcement')) !== ''): ?>
-    <div class="announcement"><?= icon('bell') ?><span><?= rich_text($ann) ?></span></div>
-<?php endif; ?>
+<?php foreach (announcements_for($user) as [$annFor, $ann]): ?>
+    <div class="announcement"><?= icon('bell') ?><span><?= $annFor !== '' ? '<strong>' . e($annFor) . ':</strong> ' : '' ?><?= rich_text($ann) ?></span></div>
+<?php endforeach; ?>
 </div>
 
 <div class="toasts" aria-live="polite">

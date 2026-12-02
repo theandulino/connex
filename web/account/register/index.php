@@ -74,6 +74,7 @@ if (is_post() && ($open || $isFirst) && rate_limited('register', 60, 3600)) {
             ]
         );
         $user = q_one('SELECT * FROM users WHERE id = ?', [db_last_id()]);
+        wordfilter_check('user', (int) $user['id'], $user['display_name'] . ' ' . $user['username']);   // e.g. an insulting username
         login_user($user);
         flash('success', $isFirst
             ? 'Konto erstellt! Als erste Person bist du Admin von CONNEX.'

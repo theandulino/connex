@@ -113,6 +113,8 @@
 | `registration_code` | Admin → Einstellungen | Schul-Code bei der Registrierung (leer = keiner) |
 | `announcement` | Admin → Einstellungen | Banner oben auf jeder Seite (max. 300 Zeichen); neuer Text → Push „news“ an alle |
 | `courses_enabled` | Admin → Lehrgänge | `1` = Lehrgänge voneinander getrennt |
+| `announcement_c<id>` | Admin → Einstellungen | Banner nur für Lehrgang `<id>` |
+| `wordfilter_on`, `wordfilter` | Admin → Einstellungen | Wortfilter an/aus und Wortliste (eine pro Zeile, `*` = Präfix; leer = Standardliste) |
 | `register_ms_only` | Admin → Einstellungen | `1` = neue Konten nur über Microsoft (Anmelden mit Passwort geht weiter) |
 | `classes` | Admin → Einstellungen | Klassenliste (eine pro Zeile); leer = Klasse frei eintippbar |
 | `android_package`, `android_sha256` | Admin → Einstellungen → Android-App | Daraus wird `web/.well-known/assetlinks.json` erzeugt |

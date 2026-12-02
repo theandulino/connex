@@ -42,6 +42,7 @@ if (is_post()) {
         q_exec('INSERT INTO reports (kind, item_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?, ?)',
             [$kind, $id, $me['id'], $reason . ($note !== '' ? ': ' . $note : ''), time()]);
         live_scope(array_map(fn($r) => (int) $r['id'], q_all("SELECT id FROM users WHERE role = 'admin' AND banned = 0")));
+        admins_notify('🚩 Neue Meldung', REPORT_KINDS[$kind][0] . ': ' . $reason . ' – „' . str_cut(report_preview($kind, $item), 60) . '“', url('/home/app/admin/overview/', ['tab' => 'reports']));
         flash('success', 'Danke! Die Meldung ist bei den Admins. Wer etwas gemeldet hat, sehen nur sie.');
     }
     redirect($back);

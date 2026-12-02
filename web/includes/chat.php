@@ -369,6 +369,9 @@ function chat_delete_file(?string $name): void
 function chat_deliver(string $scope, array $row, array $me, int $target): void
 {
     $meId = (int) $me['id'];
+    if (($row['kind'] ?? 'text') === 'text' || (string) ($row['body'] ?? '') !== '') {
+        wordfilter_check($scope === 'd' ? 'msg_d' : 'msg_g', (int) $row['id'], (string) $row['body']);   // automatic report on insults
+    }
     $preview = chat_preview($row);
     if ($scope === 'd') {
         live_scope([$meId, $target]);

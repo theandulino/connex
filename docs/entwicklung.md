@@ -27,13 +27,21 @@ starten: `php bin/connex-ws.php` und `LIVE_WS=1` in die `.env`.
    (siehe [server.md → Automatisches Deployment](server.md#automatisches-deployment)).
 3. Im Update-Log prüfen, ob es geklappt hat; bei Fehlschlag rollt der Server selbst zurück.
 
-Es gibt **keine Tests und kein CI** im Repository. Vor dem Push auf `main` mindestens:
+**Automatische Prüfung:** Jeder Pull Request (und jeder Push auf `main`) läuft durch `.github/workflows/check.yml`
+mit PHP 8.1 und 8.3: `tests/smoke.sh` prüft die Syntax aller Dateien, startet CONNEX mit leerer Datenbank, legt
+Admin, Lehrkraft und Schüler:innen in zwei Lehrgängen an, öffnet **jede Seite** als Gast, Schüler:in, Lehrkraft und Admin
+und testet Lehrgang-Trennung, Klassenwechsel, Melden, Wortfilter und Verwarnung. Jeder PHP-Fehler oder jede Warnung lässt
+die Prüfung scheitern. **Erst mergen, wenn sie grün ist.**
+
+Lokal genauso:
 
 ```bash
-find web bin -name '*.php' -print0 | xargs -0 -n1 php -l | grep -v 'No syntax errors'
+bash tests/smoke.sh
 ```
 
-und die geänderten Seiten im Browser durchklicken (Handy-Ansicht nicht vergessen).
+Neue Seite → in `tests/smoke.sh` in die Liste `PAGES` eintragen. Neue Regel (z. B. wer was sehen darf) → einen `expect`-Test dazuschreiben.
+
+Zusätzlich die geänderten Seiten im Browser durchklicken (Handy-Ansicht nicht vergessen).
 
 ## Versionsnummer
 
@@ -43,9 +51,9 @@ Bei einem Release an diesen Stellen erhöhen (alle auf dieselbe Nummer):
 |---|---|
 | `web/includes/bootstrap.php` → `APP_VERSION` | Cache-Busting `?v=` für `home.css`/`app.js` auf allen PHP-Seiten, Anzeige im Admin-Bereich |
 | `web/sw.js` → `VERSION` und die `?v=` in `PRECACHE` | neuer Service-Worker-Cache (alte werden gelöscht); die vorab gespeicherten Dateien müssen genau so heißen wie in den Seiten |
-| `web/index.html`, `web/offline.html` → `?v=` | statische Seiten, die `home.css`/`app.js` laden |
+| `web/offline.html` → `?v=` | statische Offline-Seite, die `home.css` lädt (die Startseite `web/index.php` nimmt `APP_VERSION` automatisch) |
 
-Prüfen: `grep -rn '?v=' web/sw.js web/index.html web/offline.html` und `grep APP_VERSION web/includes/bootstrap.php`.
+Prüfen: `grep -rn '?v=' web/sw.js web/offline.html` und `grep APP_VERSION web/includes/bootstrap.php`.
 
 Und einen Eintrag ganz oben in **`CHANGELOG.md`** schreiben (`## 2.3.0 – TT.MM.JJJJ`, darunter Stichpunkte).
 Die Datei erscheint automatisch in der App unter Hilfe → **Was ist neu** (`/help/neu/`), deshalb in verständlicher

@@ -175,6 +175,15 @@ Vorbereitet, aber (Stand dieser Doku) nicht vollzogen:
 
 Achtung: Die Sicherung vor jedem Auto-Update (`pre-update-*`) gibt es nur für SQLite; das nächtliche Backup kann beides.
 
+## Benachrichtigungen
+
+Schlägt ein Auto-Update fehl (Rollback) oder das nächtliche Backup, bekommen alle Admins einen Push und – wenn sie eine
+E-Mail-Adresse im Profil haben und der Mailversand eingerichtet ist – eine E-Mail. Von Hand testen:
+
+```bash
+sudo -u www-data php /var/www/connex/bin/connex-notify.php "Test" "Nur ein Test"
+```
+
 ## Fehlersuche
 
 | Problem | Nachsehen |

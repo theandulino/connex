@@ -74,9 +74,25 @@ if (is_post()) {
             ]);
         }
         set_setting('announcement', $announcement);
+        // Banner for one Lehrgang only: shown to its students (and teachers/admins), push only to them.
+        foreach (courses() as $c) {
+            $text = str_cut(input('announcement_c' . $c['id']), 300);
+            if ($text !== '' && $text !== setting('announcement_c' . $c['id'])) {
+                $ids = array_map('intval', array_column(q_all('SELECT DISTINCT user_id FROM push_subs'), 'user_id'));
+                push_queue(array_values(array_intersect($ids, course_user_ids($c['id']))), 'news', [
+                    'title' => '📣 ' . $c['name'],
+                    'body' => $text,
+                    'url' => url('/home/'),
+                    'tag' => 'news-c' . $c['id'],
+                ]);
+            }
+            set_setting('announcement_c' . $c['id'], $text);
+        }
         set_setting('registration_open', empty($_POST['registration_open']) ? '0' : '1');
         set_setting('registration_code', $code);
         set_setting('classes', implode("\n", parse_classes(input('classes'))));
+        set_setting('wordfilter_on', empty($_POST['wordfilter_on']) ? '0' : '1');
+        set_setting('wordfilter', implode("\n", array_slice(array_filter(array_map('trim', preg_split('/\R/', str_cut(input('wordfilter'), 8000)))), 0, 500)));
         if (ms_enabled()) {
             set_setting('register_ms_only', empty($_POST['register_ms_only']) ? '0' : '1');
         }
@@ -101,6 +117,14 @@ layout_start('Einstellungen', ['active' => 'apps', 'back' => url('/home/app/admi
             <textarea id="announcement" name="announcement" maxlength="300" rows="2" placeholder="z. B. Morgen kein Unterricht wegen Konferenz"><?= e(setting('announcement')) ?></textarea>
             <p class="hint">Leer lassen, um das Banner auszublenden. Links werden automatisch klickbar.</p>
         </div>
+        <?php if (courses_enabled()): foreach (courses() as $c): ?>
+            <div class="field">
+                <label for="announcement_c<?= $c['id'] ?>">Nur für den <?= e($c['name']) ?></label>
+                <textarea id="announcement_c<?= $c['id'] ?>" name="announcement_c<?= $c['id'] ?>" maxlength="300" rows="1" placeholder="z. B. Morgen Exkursion – Treffpunkt 8:00 beim Haupteingang"><?= e(setting('announcement_c' . $c['id'])) ?></textarea>
+            </div>
+        <?php endforeach; ?>
+            <p class="hint">Diese Banner sehen nur die Schüler:innen des jeweiligen Lehrgangs (Lehrkräfte und Admins sehen alle). Eine neue Ankündigung schickt auch eine Benachrichtigung – nur an diesen Lehrgang.</p>
+        <?php endif; ?>
     </div>
     <div class="panel">
         <h2>Registrierung</h2>
@@ -124,6 +148,16 @@ layout_start('Einstellungen', ['active' => 'apps', 'back' => url('/home/app/admi
             <p class="muted small">Noch nicht eingerichtet. Dafür in der <code>.env</code> auf dem Server <code>MS_CLIENT_ID</code> und <code>MS_CLIENT_SECRET</code> eintragen (Anleitung: <code>docs/microsoft-login.md</code>).</p>
         <?php endif; ?>
         <p class="hint">Redirect-URI für die App-Registrierung in Microsoft Entra: <code><?= e(ms_redirect_uri()) ?></code></p>
+    </div>
+    <div class="panel" id="wortfilter">
+        <h2>Wortfilter</h2>
+        <label class="check"><input type="checkbox" name="wordfilter_on" value="1" <?= setting('wordfilter_on', '1') === '1' ? 'checked' : '' ?>>
+            <span><strong>Beleidigungen automatisch melden</strong><br><span class="muted small">Chat-Nachrichten (auch private), Beiträge, Kommentare, Brett, Lernmaterial und Namen/Profiltexte werden geprüft. Trifft ein Wort zu, landet der Inhalt als Meldung bei den Admins (mit Push). Gesendet wird trotzdem – entscheiden tut ihr.</span></span></label>
+        <div class="field">
+            <label for="wordfilter">Wörter und Sätze (einer pro Zeile)</label>
+            <textarea id="wordfilter" name="wordfilter" rows="8" style="font-family:ui-monospace,monospace"><?= e(setting('wordfilter', WORDFILTER_DEFAULT)) ?></textarea>
+            <p class="hint">Groß/klein, Umlaute und Tarnungen wie „4rschl0ch“ oder „a r s c h“ werden erkannt. Mit <code>*</code> am Ende zählen auch längere Wörter (<code>idiot*</code> → „Idioten“), sonst nur das ganze Wort. Zeilen mit <code>#</code> sind Notizen.</p>
+        </div>
     </div>
     <div class="panel">
         <h2>Klassen</h2>

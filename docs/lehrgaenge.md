@@ -17,8 +17,13 @@ Lehrkräfte und Admins sehen alles und können wählen, für welchen Lehrgang si
 
 Klassen ohne Lehrgang zeigt die Seite als Warnung. Deren Schüler:innen sehen nur einander (und Lehrkräfte).
 
-Wechselt jemand die Klasse (Profil oder Admin → Benutzer, auch mehrere auf einmal), wechselt damit der Lehrgang.
-Bereits veröffentlichte Inhalte behalten ihren Lehrgang.
+Wechselt jemand die Klasse, wechselt damit der Lehrgang. **Schüler:innen können im Profil nur in eine Klasse ihres eigenen
+Lehrgangs wechseln** – in einen anderen Lehrgang nur über Admin → Benutzer (auch mehrere auf einmal). Wer noch keinen
+Lehrgang hat, darf sich einmal eine Klasse aussuchen. Bereits veröffentlichte Inhalte behalten ihren Lehrgang.
+
+**Ankündigung pro Lehrgang:** Administration → Einstellungen → Ankündigung hat bei eingeschalteter Trennung für jeden
+Lehrgang ein eigenes Feld. Das Banner sehen nur dessen Schüler:innen (Lehrkräfte/Admins sehen alle, mit Lehrgang davor),
+die Benachrichtigung geht nur an sie.
 
 ## Was getrennt ist
 

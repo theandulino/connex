@@ -95,8 +95,10 @@ if (is_post()) {
                     'INSERT INTO board_items (user_id, kind, title, body, price, place, ride_at, stored_name, width, height, created_at, course_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                     [$meId, $kind, $title, $body === '' ? null : $body, $price, $place, $rideAt ?: null, $img['stored'] ?? null, $img['width'] ?? 0, $img['height'] ?? 0, time(), course_for_new($me)]
                 );
+                $newId = db_last_id();
+                wordfilter_check('board', $newId, $title . ' ' . $body . ' ' . $place);
                 flash('success', 'Eintrag veröffentlicht.');
-                redirect(url('/home/app/brett/', ['id' => db_last_id()]));
+                redirect(url('/home/app/brett/', ['id' => $newId]));
             }
         }
     }

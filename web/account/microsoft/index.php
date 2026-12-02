@@ -166,6 +166,7 @@ if (is_post() && input('do') === 'create' && $open && !$sameEmail) {
             ]
         );
         $user = q_one('SELECT * FROM users WHERE id = ?', [db_last_id()]);
+        wordfilter_check('user', (int) $user['id'], $user['display_name'] . ' ' . $user['username']);
         unset($_SESSION['ms_pending']);
         login_user($user);
         flash('success', $isFirst ? 'Konto erstellt! Als erste Person bist du Admin von CONNEX.' : 'Willkommen bei CONNEX, ' . $user['display_name'] . '!');

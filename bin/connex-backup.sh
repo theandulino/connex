@@ -55,13 +55,27 @@ unpack() {   # archive → temp dir (printed)
     echo "$t"
 }
 
+# Tells the admins (push + e-mail) when the nightly backup fails.
+notify_fail() {
+    local why="Das Backup ist fehlgeschlagen. Details: /var/log/connex-backup.log"
+    if [ -f "$DIR/bin/connex-notify.php" ] && command -v php >/dev/null; then
+        if [ "$(id -u)" = 0 ] && id www-data >/dev/null 2>&1; then
+            timeout 60 runuser -u www-data -- php "$DIR/bin/connex-notify.php" "Backup fehlgeschlagen" "$why" || true
+        else
+            timeout 60 php "$DIR/bin/connex-notify.php" "Backup fehlgeschlagen" "$why" || true
+        fi
+    fi
+}
+
 case "${1:-backup}" in
 backup)
+    WORK=""
+    # Any failure (set -e or die) ends here: clean up and tell the admins.
+    trap 'rc=$?; [ -n "$WORK" ] && rm -rf "$WORK"; [ "$rc" -eq 0 ] || notify_fail' EXIT
     mkdir -p "$OUT"
     chmod 700 "$OUT"
     STAMP=$(date +%F-%H%M%S)
     WORK=$(mktemp -d /tmp/connex-backup.XXXXXX)
-    trap 'rm -rf "$WORK"' EXIT
     mkdir -p "$WORK/data" "$WORK/env"
 
     # Database: a consistent copy while the site keeps running.

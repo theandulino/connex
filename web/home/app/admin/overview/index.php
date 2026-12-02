@@ -369,7 +369,7 @@ layout_start('Benutzer & Moderation', ['active' => 'apps', 'back' => url('/home/
         <div class="panel"<?= $r['status'] !== 'open' ? ' style="opacity:.6"' : '' ?>>
             <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px">
                 <span><span class="badge"><?= e(REPORT_KINDS[$r['kind']][0] ?? $r['kind']) ?></span>
-                    <span class="small muted"><?= e($r['reason']) ?> · gemeldet von <?= $r['username'] ? e($r['display_name']) : 'gelöschtem Konto' ?><?= (int) $r['times'] > 1 ? ' und ' . ((int) $r['times'] - 1) . ' weiteren' : '' ?> · <?= e(time_ago((int) $r['created_at'])) ?></span></span>
+                    <span class="small muted"><?= e($r['reason']) ?> · <?= $r['reporter_id'] === null && str_starts_with((string) $r['reason'], 'Wortfilter') ? 'automatisch erkannt' : 'gemeldet von ' . ($r['username'] ? e($r['display_name']) : 'gelöschtem Konto') ?><?= (int) $r['times'] > 1 ? ' und ' . ((int) $r['times'] - 1) . ' weiteren' : '' ?> · <?= e(time_ago((int) $r['created_at'])) ?></span></span>
                 <?php if ($r['status'] === 'open'): ?>
                     <span>
                         <?php if ($item): $authorId = report_author($r['kind'], $item); ?>

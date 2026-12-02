@@ -40,6 +40,9 @@ if (is_post()) {
         if (str_len($name) < 2 || str_len($name) > 64) {
             $errors[] = 'Der Name muss 2–64 Zeichen lang sein.';
         }
+        if ($class !== null && ($courseErr = course_class_change_error($me, $class))) {
+            $errors[] = $courseErr;   // Lehrgänge: switching into another one only through an admin
+        }
         if ($class === null) {
             $errors[] = 'Bitte wähle deine Klasse aus der Liste.';
         } elseif (str_len($class) > 32) {
@@ -64,6 +67,9 @@ if (is_post()) {
                 'UPDATE users SET display_name = ?, class_name = ?, bio = ?, email = ?, avatar_color = ?, theme = ?, nav_style = ? WHERE id = ?',
                 [$name, $class, $bio, $email === '' ? null : $email, $color, $theme, $navStyle, $meId]
             );
+            if ($name !== $me['display_name'] || $bio !== (string) $me['bio']) {
+                wordfilter_check('user', $meId, $name . ' ' . $bio);
+            }
             flash('success', 'Gespeichert.');
             redirect(url('/home/app/mylbs/settings/'));
         }
@@ -243,7 +249,7 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
         </div>
         <div class="form-row">
             <div class="field"><label for="display_name">Name</label><input type="text" id="display_name" name="display_name" value="<?= e($me['display_name']) ?>" maxlength="64" required></div>
-            <div class="field"><label for="class_name">Klasse</label><?php if (school_classes()): ?><?= class_select('class_name', $me['class_name'] !== '' ? $me['class_name'] : CLASS_NONE, 'class_name') ?><?php else: ?><input type="text" id="class_name" name="class_name" value="<?= e($me['class_name']) ?>" maxlength="32"><?php endif; ?></div>
+            <div class="field"><label for="class_name">Klasse</label><?php if (school_classes()): ?><?= class_select('class_name', $me['class_name'] !== '' ? $me['class_name'] : CLASS_NONE, 'class_name') ?><?php else: ?><input type="text" id="class_name" name="class_name" value="<?= e($me['class_name']) ?>" maxlength="32"><?php endif; ?><?php if (courses_enabled() && !is_teacher($me) && user_course($me) !== COURSE_NONE): ?><p class="hint">Du bist im <?= e(course_name(user_course($me))) ?> – wechseln kannst du nur in eine Klasse dieses Lehrgangs.</p><?php endif; ?></div>
         </div>
         <div class="field"><label for="bio">Über mich</label><textarea id="bio" name="bio" maxlength="300" rows="3" data-counter="#bio-count"><?= e((string) $me['bio']) ?></textarea><p class="hint" id="bio-count"></p></div>
         <div class="field"><label for="email">E-Mail <span class="muted">(für „Passwort vergessen“)</span></label><input type="email" id="email" name="email" value="<?= e((string) $me['email']) ?>" autocomplete="email"></div>
@@ -299,7 +305,7 @@ layout_start('Einstellungen', ['active' => 'me', 'back' => url('/home/app/mylbs/
         <?php $off = explode(',', (string) ($me['push_off'] ?? '')); ?>
         <fieldset class="push-types">
             <legend class="small muted">Benachrichtige mich bei …</legend>
-            <?php foreach (PUSH_TYPES as $type => $label): ?>
+            <?php foreach (PUSH_TYPES as $type => $label): if ($type === 'admin' && !is_admin($me)) { continue; } ?>
                 <label class="check"><input type="checkbox" name="push[]" value="<?= e($type) ?>" <?= in_array($type, $off, true) ? '' : 'checked' ?>> <?= e($label) ?></label>
             <?php endforeach; ?>
         </fieldset>
