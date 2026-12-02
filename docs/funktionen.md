@@ -12,7 +12,7 @@ Die Anleitungen für Nutzer:innen stehen in der App unter **Hilfe** (`/help/`).
 | Chat | `/home/app/mylbs/friends/chat/` | Chats und Freunde |
 | MyLBS | `/home/app/mylbs/` | Profil, Einstellungen, Stundenplan |
 
-Öffentlich (ohne Login): `/` (Startseite, statisches `index.html`), `/account/…`, `/legal/…`, `/help/`, `/install/`.
+Öffentlich (ohne Login): `/` (Startseite mit Anmeldeformular), `/account/…`, `/legal/…`, `/help/`, `/install/`.
 
 ## Konto
 
@@ -93,7 +93,7 @@ Zugang nur für Admins **mit eingeschalteter Zwei-Faktor-Anmeldung** (sonst Weit
 | Benutzer & Moderation | `/home/app/admin/overview/` | Tabs **Benutzer** (suchen, nach Lehrgang filtern, Name/Benutzername/E-Mail/Klasse ändern, Rolle, sperren, löschen, Passwort-Link erzeugen, 2FA zurücksetzen, Microsoft-Verbindung trennen; **mehrere auswählen** → Rolle, Klasse/Lehrgang, sperren, entsperren, löschen), **Meldungen** (gemeldete Inhalte entfernen oder ignorieren), **Feedback** (erledigt/offen, löschen), **Beiträge**, **Protokoll** (wer hat wann was geändert, 1 Jahr) |
 | Lehrgänge | `/home/app/admin/lehrgaenge/` | Termine der 4 Lehrgänge, Klassen zuordnen, Trennung an/aus, bestehende Inhalte zuordnen – siehe [lehrgaenge.md](lehrgaenge.md) |
 | Statistik & Export | `/home/app/admin/statistik/` | Schüler:innen, aktive und neue pro Lehrgang und Klasse, Inhalte der letzten 30 Tage; **Benutzerliste als CSV** (Excel, `;`) |
-| Einstellungen | `/home/app/admin/settings/` | Ankündigung (Banner + Push an alle), Registrierung offen/zu, Schul-Code, **Anmeldung mit Microsoft** (Status, Redirect-URI, „Neue Konten nur über Microsoft“), Klassenliste, **Android-App** (Paketname + SHA-256-Fingerabdrücke → `/.well-known/assetlinks.json`) |
+| Einstellungen | `/home/app/admin/settings/` | Ankündigung (Banner + Push an alle, zusätzlich je ein Banner pro Lehrgang nur für dessen Schüler:innen), **Wortfilter** (an/aus, Wortliste), Registrierung offen/zu, Schul-Code, **Anmeldung mit Microsoft** (Status, Redirect-URI, „Neue Konten nur über Microsoft“), Klassenliste, **Android-App** (Paketname + SHA-256-Fingerabdrücke → `/.well-known/assetlinks.json`) |
 
 Admins können sich selbst nicht sperren, löschen oder die Rolle ändern (auch nicht über die Mehrfachauswahl).
 
@@ -103,6 +103,19 @@ An Beiträgen, Kommentaren, Brett-Einträgen, Lernmaterial, Profilen („melden�
 Mitglieder Inhalte melden: Grund + optionale Anmerkung, `/account/report/`. Die Meldung sehen nur Admins (mit Melder:in),
 die gemeldete Person erfährt es nicht. Mehrere Meldungen zum selben Inhalt werden zusammen angezeigt und erledigt.
 Bei Chat-Nachrichten sieht der Admin nur die gemeldete Nachricht, nicht den Chat. Erledigte Meldungen werden nach 180 Tagen gelöscht.
+
+## Wortfilter
+
+Neue Chat-Nachrichten (auch private), Beiträge, Kommentare, Brett-Einträge, Lernmaterial und Name/Profiltext werden mit
+einer Wortliste verglichen (`wordfilter_match()` in `web/includes/moderation.php`). Trifft etwas zu, entsteht eine
+**Meldung ohne Melder:in** („automatisch erkannt“) und die Admins bekommen einen Push. Nichts wird blockiert.
+Erkannt wird ohne Groß/klein und Umlaute, auch getarnt („4rschl0ch“, „a r s c h l o c h“, „arschloooch“).
+Liste und Schalter: Administration → Einstellungen → Wortfilter (`*` am Ende = auch längere Wörter).
+
+## Benachrichtigungen für Admins
+
+Push-Typ „Nur Admins“ (in den eigenen Einstellungen abschaltbar): neue Meldung, automatische Meldung, Update zurückgerollt,
+Backup fehlgeschlagen. Bei Update/Backup zusätzlich eine **E-Mail** an jede:n Admin mit E-Mail-Adresse (`bin/connex-notify.php`).
 
 ## Verwarnen und Sperren
 

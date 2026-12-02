@@ -496,6 +496,8 @@ set -uo pipefail
 LOG=/var/log/connex-update.log
 SKIP=/var/lib/connex/skip-commit
 log() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+# Push + e-mail to the admins (bin/connex-notify.php, runs as the web user who can read the push keys)
+notify() { [ -f "$DIR/bin/connex-notify.php" ] && timeout 60 runuser -u www-data -- php "$DIR/bin/connex-notify.php" "$1" "$2" >>"$LOG" 2>&1 || true; }
 
 exec 9>/run/connex-update.lock
 flock -n 9 || exit 0                       # another update is running
@@ -540,7 +542,13 @@ else
     echo "$NEW" > "$SKIP"
     git reset -q --hard "$OLD"
     bash "$DIR/install.sh" update --no-pull >>"$LOG" 2>&1
-    healthy && log "✔ Rollback erfolgreich" || log "✘ Auch nach dem Rollback keine Antwort – bitte prüfen!"
+    if healthy; then
+        log "✔ Rollback erfolgreich"
+        notify "Update zurückgerollt" "Die neue Version $(git rev-parse --short "$NEW") ($(git log -1 --format=%s "$NEW")) hat nicht geantwortet. CONNEX läuft wieder auf $(git rev-parse --short "$OLD"). Details: /var/log/connex-update.log"
+    else
+        log "✘ Auch nach dem Rollback keine Antwort – bitte prüfen!"
+        notify "CONNEX antwortet nicht" "Update auf $(git rev-parse --short "$NEW") fehlgeschlagen und auch nach dem Rollback keine Antwort. Bitte sofort prüfen: /var/log/connex-update.log"
+    fi
 fi
 find /var/backups/connex -name 'pre-update-*' -mtime +14 -delete 2>/dev/null
 UPDATER

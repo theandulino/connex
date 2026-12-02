@@ -1,3 +1,13 @@
+<?php
+/**
+ * Start page (public). Guests can sign in right here; signed-in people get "Zur App".
+ * Was web/index.html — PHP now, because a login form needs the session's CSRF token.
+ */
+require __DIR__ . '/includes/bootstrap.php';
+
+$user = current_user();
+send_csp();
+?>
 <!DOCTYPE html>
 <html lang="de" data-theme="system">
 
@@ -18,12 +28,12 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="/assets/css/home.css?v=2.3.0">
-    <script>addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){});}</script>
-    <script src="/assets/js/app.js?v=2.3.0" defer></script>
+    <link rel="stylesheet" href="/assets/css/home.css?v=<?= APP_VERSION ?>">
+    <script nonce="<?= e(csp_nonce()) ?>">addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){});}</script>
+    <script src="/assets/js/app.js?v=<?= APP_VERSION ?>" defer></script>
 </head>
 
-<body class="landing">
+<body class="landing" data-csrf="<?= e(csrf_token()) ?>">
     <header class="topbar">
         <div class="header">
             <a href="/" class="logo"><img class="logo-mark" src="/assets/icons/icon.svg" alt="" width="44" height="44"><span class="logo-text">CONNEX<small>LBS1 Salzburg</small></span></a>
@@ -33,7 +43,7 @@
                 <a href="#vision">Die Vision</a>
                 <a href="/legal/">Rechtliches</a>
             </nav>
-            <a href="/account/login/" class="login">Anmelden</a>
+            <a href="<?= $user ? '/home/' : '#login' ?>" class="login"><?= $user ? 'Zur App' : 'Anmelden' ?></a>
         </div>
     </header>
 
@@ -41,7 +51,7 @@
         <span class="appbar-logo" aria-hidden="true"><img src="/assets/icons/icon.svg" alt="" width="34" height="34"></span>
         <h1 class="appbar-title">CONNEX</h1>
         <div class="appbar-actions">
-            <a class="appbar-btn login" href="/account/login/" style="width:auto;padding:0 14px;border-radius:999px;font-size:14px">Anmelden</a>
+            <a class="appbar-btn login" href="<?= $user ? '/home/' : '#login' ?>" style="width:auto;padding:0 14px;border-radius:999px;font-size:14px"><?= $user ? 'Zur App' : 'Anmelden' ?></a>
         </div>
     </header>
 
@@ -54,27 +64,41 @@
                 Hier findest du wichtige Informationen, digitale Angebote
                 und alles, was dich mit der Schulgemeinschaft verbindet.
             </p>
-            <div data-guest-only>
-                <a href="/account/register/" class="button">Kostenlos registrieren</a>
-                <a href="/account/login/" class="button ghost">Anmelden</a>
-            </div>
-            <div data-user-only hidden>
-                <a href="/home/" class="button">Zur App &rarr;</a>
-            </div>
+            <?php if ($user): ?>
+                <div><a href="/home/" class="button">Zur App &rarr;</a></div>
+            <?php else: ?>
+                <div><a href="/account/register/" class="button">Kostenlos registrieren</a></div>
+            <?php endif; ?>
         </section>
 
-        <section class="panel install-card web-only">
-            <div class="tile-icon" style="margin:0">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
-            </div>
-            <div class="grow">
-                <strong>CONNEX als App installieren</strong>
-                <p class="muted small">Direkt vom Home-Bildschirm starten – schnell, im Vollbild und auch offline.</p>
-                <p class="muted small ios-hint" hidden>iPhone/iPad: Tippe unten auf <strong>Teilen</strong> und dann auf <strong>„Zum Home-Bildschirm“</strong>.</p>
-            </div>
-            <button class="btn btn-sm" data-install hidden>Installieren</button>
-            <a class="btn btn-sm" href="/install/" data-install-help>So geht's</a>
+        <?php if ($user): ?>
+        <section class="panel landing-login">
+            <div class="landing-login-head"><?= avatar($user) ?><div><strong>Hallo, <?= e($user['display_name']) ?>!</strong><p class="muted small">Du bist angemeldet.</p></div></div>
+            <a class="btn btn-block" href="/home/">Zur App &rarr;</a>
         </section>
+        <?php else: ?>
+        <section class="panel landing-login" id="login">
+            <h2>Anmelden</h2>
+            <?php if (ms_enabled()): ?>
+                <a class="btn btn-block ms-btn" href="<?= e(url('/account/microsoft/', ['go' => 'login'])) ?>"><?= ms_logo() ?> Mit Microsoft anmelden</a>
+                <p class="ms-or"><span>oder mit Benutzername und Passwort</span></p>
+            <?php endif; ?>
+            <form method="post" action="/account/login/" class="form">
+                <?= csrf_field() ?>
+                <input type="hidden" name="next" value="/home/">
+                <div class="field">
+                    <label for="login">Benutzername oder E-Mail</label>
+                    <input type="text" id="login" name="login" autocomplete="username" autocapitalize="none" required>
+                </div>
+                <div class="field">
+                    <label for="password">Passwort</label>
+                    <input type="password" id="password" name="password" autocomplete="current-password" required>
+                </div>
+                <button class="btn btn-block<?= ms_enabled() ? ' btn-secondary' : '' ?>" type="submit">Anmelden</button>
+            </form>
+            <p class="auth-foot"><a href="/account/forgot-password/">Passwort vergessen?</a> · <a href="/account/register/">Konto erstellen</a></p>
+        </section>
+        <?php endif; ?>
 
         <section class="section" id="bereiche">
             <h2 class="section-title">Deine Bereiche</h2>

@@ -3,6 +3,17 @@
 Alle Versionen von CONNEX. Die neueste steht oben. In der App: **Hilfe → Was ist neu** (`/help/neu/`).
 Die Versionsnummer steht in `web/includes/bootstrap.php` (`APP_VERSION`) und `web/sw.js` – siehe [docs/entwicklung.md](docs/entwicklung.md#versionsnummer).
 
+## 2.4.0 – 02.12.2026
+
+- **Anmelden direkt auf der Startseite:** statt „App installieren / So geht's“ steht dort jetzt das Login
+  (mit Microsoft, wenn eingerichtet).
+- **Wortfilter:** Beleidigungen in Chats (auch privaten), Beiträgen, Kommentaren, am Brett, im Lernmaterial und in Namen
+  werden automatisch den Admins gemeldet – auch getarnt wie „4rschl0ch“. Die Wortliste ist in den Einstellungen änderbar.
+- **Ankündigung pro Lehrgang:** zusätzlich zum Banner für alle ein eigenes Banner (mit Benachrichtigung) nur für einen Lehrgang.
+- **Benachrichtigungen für Admins:** Push bei neuen Meldungen; Push und E-Mail, wenn ein Update zurückgerollt wurde oder das Backup fehlschlägt.
+- **Lehrgänge:** Schüler:innen können ihre Klasse nur noch innerhalb ihres Lehrgangs wechseln – in einen anderen Lehrgang nur über die Administration.
+- **Automatische Prüfung:** Jeder Pull Request wird auf GitHub getestet (alle Seiten als Gast, Schüler:in, Lehrkraft und Admin), bevor er live geht.
+
 ## 2.3.0 – 01.12.2026
 
 - **Verwarnen und Sperren mit Grund:** Admins können verwarnen oder sperren – mit Grund (z. B. unangebrachte Chat-Nachricht,

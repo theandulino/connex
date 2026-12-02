@@ -15,6 +15,8 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `router.php` | Router für den PHP-Entwicklungsserver (sperrt `includes/`, `data/`, Punkt-Dateien) |
 | `start-local.sh` / `start-local.bat` | lokaler Start für macOS/Linux bzw. Windows |
 | `index.html` | **alte statische Startseite** aus der GitHub-Pages-Zeit (wird vom Server nicht ausgeliefert, Document Root ist `web/`) |
+| `tests/smoke.sh` | Smoke-Test: Syntax, alle Seiten pro Rolle, wichtigste Regeln (siehe [entwicklung.md](entwicklung.md)) |
+| `.github/workflows/check.yml` | GitHub Action: führt den Smoke-Test bei jedem Pull Request aus |
 | `.claude/launch.json` | Startkonfiguration für Claude Code (`php -S localhost:8000`) |
 
 ## `bin/` – Kommandozeile (nie über das Web erreichbar)
@@ -25,6 +27,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `connex-jobs.php` | Hintergrund-Aufgaben alle 5 min: Termin-Erinnerungen, Stundenplan-Änderungen; `--force`, `--days=N` |
 | `connex-backup.sh` | Backup (`backup`), Prüfen (`check DATEI`), Wiederherstellen (`restore DATEI`) |
 | `connex-mail-test.php` | Test-E-Mail mit den aktuellen Einstellungen |
+| `connex-notify.php` | Push + E-Mail an alle Admins (vom Auto-Update bei Rollback und vom Backup bei Fehlern) |
 | `connex-sqlite-to-mysql.php` | Umzug aller Daten von SQLite nach MySQL/MariaDB mit Zeilenvergleich |
 
 ## `docs/` und `store/`
@@ -39,7 +42,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | Datei | Beschreibung |
 |---|---|
 | `.htaccess` | Apache: Sperren, MIME-Typ für das Manifest, Cache-Header, Upload-Limits |
-| `index.html` | öffentliche Startseite (statisch; zeigt per `/api/me.php`, ob man angemeldet ist) |
+| `index.php` | öffentliche Startseite mit Anmeldeformular (angemeldet: „Zur App“) |
 | `offline.html` | Seite, wenn offline und keine Kopie im Cache ist |
 | `manifest.webmanifest` | PWA-Manifest |
 | `sw.js` | Service Worker (Cache, Offline, Push) |

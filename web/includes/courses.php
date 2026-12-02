@@ -148,6 +148,25 @@ function course_people_filter(string $alias, ?array $viewer = null): array
     return ["($alias.role != 'user' OR $alias.class_name IN ($in))", $classes];
 }
 
+/**
+ * May $user switch to $class themselves? With the separation on, students stay in their Lehrgang:
+ * a class of another Lehrgang (or none) only through an admin. Returns an error message or null.
+ */
+function course_class_change_error(array $user, string $class): ?string
+{
+    if (!courses_enabled() || is_teacher($user) || strcasecmp($class, (string) $user['class_name']) === 0) {
+        return null;
+    }
+    $now = user_course($user);
+    if ($now === COURSE_NONE) {
+        return null;   // no Lehrgang yet: the first class decides it
+    }
+    if (class_course($class) !== $now) {
+        return 'Du kannst nur in eine Klasse deines Lehrgangs (' . course_name($now) . ') wechseln. Für einen anderen Lehrgang wende dich an die Administration.';
+    }
+    return null;
+}
+
 /** May these two people find each other, be friends and chat? */
 function users_meet(array $a, array $b): bool
 {
@@ -225,4 +244,33 @@ function course_user_ids(int $courseId): array
     $rows = q_all("SELECT id, role, class_name FROM users WHERE banned = 0");
     return array_values(array_map(fn($r) => (int) $r['id'], array_filter($rows,
         fn($r) => $courseId === COURSE_ALL || !courses_enabled() || in_array($r['role'], ['teacher', 'admin'], true) || user_course($r) === $courseId)));
+}
+
+/* ---------- announcements per Lehrgang ---------- */
+
+/**
+ * Banners for $user: the one for everybody (setting "announcement") and the one of their Lehrgang
+ * ("announcement_c<id>"). Teachers and admins see all of them, labelled. Returns [[label, text], …].
+ */
+function announcements_for(?array $user): array
+{
+    $out = [];
+    if (($all = setting('announcement')) !== '') {
+        $out[] = ['', $all];
+    }
+    if (!$user || !courses_enabled()) {
+        return $out;
+    }
+    foreach (courses() as $c) {
+        $text = setting('announcement_c' . $c['id']);
+        if ($text === '') {
+            continue;
+        }
+        if (is_teacher($user)) {
+            $out[] = [$c['name'], $text];
+        } elseif (user_course($user) === $c['id']) {
+            $out[] = ['', $text];
+        }
+    }
+    return $out;
 }

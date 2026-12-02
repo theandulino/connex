@@ -49,6 +49,7 @@ if (is_post()) {
                 db_tx(function () use ($meId, $body, $saved, $pollOptions, $course) {
                     q_exec('INSERT INTO posts (user_id, body, created_at, course_id) VALUES (?, ?, ?, ?)', [$meId, $body, time(), $course]);
                     $postId = db_last_id();
+                    wordfilter_check('post', $postId, $body . ' ' . implode(' ', $pollOptions));
                     if ($pollOptions) {
                         q_exec('INSERT INTO polls (post_id, multi) VALUES (?, ?)', [$postId, input('poll_multi') === '1' ? 1 : 0]);
                         foreach ($pollOptions as $sort => $label) {
@@ -88,6 +89,7 @@ if (is_post()) {
             $parent = $parent && (int) $parent['post_id'] === $postId ? $parent : null;
             $parentId = $parent ? (int) ($parent['parent_id'] ?: $parent['id']) : null;
             q_exec('INSERT INTO comments (post_id, user_id, body, parent_id, created_at) VALUES (?, ?, ?, ?, ?)', [$postId, $meId, $body, $parentId, time()]);
+            wordfilter_check('comment', db_last_id(), $body);
             $author = (int) q_val('SELECT user_id FROM posts WHERE id = ?', [$postId]);
             $answered = $parent ? (int) $parent['user_id'] : 0;
             if ($answered && $answered !== $meId) {

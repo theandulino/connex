@@ -318,3 +318,89 @@ function sanction_popup_html(array $user): string
         . '<button class="btn btn-block">Verstanden</button></form></div></div>';
     return $h;
 }
+
+/* ---------- word filter: automatic reports ---------- */
+
+/**
+ * Starter list (Admin → Einstellungen → Wortfilter can change it). One entry per line; an entry ending
+ * in "*" also matches longer words ("hurensohn*" → "hurensohns"), otherwise only the whole word.
+ * Letters are compared without case, umlauts and common disguises (4 → a, 3 → e, 1 → i, 0 → o, $ → s, @ → a,
+ * repeated letters), so "A r s c h l 0 0 c h" is caught as well.
+ */
+const WORDFILTER_DEFAULT = "arschloch*\narschlöcher\nhurensohn*\nhurensöhne\nwichser*\nfotze*\nmissgeburt*\nspast\nspasti\nspasten\nschlampe*\nnutte*\nschwuchtel*\nkanake*\nneger*\nzigeuner*\nmongo\nbastard*\nfick dich\nfick deine\nhalt die fresse\nverpiss dich\nich bring dich um\nich bringe dich um\nheil hitler\nsieg heil\nkys\nkill yourself";
+
+/** Lower case, umlauts folded, disguises undone, repeated letters collapsed, only letters and single spaces. */
+function wordfilter_normalize(string $text): string
+{
+    $t = mb_strtolower($text, 'UTF-8');
+    $t = strtr($t, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', '4' => 'a', '@' => 'a', '3' => 'e', '1' => 'i', '0' => 'o', '$' => 's', '5' => 's', '7' => 't']);
+    $t = preg_replace('/[^a-z]+/', ' ', $t) ?? '';
+    // "a r s c h" → "arsch": runs of single letters are glued together
+    $t = preg_replace_callback('/\b(?:[a-z] ){2,}[a-z]\b/', fn($m) => str_replace(' ', '', $m[0]), $t) ?? $t;
+    $t = preg_replace('/([a-z])\1+/', '$1', $t) ?? $t;   // "arschloooch" → "arschloch"
+    return ' ' . trim($t) . ' ';
+}
+
+/** @return list<array{0: string, 1: bool}> normalised entries + prefix flag */
+function wordfilter_entries(): array
+{
+    static $list = null;
+    if ($list === null) {
+        $list = [];
+        foreach (preg_split('/\R/', setting('wordfilter', WORDFILTER_DEFAULT)) as $line) {
+            $line = trim($line);
+            if ($line === '' || str_starts_with($line, '#')) {
+                continue;
+            }
+            $prefix = str_ends_with($line, '*');
+            $norm = trim(wordfilter_normalize(rtrim($line, '*')));
+            if (strlen($norm) >= 3) {
+                $list[] = [$norm, $prefix];
+            }
+        }
+    }
+    return $list;
+}
+
+/** The first filter entry found in $text, or null. */
+function wordfilter_match(string $text): ?string
+{
+    if (setting('wordfilter_on', '1') !== '1' || trim($text) === '') {
+        return null;
+    }
+    $t = wordfilter_normalize($text);
+    foreach (wordfilter_entries() as [$word, $prefix]) {
+        if (str_contains($t, ' ' . $word . ($prefix ? '' : ' '))) {
+            return $word;
+        }
+    }
+    return null;
+}
+
+/**
+ * Checks new content and reports it to the admins on its own when the filter finds something.
+ * Nothing is blocked — the admins decide (Meldungen). $kind: a REPORT_KINDS key.
+ */
+function wordfilter_check(string $kind, int $id, string $text): void
+{
+    $hit = wordfilter_match($text);
+    if ($hit === null || q_val("SELECT 1 FROM reports WHERE kind = ? AND item_id = ? AND status = 'open'", [$kind, $id])) {
+        return;
+    }
+    q_exec('INSERT INTO reports (kind, item_id, reporter_id, reason, created_at) VALUES (?, ?, NULL, ?, ?)', [$kind, $id, 'Wortfilter: „' . $hit . '“', time()]);
+    admins_notify('🚩 Automatische Meldung', REPORT_KINDS[$kind][0] . ' mit „' . $hit . '“', url('/home/app/admin/overview/', ['tab' => 'reports']));
+}
+
+/* ---------- notifications for admins ---------- */
+
+/** Push to all admins (type "admin", switchable in their settings). */
+function admins_notify(string $title, string $body, string $url): void
+{
+    $ids = array_map(fn($r) => (int) $r['id'], q_all("SELECT id FROM users WHERE role = 'admin' AND banned = 0"));
+    if ($ids) {
+        push_queue($ids, 'admin', ['title' => $title, 'body' => $body, 'url' => $url, 'tag' => 'admin-' . md5($title . $body)]);
+        if (isset($GLOBALS['__live_scope'])) {   // a private change: the admins' pages refresh too (null = everybody anyway)
+            live_scope(array_merge($GLOBALS['__live_scope'], $ids));
+        }
+    }
+}

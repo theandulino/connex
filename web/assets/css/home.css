@@ -6120,3 +6120,21 @@ input::-ms-clear {
 .sanction-history .report-quote {
   margin: 6px 0;
 }
+
+/* ---------- Start page: sign in right there ---------- */
+.landing-login {
+  max-width: 460px;
+  margin: 0 auto 24px;
+  padding: 24px;
+}
+
+.landing-login h2 {
+  margin-bottom: 14px;
+}
+
+.landing-login-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+}

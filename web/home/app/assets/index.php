@@ -98,6 +98,7 @@ if (is_post()) {
                 }
                 return $id;
             });
+            wordfilter_check('material', (int) $materialId, $form['title'] . ' ' . $form['description']);
             flash('success', 'Material hochgeladen. Danke fürs Teilen! 📚');
             redirect(url('/home/app/assets/', ['id' => $materialId]));
         }
