@@ -81,11 +81,11 @@ Teilen aus anderen Apps (`/share/`) füllt nur das Eingabefeld vor – gepostet 
 | Karteikarten | `/home/app/karteikarten/` | eigene Stapel; mit der Klasse teilen; Kopie anlegen | Leitner-System, Lernen unter `?deck=…&learn=1`, Fortschritt pro Person |
 | Notenrechner | `/home/app/noten/` | jede:r | **nur im Browser** (`localStorage`), nie auf dem Server |
 | Lern-Timer | `/home/app/timer/` | jede:r | Pomodoro: Fokus, kurze Pause, lange Pause nach 4 Runden |
-| Administration | `/home/app/admin/` | Admins mit 2FA | siehe unten |
+| Administration | `/home/app/admin/` | Admins | siehe unten |
 
 ## Administration
 
-Zugang nur für Admins **mit eingeschalteter Zwei-Faktor-Anmeldung** (sonst Weiterleitung zur Einrichtung).
+Zugang nur für Admins. Optional (Einstellungen → Sicherheit): nur mit eingeschalteter Zwei-Faktor-Anmeldung (sonst Weiterleitung zur Einrichtung) – standardmäßig aus.
 
 | Seite | URL | Inhalt |
 |---|---|---|
