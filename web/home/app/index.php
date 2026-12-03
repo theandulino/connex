@@ -48,6 +48,7 @@ $sections = [
         ['/home/app/lernhilfe/', 'video', 'Lernhilfe', $openRooms ? ($openRooms === 1 ? '1 offener Lernraum' : "$openRooms offene Lernräume") . ' per Videocall.' : 'Gemeinsam per Videocall lernen.'],
         ['/home/app/arbeitsblaetter/', 'sheet', 'Arbeitsblätter', $openSheets ? ($openSheets === 1 ? '1 offenes Arbeitsblatt' : "$openSheets offene Arbeitsblätter") . ' – direkt ausfüllen.' : 'Arbeitsblätter im Browser ausfüllen und abgeben.'],
         ['/home/app/karteikarten/', 'cards', 'Karteikarten', $dueCards ? "$dueCards Karten sind heute fällig." : 'Lernen mit Wiederholung im richtigen Abstand – auch mit der Klasse.'],
+        ['/home/app/bewertung/', 'grade', is_teacher($me) ? 'Noten' : 'Meine Noten', is_teacher($me) ? 'Notenbuch pro Klasse und Fach: Leistungen erfassen, gewichten, Noten berechnen.' : 'Deine Bewertungen in allen Fächern – mit Notenkalkulator.'],
         ['/home/app/noten/', 'grade', 'Notenrechner', 'Deine Noten und dein Schnitt pro Fach – bleibt auf deinem Gerät.'],
         ['/home/app/timer/', 'timer', 'Lern-Timer', 'Konzentriert lernen mit Pausen (Pomodoro).'],
     ],

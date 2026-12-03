@@ -56,6 +56,76 @@
     document.querySelectorAll(`input[type=checkbox][name="${CSS.escape(all.dataset.checkAll)}"]`).forEach((c) => { c.checked = all.checked; });
   });
 
+  /* ---------- Noten: "Drucken / PDF" button ---------- */
+  document.addEventListener('click', (e) => { if (e.target.closest?.('[data-print]')) window.print(); });
+
+  /* ---------- Noten: grade calculator ("Was wäre, wenn …?") — same rules as includes/grades.php ---------- */
+  document.querySelectorAll('[data-gradecalc]').forEach((box) => {
+    let data;
+    try { data = JSON.parse(box.dataset.gradecalc); } catch { return; }
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const pts = data.mode === 'points';
+    const rows = box.querySelector('[data-calc-rows]');
+    const out = box.querySelector('[data-calc-result]');
+    const marks = { '+': 1, 'o+': 2, '0+': 2, 'o': 3, '~': 3, 'o-': 4, '0-': 4, '-': 5, 'fehlt': 5, 'f': 5 };
+    const share = { 1: 1, 2: 0.75, 3: 0.5, 4: 0.25, 5: 0 };
+    const value = (raw, max) => {   // → [score, out of] or null
+      const v = String(raw).trim().toLowerCase().replace(/[−–]/g, '-').replace(',', '.').replace(/\s/g, '');
+      if (v === '' || v === 'nb') return null;
+      if (v in marks) return pts ? (max ? [max * share[marks[v]], max] : null) : [marks[v], 1];
+      const n = Number(v);
+      if (!Number.isFinite(n)) return null;
+      if (pts) return max && n >= 0 && n <= max ? [n, max] : null;
+      return n >= 1 && n <= 5 ? [n, 1] : null;
+    };
+    const grade = (pct) => { for (let i = 0; i < 4; i++) if (pct >= data.scheme[i]) return i + 1; return 5; };
+    const fmt = (n, d) => n.toFixed(d).replace('.', ',');
+    const compute = () => {
+      const sum = {};
+      const add = (c, v, f) => { if (!v) return; sum[c] ??= [0, 0]; sum[c][0] += v[0] * f; sum[c][1] += v[1] * f; };
+      data.items.forEach((it, i) => {
+        const field = rows.querySelector(`[data-calc-item="${i}"]`);
+        add(it.c, value(field ? field.value : it.v, it.max), it.f || 1);
+      });
+      rows.querySelectorAll('[data-calc-extra]').forEach((r) => {
+        add(r.querySelector('select').value, value(r.querySelector('[data-v]').value, Number(r.querySelector('[data-max]')?.value) || null), 1);
+      });
+      let acc = 0, w = 0;
+      data.cats.forEach((c) => { const s = sum[c.k]; if (s && s[1] > 0 && c.w > 0) { acc += (pts ? s[0] / s[1] * 100 : s[0] / s[1]) * c.w; w += c.w; } });
+      if (!w) { out.textContent = 'Noch nichts zu rechnen – trag oben etwas ein.'; return; }
+      const total = acc / w;
+      const g = pts ? grade(total) : Math.min(5, Math.max(1, Math.round(total)));
+      out.innerHTML = '';
+      const big = el('span', `grade-big grade-${g}`, String(g));
+      const txt = el('span', '', ` ${data.labels[g]} – ${pts ? fmt(total, 1) + ' %' : 'Ø ' + fmt(total, 2)}`);
+      out.append('Ergebnis: ', big, txt);
+    };
+    // one field per Leistung that has no value yet (the others count as they are)
+    const open = data.items.map((it, i) => [it, i]).filter(([it]) => it.v === '' || it.v === 'nb');
+    if (!open.length) rows.append(el('p', 'muted small', 'Alle bisherigen Leistungen sind bewertet – rechne mit „+ Leistung dazurechnen“ weiter.'));
+    open.forEach(([it, i]) => {
+      const cat = data.cats.find((c) => c.k === it.c);
+      const r = el('label', 'calc-row');
+      const inp = el('input'); inp.type = 'text'; inp.dataset.calcItem = i; inp.placeholder = pts ? `0–${it.max} oder + o+ o o− −` : '1–5 oder + o+ o o− −'; inp.inputMode = 'decimal';
+      r.append(el('span', '', `${cat ? cat.name : ''} (noch offen)`), inp);
+      rows.append(r);
+    });
+    box.querySelector('[data-calc-add]')?.addEventListener('click', () => {
+      const r = el('div', 'calc-row'); r.dataset.calcExtra = '1';
+      const sel = el('select'); data.cats.forEach((c) => { const o = el('option', '', c.name); o.value = c.k; sel.append(o); });
+      const inp = el('input'); inp.type = 'text'; inp.dataset.v = '1'; inp.placeholder = pts ? 'Punkte' : 'Note 1–5 oder + o+ o o− −'; inp.inputMode = 'decimal';
+      r.append(sel, inp);
+      if (pts) { const m = el('input'); m.type = 'number'; m.min = '1'; m.dataset.max = '1'; m.placeholder = 'von max.'; r.append(m); }
+      const x = el('button', 'icon-btn', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Entfernen'); x.addEventListener('click', () => { r.remove(); compute(); });
+      r.append(x);
+      rows.append(r);
+      inp.focus();
+    });
+    box.addEventListener('input', compute);
+    box.addEventListener('change', compute);
+    compute();
+  });
+
   /* ---------- Page enter animation runs once, never for content added later ---------- */
   setTimeout(() => document.documentElement.classList.remove('enter'), 900);
 

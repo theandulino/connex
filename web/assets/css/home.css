@@ -6138,3 +6138,157 @@ input::-ms-clear {
   align-items: center;
   margin-bottom: 14px;
 }
+
+/* ---------- Noten (gradebook) ---------- */
+.gv {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.gv small {
+  font-weight: 500;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.gv-good { background: #dcf3e4; color: #1f7a45; }
+.gv-mid { background: #fdf1d6; color: #8a5a00; }
+.gv-bad { background: #fbe0e0; color: #b3261e; }
+.gv-muted { background: var(--surface-2); color: var(--muted); }
+.gv-none { color: var(--muted); font-weight: 400; }
+
+.grade-big {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 26px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--muted);
+}
+
+.grade-big.grade-sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 16px;
+}
+
+.grade-1 { background: #2e9d5b; }
+.grade-2 { background: #6aac3a; }
+.grade-3 { background: #d39b16; }
+.grade-4 { background: #e07a2a; }
+.grade-5 { background: #c62828; }
+
+.grade-summary {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.grade-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.gcat {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.grade-table th,
+.grade-table td {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.grade-table th:first-child,
+.grade-table td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+
+.grade-table th small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.grade-entry input {
+  min-width: 70px;
+}
+
+.grade-input {
+  max-width: 90px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.calc-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.calc-row > span {
+  flex: 1 1 160px;
+  font-size: 14px;
+}
+
+.calc-row input,
+.calc-row select {
+  flex: 1 1 110px;
+  width: auto;
+}
+
+.calc-result {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+  font-weight: 600;
+}
+
+@media print {
+  .topbar, .appbar, .tabbar, .site-footer, .no-print, .announcement, .toasts, .skip-link { display: none !important; }
+  body.print-page main { padding: 0; max-width: none; }
+  .grade-table { font-size: 11px; }
+  .gv { padding: 0 4px; background: none !important; color: #000 !important; }
+}
+
+#neue-leistung > summary {
+  cursor: pointer;
+}
+
+#neue-leistung > summary strong {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+#neue-leistung > summary .icon {
+  width: 18px;
+  height: 18px;
+}

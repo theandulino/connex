@@ -24,6 +24,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li><strong>Nutzung:</strong> Zeitpunkt der letzten Aktivität (für die „online“-Anzeige).</li>
         <li><strong>Benachrichtigungen:</strong> die Push-Adresse deines Geräts und welche Benachrichtigungen du ausgeschaltet hast.</li>
         <li><strong>Feedback:</strong> Inhalt deiner Nachricht und optional deine Kontaktangabe.</li>
+        <li><strong>Noten:</strong> Wenn eine Lehrkraft für deine Klasse ein Notenbuch in CONNEX führt: deine Bewertungen (Note, Punkte oder Mitarbeitszeichen), ihre Kommentare dazu und wann sie eingetragen wurden.</li>
         <li><strong>Verwarnungen und Sperren:</strong> Wenn die Administration dich verwarnt oder sperrt: Grund, ihre Nachricht an dich, Dauer der Sperre und – falls es um einen Inhalt geht – eine kurze Kopie davon (z. B. die betroffene Chat-Nachricht), damit du siehst, worum es geht, auch wenn der Inhalt gelöscht wurde.</li>
         <li><strong>Automatische Prüfung auf Beleidigungen:</strong> Neue Chat-Nachrichten (auch private), Beiträge, Kommentare, Einträge am Schwarzen Brett, Lernmaterial-Titel sowie Name und Profiltext werden beim Speichern automatisch mit einer Liste beleidigender Wörter verglichen. Nur wenn ein Wort zutrifft, wird genau dieser Inhalt den Admins als Meldung gezeigt; sonst sieht niemand etwas davon. Es gibt kein Profiling und keine Auswertung darüber hinaus (Art. 6 Abs. 1 lit. f DSGVO – Schutz der Schüler:innen vor Mobbing).</li>
         <li><strong>Meldungen:</strong> Wenn du einen Inhalt meldest: was du gemeldet hast, den Grund, deine Anmerkung und wann. Wer gemeldet hat, sehen nur die Admins – nicht die gemeldete Person.</li>
@@ -64,6 +65,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li>Umfragen sind anonym: Angezeigt wird nur, wie viele Stimmen eine Antwort hat, nicht wer wie abgestimmt hat.</li>
         <li><strong>Chats:</strong> Einzelchats sehen nur du und die Person, mit der du schreibst. Nachrichten in Gruppen und im Klassenchat sehen alle Mitglieder der Gruppe bzw. Klasse. In die Lehrkräfte-Gruppe kommen nur Lehrkräfte und Admins.</li>
         <li><strong>Arbeitsblätter:</strong> Deine Antworten und deine Abgabe sehen die Lehrkraft, die das Arbeitsblatt erstellt hat, und Admins.</li>
+        <li>Noten: Deine Bewertungen siehst nur du, die Lehrkraft, die das Notenbuch führt, und die Admins von CONNEX. Mitschüler:innen sehen sie nie. Ob du sie schon sehen kannst, entscheidet die Lehrkraft. Rechtsgrundlage ist die Leistungsbeurteilung im Unterricht (Art. 6 Abs. 1 lit. e DSGVO i. V. m. dem Schulunterrichtsgesetz). Der Notenkalkulator rechnet nur in deinem Browser und speichert nichts.</li>
         <li>Lehrgänge: Die LBS1 unterrichtet in Lehrgängen. Jede Klasse gehört zu einem Lehrgang. Sind die Lehrgänge getrennt, sehen Schüler:innen Personen, Beiträge, Kommentare, Chats, Schwarzes Brett, Lernhilfe, Lernmaterial und Schultermine nur aus ihrem eigenen Lehrgang (und von Lehrkräften). Lehrkräfte und Admins sehen alle Lehrgänge.</li>
         <li>Admins können Konten verwalten (z. B. Name, Klasse oder Rolle korrigieren) und gemeldete Inhalte entfernen, lesen aber keine privaten Chats in der Oberfläche. Wird eine Chat-Nachricht gemeldet, sehen sie nur diese eine Nachricht. Was Admins in der Verwaltung ändern (z. B. Rolle, Sperre, Löschung), wird mit Zeitpunkt in einem Protokoll festgehalten, das nur Admins sehen.</li>
         <li>Lernhilfe-Videocalls laufen direkt in CONNEX: Bild und Ton gehen verschlüsselt (WebRTC) direkt zwischen den Geräten der Teilnehmenden und werden nicht aufgezeichnet. Wenn ein Netzwerk keine direkte Verbindung erlaubt, leitet unser eigener Server die verschlüsselten Daten weiter (TURN), ohne sie lesen zu können. CONNEX speichert nur, wie viele Personen gerade im Call sind; der Raum wird 10 Sekunden nach dem Ende gelöscht.</li>
@@ -93,6 +95,7 @@ layout_start('Datenschutz', ['back' => url('/legal/')]);
         <li>Der IP-Hash zum Schutz vor Missbrauch wird nach höchstens 24 Stunden gelöscht.</li>
         <li>Hinweise auf geänderte Stunden aus WebUntis werden 3 Tage nach der Stunde gelöscht.</li>
         <li>Feedback wird gelöscht, sobald es bearbeitet ist und nicht mehr gebraucht wird.</li>
+        <li>Noten bleiben gespeichert, bis die Lehrkraft das Notenbuch löscht oder dein Konto gelöscht wird. Löscht eine Lehrkraft ihr Konto, bleibt das Notenbuch erhalten und kann von einem Admin übernommen werden.</li>
         <li>Erledigte Meldungen werden nach 180 Tagen gelöscht, Einträge im Admin-Protokoll und Verwarnungen nach einem Jahr. Sperren bleiben gespeichert, solange das Konto besteht.</li>
     </ul>
 
