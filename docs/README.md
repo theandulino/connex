@@ -26,6 +26,6 @@ Details: [server.md → Automatisches Deployment](server.md#automatisches-deploy
 
 ## Stand dieser Doku
 
-Geschrieben anhand des Codes auf `main` (App-Version **2.5.0**, Datenbank-Schema **v23**).
+Geschrieben anhand des Codes auf `main` (App-Version **2.5.1**, Datenbank-Schema **v23**).
 Was nur auf dem Server eingerichtet ist und nicht im Repository steht (z. B. Cloudflare-Einstellungen,
 die Backup-Kopie nach Österreich, die tatsächliche `.env`), ist in [server.md](server.md) als solches markiert.

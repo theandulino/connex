@@ -9,10 +9,23 @@ $meId = (int) $me['id'];
 $today = schedule_today($me);
 $now = date('H:i');
 $next = null;
+$nextLabel = '';
 foreach ($today as $l) {
     if ($l['end_time'] > $now && empty($l['cancelled'])) {
         $next = $l;
+        $nextLabel = $l['start_time'] <= $now ? 'Jetzt' : 'Als Nächstes';
         break;
+    }
+}
+// From 17:00 (and at the weekend): the first lesson of the next school day.
+$focusDay = schedule_focus_day();
+if (!$next && date('Y-m-d', $focusDay) !== date('Y-m-d')) {
+    foreach (schedule_for_day($me, $focusDay) as $l) {
+        if (empty($l['cancelled'])) {
+            $next = $l;
+            $nextLabel = schedule_day_label($focusDay);
+            break;
+        }
     }
 }
 [$cw, $cp] = course_filter('m.course_id');   // Lehrgänge
@@ -65,7 +78,7 @@ layout_start('Bereiche', ['active' => 'apps', 'topics' => ['materials', 'books',
     <a class="panel" href="<?= e(url('/home/app/mylbs/mylessons/')) ?>" style="display:flex;gap:14px;align-items:center;border-left:4px solid var(--brand)">
         <span class="tile-icon" style="margin:0"><?= icon('calendar') ?></span>
         <span style="flex:1">
-            <span class="muted small"><?= $next['start_time'] <= $now ? 'Jetzt' : 'Als Nächstes' ?> · <?= e($next['start_time']) ?>–<?= e($next['end_time']) ?></span><br>
+            <span class="muted small"><?= e($nextLabel) ?> · <?= e($next['start_time']) ?>–<?= e($next['end_time']) ?></span><br>
             <strong><?= e($next['subject']) ?></strong><?= $next['room'] !== '' ? ' <span class="muted">· Raum ' . e($next['room']) . '</span>' : '' ?>
         </span>
         <?= icon('chevron', 'chev') ?>

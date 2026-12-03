@@ -303,7 +303,9 @@ $today = (int) date('N');
 $now = date('H:i');
 
 // WebUntis week view
-$week = max(-4, min(6, (int) input('w', '0')));
+// From 17:00 (and at the weekend) the timetable opens on the next school day — even if that is next week.
+$focus = schedule_focus_day();
+$week = input('w') !== '' ? max(-4, min(6, (int) input('w'))) : (int) round((strtotime('monday this week', $focus) - strtotime('monday this week')) / (7 * 86400));
 $monday = strtotime('monday this week') + $week * 7 * 86400;
 $untisByDay = [];
 if ($connected) {
@@ -322,7 +324,7 @@ layout_start('Meine Stunden', [
         : '<a class="appbar-btn" href="#add" data-focus="#subject" aria-label="Stunde hinzufügen">' . icon('plus') . '</a>',
 ]);
 ?>
-<div class="page-head"><div><h1>Meine Stunden</h1><p><?= $connected ? 'Dein Stundenplan aus WebUntis.' : 'Dein persönlicher Stundenplan für die Berufsschulwoche.' ?></p></div></div>
+<div class="page-head"><div><h1>Meine Stunden</h1><p><?= $connected ? 'Dein Stundenplan aus WebUntis.' : 'Dein persönlicher Stundenplan für die Berufsschulwoche.' ?><?= date('Y-m-d', $focus) !== date('Y-m-d') ? ' Ab ' . SCHEDULE_NEXT_DAY_FROM . ' Uhr siehst du schon ' . (schedule_day_label($focus) === 'Morgen' ? 'morgen' : 'den ' . schedule_day_label($focus)) . '.' : '' ?></p></div></div>
 
 <?php if ($connected): ?>
     <div class="untis-bar">
@@ -360,8 +362,8 @@ layout_start('Meine Stunden', [
         foreach ($untisDays as $num => $name) {
             $date = $monday + ($num - 1) * 86400;
             $days[$num] = ['name' => $name, 'short' => WEEKDAYS_SHORT[$num], 'date' => $date, 'today' => date('Y-m-d', $date) === date('Y-m-d'), 'events' => $weekEvents[$num] ?? []];
-            if ($days[$num]['today']) {
-                $active = $num;
+            if (date('Y-m-d', $date) === date('Y-m-d', $focus)) {
+                $active = $num;   // today, or from 17:00 the next school day
             }
             foreach ($untisByDay[$num] ?? [] as $e) {
                 $s = (int) $e['start_at'];
@@ -489,7 +491,8 @@ layout_start('Meine Stunden', [
                     ];
                 }
             }
-            echo timetable_html($days, $items, isset($days[$today]) ? $today : (int) (array_key_first($items) ?? 1));
+            $focusDay = (int) date('N', $focus);   // from 17:00 the next school day
+            echo timetable_html($days, $items, isset($days[$focusDay]) ? $focusDay : (int) (array_key_first($items) ?? 1));
             ?>
             </div>
         <?php endif; ?>
