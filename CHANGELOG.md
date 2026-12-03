@@ -3,6 +3,12 @@
 Alle Versionen von CONNEX. Die neueste steht oben. In der App: **Hilfe → Was ist neu** (`/help/neu/`).
 Die Versionsnummer steht in `web/includes/bootstrap.php` (`APP_VERSION`) und `web/sw.js` – siehe [docs/entwicklung.md](docs/entwicklung.md#versionsnummer).
 
+## 2.5.1 – 03.12.2026
+
+- **Stundenplan springt ab 17:00 auf den nächsten Tag:** „Meine Stunden“ öffnet dann schon den nächsten Schultag
+  (Freitagabend und am Wochenende den Montag, auch wenn das schon die nächste Woche ist). Die Stundenliste im Feed
+  heißt dann „Morgen“ bzw. „Montag“, und in den Bereichen steht die erste Stunde des nächsten Tages.
+
 ## 2.5.0 – 03.12.2026
 
 - **Noten** (nach dem Vorbild von Easymark): Lehrkräfte führen pro Klasse und Fach ein Notenbuch –

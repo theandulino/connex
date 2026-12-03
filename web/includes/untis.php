@@ -551,12 +551,50 @@ function schedule_now_next(array $lessons, ?string $time = null): array
     return ['now' => $now, 'next' => $next, 'left' => $left];
 }
 
+/** From this time on, the timetable already shows the next school day. */
+const SCHEDULE_NEXT_DAY_FROM = '17:00';
+
+/**
+ * The day the timetable is about (midnight timestamp): today until 17:00, after that the next day;
+ * Saturday and Sunday move on to Monday.
+ */
+function schedule_focus_day(?int $now = null): int
+{
+    $now ??= time();
+    $day = strtotime('today', $now);
+    if (date('H:i', $now) >= SCHEDULE_NEXT_DAY_FROM) {
+        $day = strtotime('+1 day', $day);
+    }
+    while ((int) date('N', $day) >= 6) {
+        $day = strtotime('+1 day', $day);
+    }
+    return $day;
+}
+
+/** "Heute", "Morgen" or the weekday ("Montag"). */
+function schedule_day_label(int $day): string
+{
+    $diff = (int) round((strtotime('today', $day) - strtotime('today')) / 86400);
+    return match ($diff) {
+        0 => 'Heute',
+        1 => 'Morgen',
+        default => WEEKDAYS[(int) date('N', $day)] ?? date('d.m.', $day),
+    };
+}
+
 function schedule_today(array $user): array
 {
+    return schedule_for_day($user, strtotime('today'));
+}
+
+/** Lessons of one day (like schedule_today()), from WebUntis or the manual timetable. */
+function schedule_for_day(array $user, int $day): array
+{
+    $day = strtotime('today', $day);
     if (untis_connected($user)) {
         untis_sync($user);
         $rows = [];
-        foreach (untis_events_between((int) $user['id'], strtotime('today'), strtotime('tomorrow')) as $e) {
+        foreach (untis_events_between((int) $user['id'], $day, strtotime('+1 day', $day)) as $e) {
             $rows[] = [
                 'start_time' => date('H:i', (int) $e['start_at']),
                 'end_time' => date('H:i', (int) $e['end_at']),
@@ -569,5 +607,5 @@ function schedule_today(array $user): array
         return $rows;
     }
     return array_map(fn($l) => $l + ['cancelled' => 0],
-        q_all('SELECT * FROM lessons WHERE user_id = ? AND weekday = ? ORDER BY start_time', [(int) $user['id'], (int) date('N')]));
+        q_all('SELECT * FROM lessons WHERE user_id = ? AND weekday = ? ORDER BY start_time', [(int) $user['id'], (int) date('N', $day)]));
 }

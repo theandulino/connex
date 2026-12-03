@@ -34,7 +34,7 @@ Die Anleitungen für Nutzer:innen stehen in der App unter **Hilfe** (`/help/`).
 | Übersicht | `/home/app/mylbs/` | |
 | Profil ansehen | `/home/app/mylbs/profile/?u=<benutzername>` | Beiträge der Person, Freundschaftsstatus |
 | Einstellungen | `/home/app/mylbs/settings/` | Profilbild, Name, Klasse, Profiltext (300), E-Mail, Farbe, Design (System/Hell/Dunkel), Navigationsstil (Liquid Glass/normal), Push-Benachrichtigungen pro Typ, Passwort ändern, **Microsoft-Konto** verbinden/trennen (`#microsoft`), **Zwei-Faktor** (`#zwei-faktor`), **Meine Daten herunterladen** (`#export`, ZIP), **Konto löschen** (löscht alles sofort) |
-| Meine Stunden | `/home/app/mylbs/mylessons/` | WebUntis verbinden (Klasse oder iCal-Link), synchronisieren, trennen, oder selbst eintragen. Handy: ein Tag mit Zeitachse, wischen; Desktop: Wochenspalten. Antippen zeigt Raum, Lehrkraft, Schulbuch, Termine des Tages, Lernmaterial des Fachs |
+| Meine Stunden | `/home/app/mylbs/mylessons/` | WebUntis verbinden (Klasse oder iCal-Link), synchronisieren, trennen, oder selbst eintragen. Handy: ein Tag mit Zeitachse, wischen; Desktop: Wochenspalten. Antippen zeigt Raum, Lehrkraft, Schulbuch, Termine des Tages, Lernmaterial des Fachs. **Ab 17:00** öffnet der nächste Schultag (Freitagabend/Wochenende: Montag, ggf. nächste Woche); Feed und Bereiche zeigen dann ebenfalls diesen Tag (`schedule_focus_day()`, `SCHEDULE_NEXT_DAY_FROM` in `untis.php`) |
 
 ## Feed
 

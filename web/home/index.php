@@ -151,6 +151,10 @@ $posts = array_slice($posts, 0, $limit);
 
 $todayLessons = schedule_today($me);
 $nowNext = schedule_now_next($todayLessons);
+// The lesson list switches to the next school day at 17:00 (Saturday/Sunday → Monday).
+$focusDay = schedule_focus_day();
+$focusLabel = schedule_day_label($focusDay);
+$dayLessons = $focusLabel === 'Heute' ? $todayLessons : schedule_for_day($me, $focusDay);
 $requests = pending_requests_count($meId);
 
 // "Erste Schritte" checklist for new members (hidden once everything is done or dismissed).
@@ -278,8 +282,8 @@ layout_start('Feed', [
         <div class="chips">
             <a class="chip <?= $filter === 'all' ? 'active' : '' ?>" href="<?= e(url('/home/')) ?>">Alle</a>
             <a class="chip <?= $filter === 'friends' ? 'active' : '' ?>" href="<?= e(url('/home/', ['f' => 'friends'])) ?>">Freunde</a>
-            <?php if ($todayLessons): ?>
-                <a class="chip show-mobile" href="<?= e(url('/home/app/mylbs/mylessons/')) ?>"><?= icon('calendar') ?> Heute <?= count($todayLessons) ?> Stunden</a>
+            <?php if ($dayLessons): ?>
+                <a class="chip show-mobile" href="<?= e(url('/home/app/mylbs/mylessons/')) ?>"><?= icon('calendar') ?> <?= e($focusLabel) ?> <?= count($dayLessons) ?> Stunden</a>
             <?php endif; ?>
             <?php if ($requests): ?>
                 <a class="chip show-mobile" href="<?= e(url('/home/app/mylbs/friends/')) ?>"><?= icon('user-plus') ?> <?= $requests ?> Anfrage<?= $requests > 1 ? 'n' : '' ?></a>
@@ -321,11 +325,11 @@ layout_start('Feed', [
             </div>
         <?php endif; ?>
         <div class="panel">
-            <h2 class="section-title">Heute <a href="<?= e(url('/home/app/mylbs/mylessons/')) ?>">Stundenplan</a></h2>
-            <?php if ($todayLessons): foreach ($todayLessons as $l): ?>
+            <h2 class="section-title"><?= e($focusLabel) ?> <a href="<?= e(url('/home/app/mylbs/mylessons/')) ?>">Stundenplan</a></h2>
+            <?php if ($dayLessons): foreach ($dayLessons as $l): ?>
                 <div class="lesson<?= !empty($l['cancelled']) ? ' cancelled' : '' ?>"><span class="time"><?= e($l['start_time']) ?>–<?= e($l['end_time']) ?></span><strong><?= e($l['subject']) ?></strong><span class="where"><?= e(trim($l['room'] . ' ' . $l['teacher'])) ?></span></div>
             <?php endforeach; else: ?>
-                <p class="muted small">Heute keine Stunden eingetragen.</p>
+                <p class="muted small"><?= e($focusLabel) ?> keine Stunden eingetragen.</p>
             <?php endif; ?>
         </div>
         <?php if ($requests): ?>
