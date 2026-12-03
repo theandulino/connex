@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));          // .../web
-define('APP_VERSION', '2.4.1');
+define('APP_VERSION', '2.5.0');
 
 require __DIR__ . '/config.php';
 
@@ -36,6 +36,7 @@ require __DIR__ . '/totp.php';
 require __DIR__ . '/microsoft.php';
 require __DIR__ . '/courses.php';
 require __DIR__ . '/moderation.php';
+require __DIR__ . '/grades.php';
 
 date_default_timezone_set(config('APP_TIMEZONE', 'Europe/Vienna'));
 

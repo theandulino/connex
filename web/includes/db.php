@@ -801,6 +801,53 @@ function migrate(Database $db): void
         $db->run("DELETE FROM settings WHERE name = 'schema_version'");
         $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '22')");
     }
+    if ($version < 23) {
+        // v23: Notenverwaltung (gradebook per class + subject, items = Leistungen, entries per student)
+        $db->run("CREATE TABLE IF NOT EXISTS gradebooks (
+            id $pk,
+            owner_id $int NULL,
+            class_name VARCHAR(32) NOT NULL,
+            subject VARCHAR(64) NOT NULL,
+            title VARCHAR(120) NOT NULL DEFAULT '',
+            mode VARCHAR(8) NOT NULL DEFAULT 'grades',
+            categories TEXT NOT NULL,
+            scheme VARCHAR(200) NOT NULL DEFAULT '',
+            published $int NOT NULL DEFAULT 1,
+            calculator $int NOT NULL DEFAULT 1,
+            archived $int NOT NULL DEFAULT 0,
+            created_at $ts NOT NULL,
+            FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS grade_items (
+            id $pk,
+            gradebook_id $int NOT NULL,
+            category VARCHAR(16) NOT NULL,
+            title VARCHAR(120) NOT NULL,
+            day VARCHAR(10) NOT NULL DEFAULT '',
+            max_points $int NULL,
+            factor VARCHAR(8) NOT NULL DEFAULT '1',
+            created_at $ts NOT NULL,
+            FOREIGN KEY (gradebook_id) REFERENCES gradebooks(id) ON DELETE CASCADE
+        )$tail");
+        $db->run("CREATE TABLE IF NOT EXISTS grade_entries (
+            item_id $int NOT NULL,
+            user_id $int NOT NULL,
+            value VARCHAR(12) NOT NULL,
+            comment VARCHAR(300) NOT NULL DEFAULT '',
+            updated_at $ts NOT NULL,
+            PRIMARY KEY (item_id, user_id),
+            FOREIGN KEY (item_id) REFERENCES grade_items(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )$tail");
+        foreach (['CREATE INDEX idx_gradebooks_class ON gradebooks (class_name, archived)', 'CREATE INDEX idx_grade_items_gb ON grade_items (gradebook_id, day)', 'CREATE INDEX idx_grade_entries_user ON grade_entries (user_id)'] as $sql) {
+            try {
+                $db->run($sql);
+            } catch (Throwable) {
+            }
+        }
+        $db->run("DELETE FROM settings WHERE name = 'schema_version'");
+        $db->run("INSERT INTO settings (name, value) VALUES ('schema_version', '23')");
+    }
 }
 
 function migrate_v1(Database $db, string $pk, string $int, string $ts, string $tail): void

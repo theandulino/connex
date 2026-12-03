@@ -108,9 +108,32 @@ expect "Verwarnung erscheint als Popup" "$(get anna /home/)" "Bitte freundlich b
 post anna /account/notice/ -d "back=/home/" >/dev/null
 expect "Popup nach „Verstanden“ weg" "$(get anna /home/)" "sanction-overlay" 0
 
+step "Noten"
+post tom /home/app/bewertung/ -d "do=create&class_name=1A&subject=Mathematik&mode=grades" >/dev/null
+GB=$(sql "SELECT id FROM gradebooks WHERE class_name = '1A'")
+[ -n "$GB" ] && ok "Notenbuch angelegt" || bad "Notenbuch fehlt"
+post tom /home/app/bewertung/ -d "gb=$GB&do=add_item&category=test&title=Test 1&day=2026-12-01&factor=1" >/dev/null
+post tom /home/app/bewertung/ -d "gb=$GB&do=add_item&category=ma&title=Mitarbeit KW 48&day=2026-12-02&factor=1" >/dev/null
+I1=$(sql "SELECT id FROM grade_items WHERE title = 'Test 1'"); I2=$(sql "SELECT id FROM grade_items WHERE title = 'Mitarbeit KW 48'")
+ANNA=$(sql "SELECT id FROM users WHERE username = 'anna'")
+post tom /home/app/bewertung/ -d "gb=$GB&do=save_item&item=$I1" --data-urlencode "v[$ANNA]=2" --data-urlencode "c[$ANNA]=Gut gemacht" >/dev/null
+post tom /home/app/bewertung/ -d "gb=$GB&do=save_student&student=$ANNA" --data-urlencode "v[$I2]=o+" >/dev/null
+[ "$(sql "SELECT value FROM grade_entries WHERE item_id = $I1 AND user_id = $ANNA")" = 2 ] && ok "Listenbewertung gespeichert" || bad "Listenbewertung fehlt"
+[ "$(sql "SELECT value FROM grade_entries WHERE item_id = $I2 AND user_id = $ANNA")" = "o+" ] && ok "Mitarbeit o+ gespeichert" || bad "o+ nicht gespeichert"
+mine=$(get anna "/home/app/bewertung/?gb=$GB")
+expect "Schülerin sieht ihre Note" "$mine" "Gut gemacht"
+expect "Gesamtnote 2 (Test 2, Mitarbeit o+ = 2)" "$mine" "2,00 → Gut (2)"
+expect "Notenkalkulator da" "$mine" "data-gradecalc"
+[ "$(code ben "/home/app/bewertung/?gb=$GB")" = 303 ] && ok "andere Klasse sieht das Notenbuch nicht" || bad "andere Klasse kommt ins Notenbuch"
+[ "$(code anna "/home/app/bewertung/?gb=$GB&settings=1")" != 200 ] || expect "Schülerin kann nicht bearbeiten" "$(get anna "/home/app/bewertung/?gb=$GB&settings=1")" "Notenspiegel" 0
+for p in "?gb=$GB" "?gb=$GB&item=$I1" "?gb=$GB&student=$ANNA" "?gb=$GB&settings=1" "?gb=$GB&print=1"; do
+    c=$(code tom "/home/app/bewertung/$p"); [ "$c" = 200 ] && ok "Lehrkraft $p" || bad "Lehrkraft $p = $c"
+done
+csv=$(get tom "/home/app/bewertung/?gb=$GB&export=csv"); expect "Excel-Export" "$csv" '"Anna Eins";1A;2;o+;2,00;2'
+
 step "Alle Seiten"
 PAGES="/ /home/ /home/app/ /home/app/assets/ /home/app/brett/ /home/app/lernhilfe/ /home/app/termine/ /home/app/karteikarten/
-/home/app/books/ /home/app/arbeitsblaetter/ /home/app/speiseplan/ /home/app/noten/ /home/app/timer/ /home/app/mylbs/
+/home/app/books/ /home/app/bewertung/ /home/app/arbeitsblaetter/ /home/app/speiseplan/ /home/app/noten/ /home/app/timer/ /home/app/mylbs/
 /home/app/mylbs/friends/ /home/app/mylbs/friends/add/ /home/app/mylbs/friends/chat/ /home/app/mylbs/settings/
 /home/app/mylbs/mylessons/ /home/app/mylbs/profile/?u=tom /assets/lesson-material/class/ /help/ /help/neu/ /install/
 /legal/ /legal/impressum/ /legal/datenschutz/ /legal/terms-of-service/ /legal/verantwortliche/ /account/feedback/

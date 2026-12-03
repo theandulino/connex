@@ -79,6 +79,7 @@ Teilen aus anderen Apps (`/share/`) füllt nur das Eingabefeld vor – gepostet 
 | Lernhilfe | `/home/app/lernhilfe/` | alle; löschen: Ersteller:in oder Admin | „Ich biete Hilfe“ / „Ich suche Hilfe“, optional mit Zeitpunkt; eigener Videocall unter `/home/app/lernhilfe/call/?id=…` (max. 6 Personen, Bildschirm teilen) |
 | Arbeitsblätter | `/home/app/arbeitsblaetter/` | Lehrkräfte erstellen; Schüler:innen der Klasse füllen aus | Fotos oder PDF (max. 20 Seiten), Felder: Text, Textbereich, Ankreuzfeld, Tabelle; Lösungen + Punkte → automatische Kontrolle; Abgabe, Bewertung, Rückmeldung; Abgabedatum erscheint als Termin der Klasse. Editor `?id=…&edit=1`, Abgaben `?id=…&results=1` |
 | Karteikarten | `/home/app/karteikarten/` | eigene Stapel; mit der Klasse teilen; Kopie anlegen | Leitner-System, Lernen unter `?deck=…&learn=1`, Fortschritt pro Person |
+| Noten | `/home/app/bewertung/` | Lehrkräfte führen Notenbücher; Schüler:innen sehen ihre eigenen | siehe unten |
 | Notenrechner | `/home/app/noten/` | jede:r | **nur im Browser** (`localStorage`), nie auf dem Server |
 | Lern-Timer | `/home/app/timer/` | jede:r | Pomodoro: Fokus, kurze Pause, lange Pause nach 4 Runden |
 | Administration | `/home/app/admin/` | Admins | siehe unten |
@@ -103,6 +104,28 @@ An Beiträgen, Kommentaren, Brett-Einträgen, Lernmaterial, Profilen („melden�
 Mitglieder Inhalte melden: Grund + optionale Anmerkung, `/account/report/`. Die Meldung sehen nur Admins (mit Melder:in),
 die gemeldete Person erfährt es nicht. Mehrere Meldungen zum selben Inhalt werden zusammen angezeigt und erledigt.
 Bei Chat-Nachrichten sieht der Admin nur die gemeldete Nachricht, nicht den Chat. Erledigte Meldungen werden nach 180 Tagen gelöscht.
+
+## Noten (Notenverwaltung nach Easymark)
+
+`/home/app/bewertung/`, Logik in `web/includes/grades.php`.
+
+| | Lehrkraft | Schüler:in |
+|---|---|---|
+| Start | eigene Notenbücher, offene Aufgaben („3/10 Einträge“), neues Notenbuch (Klasse, Fach, Notendurchschnitt oder Punkteschema) | alle Fächer der eigenen Klasse mit Notenvorschlag; offene Aufgaben = eigene FEHLT-Einträge |
+| `?gb=ID` | Übersicht Schüler:innen × Leistungen mit Stand und Note; neue Leistung (Kategorie, Bezeichnung, Datum, max. Punkte, Gewichtung) | eigene Einträge pro Kategorie mit Kommentaren, Zwischenstand, Notenkalkulator |
+| `&item=ID` | **Listenbewertung**: eine Leistung für die ganze Klasse | – |
+| `&student=ID` | **Einzelbewertung**: alle Leistungen einer Person | – |
+| `&settings=1` | Fach, Zusatz, Modus, sichtbar für Schüler:innen, Notenkalkulator an/aus, Kategorien + Gewichte (max. 8), Notenspiegel, archivieren, löschen | – |
+| `&export=csv` / `&print=1` | Excel-Liste / Druckansicht (als PDF speichern) | – |
+
+**Werte:** Note 1–5 (auch 2,5) bzw. Punkte 0 … max; Mitarbeit `+ o+ o o− −` = 1/2/3/4/5 bzw. 100/75/50/25/0 % der Punkte;
+`NB` zählt nicht; `FEHLT` zählt als 5 bzw. 0 Punkte. **Rechnung:** pro Kategorie Durchschnitt (gewichtet mit dem Faktor
+der Leistung), dann gewichteter Durchschnitt der Kategorien (Kategorien ohne Bewertung fallen weg); Punkteschema → Prozent →
+Notenspiegel (Standard 87,5 / 75 / 62,5 / 50 %). Der Notenkalkulator in `app.js` rechnet genauso.
+
+**Wer sieht was:** die Lehrkraft, die das Notenbuch führt, und Admins (die ein Notenbuch auch übernehmen können, z. B. wenn
+die Lehrkraft ihr Konto gelöscht hat); Schüler:innen nur ihre eigenen Werte und nur, wenn „sichtbar“ an ist.
+Neue oder geänderte Bewertungen → Push-Typ „Neue Bewertungen“.
 
 ## Wortfilter
 

@@ -3,6 +3,18 @@
 Alle Versionen von CONNEX. Die neueste steht oben. In der App: **Hilfe → Was ist neu** (`/help/neu/`).
 Die Versionsnummer steht in `web/includes/bootstrap.php` (`APP_VERSION`) und `web/sw.js` – siehe [docs/entwicklung.md](docs/entwicklung.md#versionsnummer).
 
+## 2.5.0 – 03.12.2026
+
+- **Noten** (nach dem Vorbild von Easymark): Lehrkräfte führen pro Klasse und Fach ein Notenbuch –
+  als Notendurchschnitt (1–5) oder Punkteschema mit eigenem Notenspiegel, mit gewichteten Kategorien
+  (z. B. Tests 50 %, Mitarbeit 30 %, Hausübungen 20 %) und Gewichtung pro Leistung.
+  - Listenbewertung (eine Leistung für die ganze Klasse) und Einzelbewertung (alle Leistungen einer Person) mit Kommentaren.
+  - Mitarbeit mit **+ / o+ / o / o− / −**, **NB** = nicht beurteilt (kann nachgebracht werden), **FEHLT** = muss nachgebracht werden.
+  - Übersicht der offenen Aufgaben, Export als Excel und als Druckansicht/PDF.
+- **Meine Noten** für Schüler:innen: alle Einträge, Zwischenstand pro Kategorie, Notenvorschlag und der
+  **Notenkalkulator** („Was wäre, wenn …?“). Neue Bewertungen kommen als Benachrichtigung.
+- Datenbank v23.
+
 ## 2.4.1 – 02.12.2026
 
 - Die Zwei-Faktor-Anmeldung ist für den Admin-Bereich nicht mehr Pflicht. Wer will, schaltet die Pflicht unter

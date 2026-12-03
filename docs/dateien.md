@@ -55,7 +55,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `bootstrap.php` | Einstieg jeder Seite: Konfiguration, alle Includes, Header, Session, CSRF, `APP_VERSION` |
 | `config.php` | `.env` lesen, `config()` |
 | `helpers.php` | `e()`, `url()`, `redirect()`, `input()`, `json_out()`, CSRF, Flash, Zeitformate, `rich_text()`, Klassenliste, Konstanten (Fächer, Rollen, Farben) |
-| `db.php` | Datenbank-Klasse (SQLite/MySQL), `q_*`, `setting()`, **Migrationen v1–v22** |
+| `db.php` | Datenbank-Klasse (SQLite/MySQL), `q_*`, `setting()`, **Migrationen v1–v23** |
 | `auth.php` | angemeldete Person, Rollen, Login/Logout, Reset-Link, Freundschaften, Badge-Zähler |
 | `security.php` | echte IP hinter Cloudflare, Rate-Limits, Content-Security-Policy |
 | `layout.php` | Seitenrahmen (`layout_start`/`layout_end`), Avatare, Rollen-Badges, leere Zustände |
@@ -72,6 +72,7 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `push.php` | Web Push (VAPID, Verschlüsselung, Versand) |
 | `worksheets.php` | Arbeitsblätter: Felder, Auswertung, PDF-Umwandlung, Abgabe-Termin |
 | `export.php` | „Meine Daten herunterladen“ als ZIP |
+| `grades.php` | Noten: Werte einlesen, Durchschnitt/Punkte/Notenspiegel berechnen, offene Aufgaben |
 | `courses.php` | Lehrgänge: Zuordnung Klasse → Lehrgang, Filter für Inhalte und Personen, Auswahlfeld für Lehrkräfte |
 | `moderation.php` | Meldungen, Verwarnungen/Sperren (Gründe, Popup, Sperr-Hinweis, automatisches Ende) und Admin-Protokoll |
 | `microsoft.php` | Anmeldung mit Microsoft (OpenID Connect): Start, Rücksprung prüfen, Konto finden/anmelden |
@@ -117,7 +118,8 @@ Jede Datei im Repository mit kurzer Beschreibung. Bilder ohne Beschreibung sind 
 | `app/karteikarten/index.php` | Karteikarten |
 | `app/lernhilfe/index.php` | Lernhilfe-Liste |
 | `app/lernhilfe/call/index.php` | Videocall |
-| `app/noten/index.php` | Notenrechner |
+| `app/bewertung/index.php` | Noten: Notenbücher, Listen- und Einzelbewertung, Einstellungen, Export; „Meine Noten“ mit Notenkalkulator |
+| `app/noten/index.php` | Notenrechner (nur im Browser) |
 | `app/speiseplan/index.php` | Speiseplan |
 | `app/termine/index.php` | Termine |
 | `app/timer/index.php` | Lern-Timer |

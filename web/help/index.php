@@ -68,6 +68,12 @@ $guides = [
         'Was du kannst, kommt erst nach Tagen wieder; was du nicht kannst, gleich nochmal. So lernst du mit wenig Zeit am meisten.',
         'Mit „Mit meiner Klasse teilen“ können alle aus deiner Klasse deinen Stapel lernen (jede:r mit eigenem Fortschritt).',
     ], ''],
+    ['bewertung', 'grade', 'Noten (Bewertungen der Lehrkräfte)', [
+        '<strong>Schüler:innen:</strong> Bereiche → <strong>Meine Noten</strong> zeigt jedes Fach, in dem eine Lehrkraft ein Notenbuch führt – mit allen Einträgen, dem Zwischenstand pro Kategorie und dem Notenvorschlag.',
+        'Mit dem <strong>Notenkalkulator</strong> probierst du aus, was z. B. ein Zweier beim nächsten Test bewirken würde. Gespeichert wird dabei nichts.',
+        '<strong>Lehrkräfte:</strong> Notenbuch pro Klasse und Fach anlegen (Notendurchschnitt oder Punkteschema), Kategorien gewichten, Leistung anlegen und für die ganze Klasse eintragen – oder eine Person öffnen und alles auf einmal.',
+        'Mitarbeit mit <strong>+ / o+ / o / o− / −</strong>, <strong>NB</strong> = nicht beurteilt (kann nachgebracht werden), <strong>FEHLT</strong> = muss nachgebracht werden. Export als Excel oder PDF.',
+    ], 'Neue Bewertungen kommen als Benachrichtigung, wenn du das unter Einstellungen → Benachrichtigungen eingeschaltet hast.'],
     ['noten', 'grade', 'Notenrechner und Lern-Timer', [
         '<strong>Bereiche → Notenrechner:</strong> Fach anlegen, Noten eintragen – du siehst sofort den Schnitt. Schularbeiten zählen doppelt. Die Noten bleiben nur auf deinem Gerät.',
         '<strong>Bereiche → Lern-Timer:</strong> 25 Minuten konzentriert lernen, dann 5 Minuten Pause (nach 4 Runden eine lange Pause). Die Zeiten kannst du ändern.',

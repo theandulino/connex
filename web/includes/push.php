@@ -19,6 +19,7 @@ const PUSH_TYPES = [
     'news' => 'Ankündigungen der Schule',
     'termine' => 'Termine, Hausaufgaben & Erinnerungen',
     'timetable' => 'Stundenplan-Änderungen (Entfall, Vertretung, Raum)',
+    'grades' => 'Neue Bewertungen (Noten)',
     'admin' => 'Nur Admins: neue Meldungen, fehlgeschlagene Updates und Backups',
 ];
 
